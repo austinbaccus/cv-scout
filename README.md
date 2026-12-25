@@ -1,4 +1,4 @@
-# Career Blops
+# CV Scout
 
 A Mac app that helps you get a job. It finds relevant jobs, makes a one-page resume for each one, and prepares and submits the application, with as little manual work as possible. Nothing is sent until you approve it.
 
@@ -12,15 +12,17 @@ Steps 2 and 3 are new and haven't been tried on many real job sites yet, so star
 
 You need a Mac with an Apple chip and macOS 15 or newer, and an AI agent such as Claude Code, Claude Desktop or Codex. The database and all programs are inside the app.
 
-1. Download the `.dmg` of the [latest release](https://github.com/austinbaccus/cv-scout/releases/latest), open it, and drag Career Blops to Applications.
+1. Download the `.dmg` of the [latest release](https://github.com/austinbaccus/cv-scout/releases/latest), open it, and drag CV Scout to Applications.
 2. Open it. The app isn't signed with an Apple developer account, so macOS blocks it the first time. Go to System Settings, Privacy & Security, and press **Open Anyway**.
 3. Set it up for yourself, as [below](#set-it-up).
 
 Closing the window keeps the app running in the Dock, so the finder and your agents go on working. Quitting stops everything.
 
-**To update**, press **Update** when the app says that a new version is available. It looks for one when it opens and every 6 hours, and **Career Blops > Check for Updates…** looks right away. The app downloads the release, restarts and keeps your data. Agents that are working wait for it. If it can't replace itself, download the new release and replace the old app.
+**If you had Career Blops**, which is what this app was called up to version 0.2.5, update it as below. It takes the new name and keeps your data, and agents that you connected as `career-blops` go on working. If you download CV Scout yourself instead, quit Career Blops first, and delete it afterwards.
 
-Everything is saved in `~/Library/Application Support/Career Blops`, which **Go > Show Data Folder** opens. It also has:
+**To update**, press **Update** when the app says that a new version is available. It looks for one when it opens and every 6 hours, and **CV Scout > Check for Updates…** looks right away. The app downloads the release, restarts and keeps your data. Agents that are working wait for it. If it can't replace itself, download the new release and replace the old app.
+
+Everything is saved in `~/Library/Application Support/CV Scout`, which **Go > Show Data Folder** opens. It also has:
 
 - `resumes/`: the finished resumes.
 - `logs/`: what each program did.
@@ -28,7 +30,7 @@ Everything is saved in `~/Library/Application Support/Career Blops`, which **Go 
 
 ### Set it up
 
-The app's window shows a website, which you can also open in a browser at `http://localhost:8080`. Open its **MCP** page, connect your agent, and paste the prompt under "Set up". The agent asks for your resumes, your answers for application forms, the jobs you want and where to look for them, and writes everything down. The list of job sites starts empty, and nothing is searched until this is done. If that isn't done yet, every page says so.
+The app's window shows a website, which you can also open in a browser at `http://localhost:8080`. The pages are in the sidebar on the left, which the button at the top hides. Open the **MCP** page, connect your agent, and paste the prompt under "Set up". The agent asks for your resumes, your answers for application forms, the jobs you want and where to look for them, and writes everything down. The list of job sites starts empty, and nothing is searched until this is done. If that isn't done yet, every page says so.
 
 **There is no login.** If you set `HOST=0.0.0.0`, anyone on your network can open the site, so never forward its port to the internet.
 
@@ -63,7 +65,7 @@ Everything else needs an AI agent, started by a scheduled task. There are five s
 The core hands out the instructions for each step, so any harness connected to its MCP server can run them, without a copy of this repo. The task's prompt is:
 
 ```
-Call get_instructions("rate-jobs") on the career-blops MCP server and follow what it returns.
+Call get_instructions("rate-jobs") on the cv-scout MCP server and follow what it returns.
 ```
 
 The website's **MCP** page has the prompt for every step, and shows how to connect Claude Code, Codex, Claude Desktop, Antigravity and local harnesses, with the browser that finding and applying need. Any other MCP client can connect to `http://localhost:8080/mcp`.
@@ -76,7 +78,7 @@ To change what an agent does in a step, edit its file in [`instructions/`](instr
 
 Your experience, your form answers and the jobs you want are three documents in the database on your Mac. Updating doesn't touch them. Read them on the website's **About me** page.
 
-To change one, tell your agent, such as "In career-blops, add my new certificate to my experience". Every version is kept, so you can also ask it to bring an earlier one back.
+To change one, tell your agent, such as "In cv-scout, add my new certificate to my experience". Every version is kept, so you can also ask it to bring an earlier one back.
 
 Set the job titles, pay range, places and work modes on the same page, or tell your agent. The finder follows those. With no job titles, it looks for software and AI engineering jobs.
 
@@ -114,7 +116,7 @@ To keep a copy without the website, quit the app and copy its data folder.
 
 ## Work on it
 
-You need Python 3.13 and Node.js 22. The database comes with the app, and the tests of `desktop/` start it by themselves. The ones of `core/` need a PostgreSQL 17 with an empty database called `blops_test`: put its address in `TEST_DATABASE_URL`.
+You need Python 3.13 and Node.js 22. The database comes with the app, and the tests of `desktop/` start it by themselves. The ones of `core/` need a PostgreSQL 17 with an empty database called `cv_scout_test`: put its address in `TEST_DATABASE_URL`.
 
 ```sh
 cd web && npm install && npm run build

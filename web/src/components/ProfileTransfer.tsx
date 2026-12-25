@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { Dialog } from "./Dialog";
 import { Status } from "./Status";
-import { api, type ProfileFile, type ProfilePart } from "../lib/api";
+import { api, PROFILE_FORMATS, type ProfileFile, type ProfilePart } from "../lib/api";
 import { useAction } from "../lib/useApi";
 
 const PARTS: { id: ProfilePart; label: string; effect: string }[] = [
@@ -36,7 +36,7 @@ export function ProfileTransfer({ onImported }: { onImported: (parts: ProfilePar
     if (!picked) return;
     setDone(false);
     const content = await picked.text().then(JSON.parse).catch(() => null);
-    const usable = content?.format === "career-blops-profile" && partsIn(content).length > 0;
+    const usable = PROFILE_FORMATS.includes(content?.format) && partsIn(content).length > 0;
     setUnreadable(!usable);
     if (usable) setFile(content);
   }
@@ -51,7 +51,7 @@ export function ProfileTransfer({ onImported }: { onImported: (parts: ProfilePar
       <a
         className="btn-secondary btn-small"
         href="/api/profile-file"
-        download="career-blops-profile.json"
+        download="cv-scout-profile.json"
         title="Save your experience, form answers and job preferences as one file"
       >
         Export

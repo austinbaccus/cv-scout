@@ -3,7 +3,7 @@ import hashlib
 
 import pytest
 
-from career_blops import config, links, steps, store
+from cv_scout import config, links, steps, store
 from test_api import posting
 from test_mcp import call, rpc
 

@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 import urllib.request
+from pathlib import Path
 
 from . import database, settings
 
@@ -21,14 +22,28 @@ class Problem(Exception):
 
 def lock():
     """Make sure that only one app uses the data folder. Keep what this returns until the end."""
+    _take_over_old_data()
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
-    file = open(settings.DATA_DIR / "lock", "w")
+    return _lock(settings.DATA_DIR, "CV Scout is already open.")
+
+
+def _lock(folder: Path, problem: str):
+    file = open(folder / "lock", "w")
     try:
         fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         file.close()
-        raise Problem("Career Blops is already open.") from None
+        raise Problem(problem) from None
     return file
+
+
+def _take_over_old_data() -> None:
+    """The first time under the new name, everything saved under the old one comes along."""
+    old = settings.DATA_DIR.with_name("Career Blops")
+    if settings.DATA_DIR.exists() or not old.exists():
+        return
+    with _lock(old, "Career Blops, the old version of this app, is still open. Quit it, and then open CV Scout again."):
+        old.rename(settings.DATA_DIR)
 
 
 def open_log(name: str):
@@ -118,7 +133,7 @@ class Services:
                 return
             except OSError:
                 if self._programs["core"].poll() is not None or time.monotonic() > end:
-                    raise Problem("Career Blops couldn't start. The file core.log, in the logs folder of the data folder, says why.") from None
+                    raise Problem("CV Scout couldn't start. The file core.log, in the logs folder of the data folder, says why.") from None
             time.sleep(0.2)
 
     def _keep_running(self) -> None:

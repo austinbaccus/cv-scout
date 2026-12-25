@@ -4,7 +4,7 @@ import os
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 VERSION = os.environ["VERSION"]
-PARTS = ["career_blops", "finder", "resume_maker"]
+PARTS = ["cv_scout", "finder", "resume_maker"]
 
 analysis = Analysis(
     ["start.py"],
@@ -18,13 +18,13 @@ analysis = Analysis(
     # The parts are started by name, so PyInstaller can't see that they're needed.
     hiddenimports=[module for part in [*PARTS, "uvicorn"] for module in collect_submodules(part)],
 )
-program = EXE(PYZ(analysis.pure), analysis.scripts, exclude_binaries=True, name="career-blops", console=False)
-files = COLLECT(program, analysis.binaries, analysis.datas, name="career-blops")
+program = EXE(PYZ(analysis.pure), analysis.scripts, exclude_binaries=True, name="cv-scout", console=False)
+files = COLLECT(program, analysis.binaries, analysis.datas, name="cv-scout")
 BUNDLE(
     files,
-    name="Career Blops.app",
+    name="CV Scout.app",
     icon="icon.png",
-    bundle_identifier="com.austinbaccus.career-blops",
+    bundle_identifier="com.austinbaccus.cv-scout",
     version=VERSION,
     info_plist={
         "CFBundleVersion": VERSION,

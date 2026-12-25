@@ -1,5 +1,5 @@
 [project]
-name = "career-blops"
+name = "cv-scout"
 version = "0.1.0"
 description = "The core: records, HTTP API, MCP server and website"
 requires-python = ">=3.12"
@@ -18,10 +18,10 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["career_blops"]
+packages = ["cv_scout"]
 
 [tool.setuptools.package-data]
-career_blops = ["migrations/*.sql"]
+cv_scout = ["migrations/*.sql"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

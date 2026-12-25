@@ -4,8 +4,8 @@ import pytest
 from conftest import DOCUMENTS, EXPERIENCE
 from test_mcp import call
 
-from career_blops import documents, steps, store
-from career_blops.db import pool
+from cv_scout import documents, steps, store
+from cv_scout.db import pool
 
 ALL = ["experience", "form_answers", "job_preferences"]
 
@@ -47,6 +47,11 @@ def test_a_profile_moves_to_a_new_installation(client, exported):
     ]
     again = client.get("/api/profile-file").json()
     assert again | {"exported_at": None} == exported | {"exported_at": None}
+
+
+def test_a_file_from_when_the_app_was_called_career_blops_still_works(client, exported):
+    assert load(client, exported | {"format": "career-blops-profile"}).status_code == 204
+    assert documents.read("experience") == DOCUMENTS["experience"]
 
 
 def test_importing_twice_changes_nothing(client, exported):

@@ -1,5 +1,7 @@
 import re
 
+from cv_scout.mcp_server import OLD_NAME
+
 # Fields, results and browser tools that the instructions mention.
 NOT_TOOLS = {
     "job_titles", "pay_min", "pay_max", "desired_salary", "years_min", "years_max", "preferred_places", "anywhere_in_us",
@@ -85,12 +87,12 @@ def test_agents_get_every_command_from_the_server(client):
     tools = {t["name"] for t in rpc(client, "tools/list")["tools"]}
     for name in COMMANDS:
         text = call(client, "get_instructions", command=name)[2]
-        assert text.startswith("# ") and "SKILL" not in text and ".mcp.json" not in text
+        assert text.startswith(OLD_NAME + "# ") and "SKILL" not in text and ".mcp.json" not in text
         # Every tool the instructions name has to exist.
         named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)\(?", text)) - NOT_TOOLS
         assert named <= tools, named - tools
         assert name in prompts
         assert rpc(client, "prompts/get", {"name": name})["messages"][0]["content"]["text"] == text
-    assert call(client, "get_instructions", command="/rate-jobs")[2].startswith("# Rate")
+    assert call(client, "get_instructions", command="/rate-jobs")[2].startswith(OLD_NAME + "# Rate")
     _, error, text = call(client, "get_instructions", command="../README")
     assert error and "rate-jobs" in text

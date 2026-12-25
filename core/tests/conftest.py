@@ -3,7 +3,7 @@
 import os
 import tempfile
 
-TEST_URL = os.getenv("TEST_DATABASE_URL", "postgresql://blops:blops@localhost:5432/blops_test")
+TEST_URL = os.getenv("TEST_DATABASE_URL", "postgresql://cv_scout:cv_scout@localhost:5432/cv_scout_test")
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["RESUMES_DIR"] = tempfile.mkdtemp()
 
@@ -11,8 +11,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from career_blops.app import app
-from career_blops.db import pool
+from cv_scout.app import app
+from cv_scout.db import pool
 
 
 EXPERIENCE = """# Sam Doe

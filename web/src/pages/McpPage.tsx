@@ -5,7 +5,7 @@ import { Title } from "../components/Title";
 import { SET_UP_PROMPT } from "../lib/setUp";
 import { useApi } from "../lib/useApi";
 
-const NAME = "career-blops";
+const NAME = "cv-scout";
 const ADDRESS = `${location.origin}/mcp`;
 const LOCAL_ONLY = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 
@@ -141,7 +141,7 @@ export function McpPage() {
 
       <section className="panel">
         <Title size="sm">Try it</Title>
-        <CopyBlock text="Use career-blops to show my job search stats and the three best jobs to apply to." label="prompt" />
+        <CopyBlock text="Use cv-scout to show my job search stats and the three best jobs to apply to." label="prompt" />
       </section>
 
       <section className="panel">

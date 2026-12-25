@@ -1,6 +1,6 @@
 import pytest
 
-from career_blops.postings import clean_url, name_from_url
+from cv_scout.postings import clean_url, name_from_url
 
 
 @pytest.mark.parametrize(

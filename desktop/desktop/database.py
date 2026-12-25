@@ -12,13 +12,14 @@ from psycopg.conninfo import make_conninfo
 
 from . import settings
 
-NAME = "blops"
+# From the app's old name, Career Blops. Databases made then have it, so it stays.
+NAME = USER = "blops"
 # A Mac app starts without a language setting, and PostgreSQL refuses to start on macOS without one.
 ENV = os.environ | {"LC_ALL": "C"}
 
 
 def url(name: str = NAME) -> str:
-    return make_conninfo(host=str(settings.DATA_DIR), user="blops", dbname=name)
+    return make_conninfo(host=str(settings.DATA_DIR), user=USER, dbname=name)
 
 
 def _program(name: str) -> str:
@@ -33,7 +34,7 @@ def start(log) -> subprocess.Popen:
         new = settings.DATA_DIR / "database.new"
         shutil.rmtree(new, ignore_errors=True)
         subprocess.run(
-            [_program("initdb"), "-D", new, "-U", "blops", "--auth=trust", "--encoding=UTF8", "--locale-provider=builtin", "--builtin-locale=C.UTF-8", "--locale=C"],
+            [_program("initdb"), "-D", new, "-U", USER, "--auth=trust", "--encoding=UTF8", "--locale-provider=builtin", "--builtin-locale=C.UTF-8", "--locale=C"],
             env=ENV, stdout=log, stderr=log, check=True,
         )  # fmt: skip
         new.rename(folder)

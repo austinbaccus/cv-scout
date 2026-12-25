@@ -2,9 +2,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from career_blops import config, documents, store
-from career_blops.app import host_allowed
-from career_blops.postings import Posting
+from cv_scout import config, documents, store
+from cv_scout.app import host_allowed
+from cv_scout.postings import Posting
 
 
 def posting(n=1, **changes):

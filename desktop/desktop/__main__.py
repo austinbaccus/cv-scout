@@ -10,7 +10,7 @@ import threading
 
 import certifi
 
-from . import services, settings
+from . import services, settings, update
 
 
 def run_part(name: str) -> None:
@@ -19,7 +19,7 @@ def run_part(name: str) -> None:
     if name == "core":
         import uvicorn
 
-        uvicorn.run("career_blops.app:app", host=os.environ["HOST"], port=int(os.environ["PORT"]), timeout_graceful_shutdown=3)
+        uvicorn.run("cv_scout.app:app", host=os.environ["HOST"], port=int(os.environ["PORT"]), timeout_graceful_shutdown=3)
     else:
         importlib.import_module(f"{name.replace('-', '_')}.__main__").main()
 
@@ -32,6 +32,8 @@ def _end_with_app() -> None:
 
 
 def open_app() -> None:
+    if update.take_new_name():
+        return
     from . import window
 
     try:

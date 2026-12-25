@@ -6,8 +6,8 @@ import zipfile
 
 import pytest
 
-from career_blops import config, data_file, db, documents, store
-from career_blops.db import pool
+from cv_scout import config, data_file, db, documents, store
+from cv_scout.db import pool
 
 TABLES = (
     "sources, jobs, applications, application_events, resumes, drafts, saved_answers, candidates, candidate_searches,"
@@ -62,7 +62,7 @@ def exported(client, resumes):
         conn.execute("INSERT INTO drafts (job_id, form_url, state) VALUES (%s, 'https://example.com', 'ready')", (other,))
     before = contents()
     answer = client.get("/api/data-file")
-    assert answer.status_code == 200 and ".blops" in answer.headers["content-disposition"]
+    assert answer.status_code == 200 and ".cvscout" in answer.headers["content-disposition"]
     return answer.content, before
 
 
@@ -95,6 +95,12 @@ def test_everything_moves_to_a_new_installation(client, emptied, resumes):
             assert client.get(f"/api/{path}").status_code == 200
     # New records get numbers that aren't taken.
     assert client.post("/api/jobs", json=JOB | {"url": "https://example.com/jobs/3", "title": "New"}).status_code == 201
+
+
+def test_a_file_from_when_the_app_was_called_career_blops_still_works(client, emptied):
+    data, before = emptied
+    assert load(client, changed(data, "about.json", about(format="career-blops-data"))).status_code == 204
+    assert contents() == before
 
 
 def test_importing_replaces_what_was_there(client, exported):

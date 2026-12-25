@@ -1,5 +1,5 @@
 [project]
-name = "career-blops-finder"
+name = "cv-scout-finder"
 version = "0.1.0"
 description = "Step 1: reads job sites that have a public feed and hands the postings to the core"
 requires-python = ">=3.12"

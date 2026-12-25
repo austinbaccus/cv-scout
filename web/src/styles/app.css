@@ -5,18 +5,24 @@ ul, ol { list-style: none; }
 body { font-size: 13px; line-height: 1.4; }
 select, textarea { font-family: inherit; }
 
-.app-shell { display: flex; flex-direction: column; height: 100vh; min-width: 60rem; }
+/* The Mac app draws its close, minimize and zoom buttons over the page, and sets on <html> how tall the bar they sit in is
+   (--title-bar) and where they end (--window-buttons). Nothing to click goes in that bar except the sidebar button. */
+.app-shell { --bar: var(--title-bar, 3rem); display: flex; height: 100vh; }
 
-.app-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
+.sidebar { flex: none; display: flex; flex-direction: column; gap: 1.25rem; width: 13rem; padding: var(--bar) 0.75rem 1rem; overflow-y: auto; border-right: 1px solid var(--border-subtle); }
+.sidebar[hidden] { display: none; }
+.sidebar-toggle { position: fixed; z-index: 2; top: calc((var(--bar) - 26px) / 2); left: calc(var(--window-buttons, 0.25rem) + 0.75rem); }
+.sidebar-home { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.5rem 0; color: inherit; text-decoration: none; }
+.sidebar-nav { display: grid; gap: 0.25rem; }
+.sidebar-nav a { padding: 9px 10px 10px; border: 1px solid transparent; border-radius: 6px; color: var(--muted); font-size: 12px; line-height: 1; letter-spacing: 0.08em; text-decoration: none; text-transform: uppercase; }
+.sidebar-nav a:hover { background: var(--row-hover); color: var(--fg); }
+.sidebar-nav a[aria-current] { border-color: var(--muted); background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
 
-.app-bar-home { display: flex; align-items: center; gap: 0.75rem; color: inherit; text-decoration: none; }
-.app-main { flex: 1; min-height: 0; overflow: auto; }
+.app-body { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+/* Pages have some room at the top themselves, so this doesn't have to be as tall as the bar. */
+:root[style*="--title-bar"] .app-body, [data-sidebar="closed"] .app-body { padding-top: calc(var(--bar) - 1rem); }
+.app-main { flex: 1; min-height: 0; overflow: auto; container-type: inline-size; }
+.app-main > * { min-width: 60rem; }
 .welcome { flex: none; margin: 1rem 1.5rem 0; }
 .update { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1rem 1.5rem 0; }
 
@@ -127,19 +133,19 @@ select, textarea { font-family: inherit; }
 .select[data-outcome="interviewing"] { border-color: var(--orange); }
 
 /* ── Jobs ────────────────────────────────────────────────────────────────── */
-.split { display: grid; grid-template-columns: clamp(22rem, 32vw, 34rem) minmax(0, 1fr); height: 100%; }
+.split { display: grid; grid-template-columns: clamp(22rem, 32cqw, 34rem) minmax(0, 1fr); height: 100%; }
 .split-list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border-subtle); }
 .split-head { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.25rem; border-bottom: 1px solid var(--border-subtle); }
 .split-detail { min-height: 0; overflow-y: auto; }
 .job-list { flex: 1; min-height: 0; overflow-y: auto; }
 
 /* The table is as wide as its columns need, and the posting gets the rest. 39.75rem is the other columns and the edges. */
-.split--jobs { --title: max(14rem, 39vw - 24rem); --place: 12vw; grid-template-columns: minmax(0, calc(var(--title) + var(--place) + 39.75rem)) minmax(24rem, 1fr); }
+.split--jobs { --title: max(14rem, 39cqw - 24rem); --place: 12cqw; grid-template-columns: minmax(0, calc(var(--title) + var(--place) + 39.75rem)) minmax(24rem, 1fr); }
 .split-head .text-field { flex: 1; width: auto; }
 .split-head .toolbar > :not(.text-field) { flex: none; }
 .split--jobs .job { max-width: none; padding-inline: 1.5rem; }
 /* The list of interested jobs has one more column. It takes its room from the title and the posting. */
-.split--jobs:has([data-list="accepted"]) { --title: max(14rem, 39vw - 27rem); grid-template-columns: minmax(0, calc(var(--title) + var(--place) + 47rem)) minmax(24rem, 1fr); }
+.split--jobs:has([data-list="accepted"]) { --title: max(14rem, 39cqw - 27rem); grid-template-columns: minmax(0, calc(var(--title) + var(--place) + 47rem)) minmax(24rem, 1fr); }
 
 .job-table { width: 100%; padding: 0 0.75rem; border-spacing: 0; table-layout: fixed; font-size: 12px; }
 /* JobsPage counts on this height to work out how many rows fit. */
@@ -163,9 +169,13 @@ select, textarea { font-family: inherit; }
 .job-table td:has(> .progress) { padding-left: 1rem; }
 .job-table th[data-column="progress"] { padding-left: 1rem; }
 /* Without room for everything, where and when matter least for a job you already picked. */
-@media (max-width: 1700px) {
+@container (max-width: 1700px) {
   .job-table[data-list="accepted"] :is(th, td):is(:nth-child(4), :nth-child(6)) { display: none; }
   .split--jobs:has([data-list="accepted"]) { grid-template-columns: minmax(0, calc(var(--title) + var(--place) + 35.75rem)) minmax(24rem, 1fr); }
+}
+@container (max-width: 1350px) {
+  .job-table:not([data-list="accepted"]) :is(th, td):nth-child(4) { display: none; }
+  .split--jobs, .split--jobs:has([data-list="accepted"]) { grid-template-columns: minmax(0, 1fr) 20rem; }
 }
 .job-table th[data-column="actions"] { width: 6.25rem; }
 .job-open { display: block; width: 100%; padding: 0; overflow: hidden; border: 0; background: none; color: var(--fg); font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
@@ -211,14 +221,14 @@ select, textarea { font-family: inherit; }
 .timeline li { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 0.75rem; }
 
 /* ── About me ────────────────────────────────────────────────────────────── */
-.split--about { grid-template-columns: clamp(24rem, 32vw, 32rem) minmax(0, 1fr); }
+.split--about { grid-template-columns: clamp(28rem, 32cqw, 32rem) minmax(0, 1fr); }
 .split-side { border-right: 1px solid var(--border-subtle); }
 
 .profile { display: flex; flex-direction: column; min-height: 100%; }
 .profile fieldset { display: flex; flex-direction: column; gap: 1rem; min-width: 0; margin: 0; padding: 1.5rem; border: 0; border-bottom: 1px solid var(--border-subtle); }
 .profile legend { display: contents; }
 .profile-foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 0.75rem; margin-top: auto; padding: 1rem 1.5rem; border-top: 1px solid var(--border-subtle); background: var(--bg); }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .checks { gap: 1.5rem; }
 
 .pills { display: flex; flex-wrap: wrap; gap: 0.5rem; }

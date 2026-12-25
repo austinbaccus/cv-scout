@@ -32,7 +32,7 @@ export function DataTransfer({ onImported }: { onImported: () => void }) {
         Mac, or to keep a copy. It has personal details, so keep it to yourself.
       </p>
       <div className="row">
-        <a className="btn-secondary" href="/api/data-file" download="career-blops.blops">Export everything</a>
+        <a className="btn-secondary" href="/api/data-file" download="cv-scout.cvscout">Export everything</a>
         <button type="button" className="btn-secondary" disabled={looking.busy} onClick={() => input.current?.click()}>Import</button>
         <input ref={input} type="file" aria-label="File to import" hidden onChange={open} />
         <span className="note" role="status">{looking.busy ? "Reading the file…" : done && "Imported"}</span>

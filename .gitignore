@@ -20,7 +20,9 @@ dist/
 *.tsbuildinfo
 
 # Exports from the app. They have personal details
+*.cvscout
 *.blops
+cv-scout-profile*.json
 career-blops-profile*.json
 
 # Editors and OS

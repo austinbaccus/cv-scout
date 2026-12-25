@@ -25,7 +25,9 @@ from . import config, db, store
 from .db import pool
 from .store import Invalid, NotFound
 
-FORMAT = "career-blops-data"
+FORMAT = "cv-scout-data"
+# What it was before the app got its new name. Files from then still work.
+OLD_FORMAT = "career-blops-data"
 VERSION = 1
 _ABOUT = "about.json"
 _CHUNK = 1 << 20
@@ -36,7 +38,7 @@ data_id = uuid.uuid4().hex
 
 
 class About(BaseModel):
-    format: Literal["career-blops-data"]
+    format: Literal[FORMAT, OLD_FORMAT]
     version: int
     exported_at: AwareDatetime
     migrations: list[str]
@@ -86,7 +88,7 @@ def _copy(table: str, columns: list[str], direction: str) -> sql.Composed:
 
 def export() -> Path:
     """Write the file to a temporary place. Whoever asked for it deletes it."""
-    handle, name = tempfile.mkstemp(prefix="career-blops-")
+    handle, name = tempfile.mkstemp(prefix="cv-scout-")
     path = Path(name)
     try:
         with os.fdopen(handle, "wb") as out, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as file:
@@ -167,7 +169,7 @@ def _read_about(file: zipfile.ZipFile) -> About:
         raise Invalid("This isn't a file with exported data") from None
     known = [f.name for f in db.migrations()]
     if about.version > VERSION or set(about.migrations) - set(known):
-        raise Invalid("This file is from a newer version of Career Blops. Update this one first")
+        raise Invalid("This file is from a newer version of CV Scout. Update this one first")
     if not about.migrations or about.migrations != known[: len(about.migrations)]:
         raise Invalid("The file's list of migrations is damaged")
     return about

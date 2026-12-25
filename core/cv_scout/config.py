@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://blops:blops@localhost:5432/blops")
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://cv_scout:cv_scout@localhost:5432/cv_scout")
 DOCS_DIR = Path(os.getenv("DOCS_DIR", ROOT / "docs"))
 INSTRUCTIONS_DIR = Path(os.getenv("INSTRUCTIONS_DIR", ROOT / "instructions"))
 RESUMES_DIR = Path(os.getenv("RESUMES_DIR", ROOT / "resumes"))

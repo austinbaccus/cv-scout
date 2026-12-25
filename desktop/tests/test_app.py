@@ -1,5 +1,6 @@
 """Runs the real database and programs, without the window. Needs `python fetch_postgres.py` and a built website first."""
 
+import fcntl
 import json
 import socket
 import time
@@ -12,7 +13,7 @@ from desktop import database, services, settings
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
     # With a space, like the real one.
-    data = tmp_path / "Career Blops"
+    data = tmp_path / "CV Scout"
     data.mkdir()
     monkeypatch.setattr(settings, "DATA_DIR", data)
     return data
@@ -41,6 +42,21 @@ def test_second_app_is_refused(folder):
         services.lock()
     held.close()
     services.lock().close()
+
+
+def test_data_from_under_the_old_name_comes_along(tmp_path, monkeypatch):
+    old, new = tmp_path / "Career Blops", tmp_path / "CV Scout"
+    monkeypatch.setattr(settings, "DATA_DIR", new)
+    old.mkdir()
+    (old / "settings.env").write_text("PORT=9000\n")
+    with open(old / "lock", "w") as still_open:
+        fcntl.flock(still_open, fcntl.LOCK_EX)
+        with pytest.raises(services.Problem, match="still open"):
+            services.lock()
+    assert not new.exists()
+    services.lock().close()
+    assert not old.exists()
+    assert settings.load()["PORT"] == "9000"
 
 
 def test_used_port_is_explained(folder):

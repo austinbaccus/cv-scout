@@ -4,8 +4,8 @@ import pytest
 from conftest import EXPERIENCE
 from test_mcp import call
 
-from career_blops import config, db, documents
-from career_blops.db import pool
+from cv_scout import config, db, documents
+from cv_scout.db import pool
 
 
 def empty():

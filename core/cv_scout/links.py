@@ -35,7 +35,7 @@ def hidden_repos(text: str) -> list[str]:
 def _status(url: str) -> int:
     """Asked without signing in, as an employer would see it."""
     try:
-        with urlopen(Request(url, method="HEAD", headers={"User-Agent": "career-blops"}), timeout=10) as answer:
+        with urlopen(Request(url, method="HEAD", headers={"User-Agent": "cv-scout"}), timeout=10) as answer:
             return answer.status
     except HTTPError as error:
         # Only these say something about the repository. Anything else is GitHub being busy or down.

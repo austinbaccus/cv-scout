@@ -17,7 +17,7 @@ from .postings import Posting, clean_url
 AGENT_CHECK_HOURS = 24
 
 INSTRUCTIONS = """\
-One person's job search. They are "the user" here, and get_profile and the document "experience" say who they are. Jobs move from "new" (needs a decision) to "accepted" (the user should apply) or "rejected".
+CV Scout: one person's job search. They are "the user" here, and get_profile and the document "experience" say who they are. Jobs move from "new" (needs a decision) to "accepted" (the user should apply) or "rejected".
 
 When you're asked to run set-up, find-jobs, rate-jobs, make-resumes, prepare-applications or submit-applications, call get_instructions
 with that name first and follow it. When someone is new here or asks how to start, that is set-up.
@@ -36,7 +36,10 @@ Nothing here submits an application. Send one yourself only after start_submissi
 those the user approved on the website. Never approve anything for the user.
 Never sign in to LinkedIn with the user's account, and don't work around CAPTCHAs or blocks."""
 
-mcp = MCPServer("career-blops", instructions=INSTRUCTIONS)
+# For agents that were connected before the app got its new name.
+OLD_NAME = "This MCP server is `cv-scout`. If you know it as `career-blops`, that is the same one under its old name.\n\n"
+
+mcp = MCPServer("cv-scout", instructions=INSTRUCTIONS)
 
 
 ShortText = Annotated[str, Field(max_length=100)]
@@ -100,13 +103,13 @@ def get_instructions(command: str) -> str:
 
     `command` is set-up, find-jobs, rate-jobs, make-resumes, prepare-applications or submit-applications.
     """
-    return _call(store.read_instructions, command)
+    return OLD_NAME + _call(store.read_instructions, command)
 
 
 def _offer_as_prompt(name: str, description: str) -> None:
     @mcp.prompt(name=name, description=description)
     def command() -> str:
-        return store.read_instructions(name)
+        return OLD_NAME + store.read_instructions(name)
 
 
 # The same commands for harnesses that show a server's prompts in a menu. Not all do, so get_instructions is the way that always works.

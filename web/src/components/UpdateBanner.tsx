@@ -1,13 +1,5 @@
 import { useEffect, useState } from "react";
-
-type Update = { version: string; page: string; failed: boolean };
-
-declare global {
-  interface Window {
-    /** What the Mac app offers the website in its window. A browser doesn't have it. */
-    pywebview?: { api?: { update?: () => Promise<Update | null>; install_update?: () => Promise<string | null> } };
-  }
-}
+import type { Update } from "../lib/macApp";
 
 const HOURS = 6;
 

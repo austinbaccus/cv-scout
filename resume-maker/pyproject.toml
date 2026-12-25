@@ -1,5 +1,5 @@
 [project]
-name = "career-blops-resume-maker"
+name = "cv-scout-resume-maker"
 version = "0.1.0"
 description = "Step 2: checks what an agent wrote against the experience document and makes a one-page PDF"
 requires-python = ">=3.12"

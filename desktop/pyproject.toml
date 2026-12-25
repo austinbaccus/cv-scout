@@ -1,5 +1,5 @@
 [project]
-name = "career-blops-desktop"
+name = "cv-scout-desktop"
 version = "0.1.0"
 description = "The Mac app: runs the database, the core and the steps on one computer, and shows the website in a window"
 requires-python = ">=3.12"

@@ -38,7 +38,7 @@ The core itself is one program on purpose. The database, API, MCP server and web
 
 ## The app
 
-`desktop/` starts its own PostgreSQL, the core, the finder and the resume maker as separate processes, starts one again if it stops, and shows the website in a window. The parts don't know about it. They only share one Python inside the app, so their dependencies have to work together. A new step that runs by itself also goes in `PROGRAMS` in `desktop/desktop/services.py`, and in `build.sh` and `career-blops.spec`.
+`desktop/` starts its own PostgreSQL, the core, the finder and the resume maker as separate processes, starts one again if it stops, and shows the website in a window. The parts don't know about it. They only share one Python inside the app, so their dependencies have to work together. A new step that runs by itself also goes in `PROGRAMS` in `desktop/desktop/services.py`, and in `build.sh` and `cv-scout.spec`.
 
 ## The finder's contract
 
@@ -87,7 +87,7 @@ There is no login, so a program on the network that calls the website's API dire
 
 `GET /api/clean-up` counts old resumes and descriptions that nothing needs, and `POST` deletes them. Only the Settings page uses it. The jobs stay as records, or the finder would bring them back as new.
 
-`GET /api/profile-file` gives the experience, form answers and job preferences as one JSON file, and `POST` imports the chosen parts of one, all of them or none. Only the About me page uses it. A file from an older version keeps working: settings it doesn't have stay as they are. If a change makes older files unreadable, raise `VERSION` in `core/career_blops/profile_file.py` and convert them there.
+`GET /api/profile-file` gives the experience, form answers and job preferences as one JSON file, and `POST` imports the chosen parts of one, all of them or none. Only the About me page uses it. A file from an older version keeps working: settings it doesn't have stay as they are. If a change makes older files unreadable, raise `VERSION` in `core/cv_scout/profile_file.py` and convert them there.
 
 `GET /api/data-file` gives the whole database and the resumes as one file, and `POST` replaces everything with one. Only the Settings page uses it. The file says which migrations its tables had: an import makes the tables as they were then, fills them, and runs the later migrations. So never change a migration that was released, and a new table needs no extra work. The numbers of sources, companies and resumes mean something else after an import. For that reason the core hands out work with a `data_id`, and a step sends it back with the result in the `X-Data-Id` header. The core refuses results from before an import.
 
@@ -95,4 +95,4 @@ The full list of requests is at `/docs` on a running core.
 
 ## Adding a step
 
-Make a folder with its own dependencies and tests. Add the records and requests it needs to the core, with a migration in `core/career_blops/migrations/`. If part of the step needs an agent, write its instructions in `instructions/`, which the core hands to agents. If it has a program, add that to [the app](#the-app). A step that is all judgment, such as rating, needs only the instructions.
+Make a folder with its own dependencies and tests. Add the records and requests it needs to the core, with a migration in `core/cv_scout/migrations/`. If part of the step needs an agent, write its instructions in `instructions/`, which the core hands to agents. If it has a program, add that to [the app](#the-app). A step that is all judgment, such as rating, needs only the instructions.
