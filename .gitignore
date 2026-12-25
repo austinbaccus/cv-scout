@@ -1,0 +1,29 @@
+# Local data and logs
+.env
+*.log
+/resumes/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+
+# Builds
+build/
+dist/
+*.tsbuildinfo
+
+# Exports from the app. They have personal details
+*.blops
+career-blops-profile*.json
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store

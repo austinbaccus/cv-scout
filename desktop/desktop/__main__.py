@@ -1,0 +1,55 @@
+"""One program for the whole app. Without arguments it opens the window. With the name of a part, it runs that part."""
+
+import importlib
+import logging
+import os
+import signal
+import sys
+import threading
+
+from . import services
+
+
+def run_part(name: str) -> None:
+    """Every part is still a separate process that shares nothing with the others. Only the app's file is the same."""
+    threading.Thread(target=_end_with_app, daemon=True).start()
+    if name == "core":
+        import uvicorn
+
+        uvicorn.run("career_blops.app:app", host=os.environ["HOST"], port=int(os.environ["PORT"]), timeout_graceful_shutdown=3)
+    else:
+        importlib.import_module(f"{name.replace('-', '_')}.__main__").main()
+
+
+def _end_with_app() -> None:
+    # Not sys.stdin.read(), which holds a lock that Python needs to end.
+    while os.read(0, 1024):
+        pass
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
+def open_app() -> None:
+    from . import window
+
+    try:
+        held = services.lock()
+    except services.Problem as problem:
+        window.show_problem(str(problem))
+        return
+    window.App().run()
+    held.close()
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO)
+    match sys.argv[1:]:
+        case [name] if name in services.PROGRAMS:
+            run_part(name)
+        case []:
+            open_app()
+        case _:
+            sys.exit("Open the app without arguments")
+
+
+if __name__ == "__main__":
+    main()

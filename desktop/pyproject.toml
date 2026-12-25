@@ -1,0 +1,21 @@
+[project]
+name = "career-blops-desktop"
+version = "0.1.0"
+description = "The Mac app: runs the database, the core and the steps on one computer, and shows the website in a window"
+requires-python = ">=3.12"
+dependencies = ["psycopg[binary]>=3.3,<4", "pywebview>=6.2,<7"]
+
+[project.optional-dependencies]
+test = ["pytest>=9"]
+# Pillow turns icon.png into the app's icon.
+build = ["pillow>=12", "pyinstaller>=6.22,<7"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["desktop"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,66 @@
+# Builds the Mac app and publishes it as a release each time something is merged into main.
+# A pull request that changes the app is built and tested the same way, but not published.
+name: Mac release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/mac-release.yml"]
+
+# Mac minutes are expensive. When merges follow each other quickly, only the newest is built.
+concurrency:
+  group: mac-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      VERSION: 0.2.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: "*/pyproject.toml"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build
+        run: desktop/build.sh "$VERSION"
+      - name: Open the app and check that it works
+        run: desktop/smoke_test.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: mac-app
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/screenshot.png
+          retention-days: 1
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: 0.2.${{ github.run_number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac-app
+      - name: Publish
+        run: >
+          gh release create "v$VERSION" Career-Blops-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "Career Blops $VERSION" --generate-notes

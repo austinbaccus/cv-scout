@@ -1,0 +1,15 @@
+"""Settings, all read from the environment."""
+
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://blops:blops@localhost:5432/blops")
+DOCS_DIR = Path(os.getenv("DOCS_DIR", ROOT / "docs"))
+INSTRUCTIONS_DIR = Path(os.getenv("INSTRUCTIONS_DIR", ROOT / "instructions"))
+RESUMES_DIR = Path(os.getenv("RESUMES_DIR", ROOT / "resumes"))
+WEB_DIR = Path(os.getenv("WEB_DIR", ROOT / "web" / "dist"))
+
+# Extra host names the site may be opened under, separated by commas.
+ALLOWED_HOSTS = {h.strip().lower() for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h.strip()}

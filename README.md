@@ -1,0 +1,132 @@
+# Career Blops
+
+A Mac app that helps you get a job. It finds relevant jobs, makes a one-page resume for each one, and prepares and submits the application, with as little manual work as possible. Nothing is sent until you approve it.
+
+1. **Find** jobs that match what you told it you want.
+2. **Make a resume** for each job from a master document of your experience.
+3. **Submit** the application, or prepare as much of it as possible when a person has to finish it.
+
+Steps 2 and 3 are new and haven't been tried on many real job sites yet, so start with a few jobs.
+
+## Run it
+
+You need a Mac with an Apple chip and macOS 15 or newer, and an AI agent such as Claude Code, Claude Desktop or Codex. The database and all programs are inside the app.
+
+1. Download the `.dmg` of the [latest release](https://github.com/austinbaccus/cv-scout/releases/latest), open it, and drag Career Blops to Applications.
+2. Open it. The app isn't signed with an Apple developer account, so macOS blocks it the first time. Go to System Settings, Privacy & Security, and press **Open Anyway**.
+3. Set it up for yourself, as [below](#set-it-up).
+
+Closing the window keeps the app running in the Dock, so the finder and your agents go on working. Quitting stops everything. To update, download the new release and replace the old app. Your data stays.
+
+Everything is saved in `~/Library/Application Support/Career Blops`, which **Go > Show Data Folder** opens. It also has:
+
+- `resumes/`: the finished resumes.
+- `logs/`: what each program did.
+- `settings.env`: the port, how often the finder runs, and who can connect. Only this Mac can open the website unless you set `HOST=0.0.0.0` there.
+
+### Set it up
+
+The app's window shows a website, which you can also open in a browser at `http://localhost:8080`. Open its **MCP** page, connect your agent, and paste the prompt under "Set up". The agent asks for your resumes, your answers for application forms, the jobs you want and where to look for them, and writes everything down. The list of job sites starts empty, and nothing is searched until this is done. If that isn't done yet, every page says so.
+
+**There is no login.** If you set `HOST=0.0.0.0`, anyone on your network can open the site, so never forward its port to the internet.
+
+## How it works
+
+Every step is a separate program that only talks to the core, so each can be stopped, changed or replaced by itself. [The architecture document](docs/architecture.md) has the rules.
+
+| Part | What it does |
+|---|---|
+| [`core/`](core) | Keeps the records in PostgreSQL. Serves the API, the MCP server and the website |
+| [`web/`](web) | The website: stats, jobs, applications, sources, your preferences, MCP setup and settings |
+| [`finder/`](finder) | Step 1. Reads sources on Greenhouse, Lever, Ashby, Workday and SmartRecruiters by itself, every 6 hours, and marks clear mismatches on title, location and pay. Also finds companies with matching jobs and adds them as sources |
+| [`desktop/`](desktop) | The app: starts the database and the programs, and shows the website in a window |
+| [`set-up`](instructions/set-up.md) | Once, before the rest. An AI agent asks about you, and writes your documents and preferences |
+| [`find-jobs`](instructions/find-jobs.md) | Also step 1. An AI agent browses the other sites and decides which jobs are relevant |
+| [`resume-maker/`](resume-maker) | Step 2. Checks every line of a resume against the experience document and makes a one-page PDF |
+| [`make-resumes`](instructions/make-resumes.md) | Also step 2. An AI agent picks and words the lines |
+| [`rate-jobs`](instructions/rate-jobs.md) | An AI agent rates [how good a fit each job is](docs/job-fit.md), from 1 (a long shot) to 5 (easy to get) |
+| [`prepare-applications`](instructions/prepare-applications.md) | Step 3. An AI agent reads the forms and writes the answers |
+| [`submit-applications`](instructions/submit-applications.md) | Also step 3. An AI agent sends what you approved |
+
+A job starts under "To review", which shows at most two jobs per company, best first. The others wait under "Held" and move up when one of the two is rejected, or a month after an application. You or an agent move it to "Interested" or "Not interested", and pressing "I applied" makes it an application.
+
+For the jobs you're interested in, agents make the resume and prepare the application. The "Progress" column shows how far each one is, and orange means it waits for you. Prepared applications are listed on the Applications page under "To send". **Nothing is sent until you approve it there**, or with the check mark next to a job under "Interested". If an agent can't tell whether an application went through, it asks you to check and never sends it again by itself.
+
+### What runs by itself, and what needs a schedule
+
+The finder needs no agent. While the app runs, it reads every site with a public feed every 6 hours. Change that with `FINDER_INTERVAL_HOURS` in `settings.env`.
+
+Everything else needs an AI agent, started by a scheduled task. There are five steps, in this order: `find-jobs`, `rate-jobs`, `make-resumes`, `prepare-applications` and `submit-applications`. Give each its own task, a while apart. A step that finds nothing ready just ends. A step with work goes on until its list is empty, and never waits for an answer. If your AI plan's usage limit cuts it off, the next run carries on where it stopped.
+
+The core hands out the instructions for each step, so any harness connected to its MCP server can run them, without a copy of this repo. The task's prompt is:
+
+```
+Call get_instructions("rate-jobs") on the career-blops MCP server and follow what it returns.
+```
+
+The website's **MCP** page has the prompt for every step, and shows how to connect Claude Code, Codex, Claude Desktop, Antigravity and local harnesses, with the browser that finding and applying need. Any other MCP client can connect to `http://localhost:8080/mcp`.
+
+The task has to run on this Mac, because cloud agents can't reach the core. With `HOST=0.0.0.0` it can also run on another computer in your network. In the Claude desktop app, that is a local scheduled task. It asks for a folder, and any folder will do. It only fires while the app is open and the computer is awake. Press **Run now** once after creating it and choose "always allow" for the tools it asks about, or later runs will stall ([guide](https://code.claude.com/docs/en/desktop-scheduled-tasks)).
+
+To change what an agent does in a step, edit its file in [`instructions/`](instructions) and build the app again.
+
+### What it knows about you
+
+Your experience, your form answers and the jobs you want are three documents in the database on your Mac. Updating doesn't touch them. Read them on the website's **About me** page.
+
+To change one, tell your agent, such as "In career-blops, add my new certificate to my experience". Every version is kept, so you can also ask it to bring an earlier one back.
+
+Set the job titles, pay range, places and work modes on the same page, or tell your agent. The finder follows those. With no job titles, it looks for software and AI engineering jobs.
+
+To move your profile to another installation or keep a copy, press **Export** on the same page. You get one file with your experience, your form answers (also those you gave on the website) and your job preferences. **Import** reads it back, and lets you choose which of the three to take. It replaces your documents and preferences, and adds to the answers you gave on the website. Sources, jobs and applications aren't in the file: [export everything](#back-up-or-move-everything) for those. The file has personal details, so keep it to yourself.
+
+### Where the companies come from
+
+The finder knows about 15,000 company job boards. Some come with it, in [`companies.csv`](finder/finder/companies.csv), and once a month it looks for more in [Common Crawl](https://commoncrawl.org)'s public index of the web. It checks each board once a month, and adds the ones with a matching job from the last 30 days to your sources. The first round takes about an hour for most boards, and about a day for those on Workday, which refuses fast readers.
+
+- Companies in an industry you like, set on the **About me** page, are checked first and always added. Their jobs come up a little earlier. The list marks some boards as `defense`, `space` or `manufacturing`, and you can give any source an industry.
+- To read only the sites you added, turn off "Add companies that have a matching job" on the same page.
+- Added companies are read once a day. Their old postings and clear mismatches aren't saved.
+- A company you remove doesn't come back. To stop reading one but keep it on the list, press "Pause".
+
+Most of the list is the [LastRound AI company directory](https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data/ats-directory) of August 2026, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Industries and the companies on Workday were added to it.
+
+### Clear old files
+
+The website's **Settings** page shows how much space the database and the resumes use, and has a button to clear what is no longer needed:
+
+- Resumes that a newer version replaced.
+- Resumes and descriptions of jobs you didn't apply to, 30 days after the posting closed, or after a job you rejected was last seen.
+
+Your applications, the resumes sent with them, your documents and your saved answers are never cleared. Nothing is cleared until you press the button.
+
+### Back up or move everything
+
+On the website's **Settings** page, **Export everything** saves one file with your jobs, applications, sources, documents, answers, preferences and resumes. **Import** replaces everything with such a file. A file from an older version works in a newer one, but not the other way round.
+
+- Import only while no agent is working.
+- Applications you approved but that weren't sent have to be approved again, so an old copy never sends one twice.
+- If the import fails, nothing changes.
+
+To keep a copy without the website, quit the app and copy its data folder.
+
+## Work on it
+
+You need Python 3.13 and Node.js 22. The database comes with the app, and the tests of `desktop/` start it by themselves. The ones of `core/` need a PostgreSQL 17 with an empty database called `blops_test`: put its address in `TEST_DATABASE_URL`.
+
+```sh
+cd web && npm install && npm run build
+cd ../desktop && pip install -e '../core[test]' -e '../finder[test]' -e '../resume-maker[test]' -e '.[test]' && python fetch_postgres.py
+
+python -m desktop                            # in desktop/, on a Mac: runs the app without building it
+pytest                                       # in core/, finder/, resume-maker/ or desktop/
+npm run dev                                  # in web/: the website, with /api from the app on port 8080
+./build.sh 0.2.0                             # in desktop/, on a Mac: makes the .dmg
+```
+
+Every merge into `main` builds the app, opens it to check that it works, and publishes it as a [release](https://github.com/austinbaccus/cv-scout/releases), with [this workflow](.github/workflows/mac-release.yml).
+
+## Rules
+
+- Nothing about a person goes in this repo: no resumes, experience documents, form answers or exported data. Those belong in the database.
+- Resumes and applications never claim anything the experience document doesn't support.

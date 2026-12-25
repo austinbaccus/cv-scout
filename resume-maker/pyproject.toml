@@ -1,0 +1,22 @@
+[project]
+name = "career-blops-resume-maker"
+version = "0.1.0"
+description = "Step 2: checks what an agent wrote against the experience document and makes a one-page PDF"
+requires-python = ">=3.12"
+dependencies = ["httpx>=0.29,<1", "pypdf>=7,<8", "typst>=0.15,<0.16"]
+
+[project.optional-dependencies]
+test = ["pytest>=9"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["resume_maker"]
+
+[tool.setuptools.package-data]
+resume_maker = ["resume.typ"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

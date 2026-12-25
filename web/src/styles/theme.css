@@ -1,0 +1,489 @@
+/* Theme: colours, type and shared controls. Page layout lives in app.css. */
+
+/* ── Colour tokens ──────────────────────────────────────────────────────── */
+:root {
+  --bg: #ffffff;
+  --fg: #101010;
+  --muted: #555555;
+  --muted-soft: #6e6e6e;
+  --muted-hard: #222222;
+  --border-subtle: #e0e0e0;
+  --border-subtle-hover: #999999;
+  --border-strong: #101010;
+  --border-soft: #c8c8c8;
+  --btn-primary-bg: #101010;
+  --btn-primary-bg-hover: #6e6e6e;
+  --btn-primary-border-hover: #6e6e6e;
+  --btn-primary-fg: #ffffff;
+  --btn-secondary-bg: #ffffff;
+  --row-hover: #f5f5f5;
+  /* The one hue the app owns: the orange the mark is drawn in
+     (public/favicon.svg). It is the brand's, not the scheme's, so unlike every
+     token above it does not change between light and dark. */
+  --orange: rgb(255, 149, 31);
+  --orange-ink: #a35400;
+  /* For a field that failed validation. Picked to sit legibly on --bg in both
+     schemes rather than for the scheme, which is why it is one token and not
+     an inverted pair. */
+  --danger: #c02626;
+}
+
+/* ── Type stacks ─────────────────────────────────────────────────────────── */
+/* Two families. --font-mono is the body face: Söhne Mono is named but not
+   shipped (commercial, Klim) and falls back to the system mono. --font-display
+   is Doto, the dot-matrix face the wordmark is set in. That one is shipped,
+   under the licence in assets/font/OFL.txt. */
+:root {
+  --font-mono: "Soehne Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo,
+    Consolas, monospace;
+  --font-display: "Doto", var(--font-mono);
+  /* The display scale's top step, as a token because the mark is sized from it
+     too (see .brand-logo) — the mark and the wordmark have to grow together. */
+  --title-lg: clamp(2rem, 1.6rem + 1.6vw, 3rem);
+}
+
+/* `font-display: swap` because the dots are decoration on a heading, not what
+   makes it readable: the wordmark paints immediately in the mono fallback and
+   swaps when the face is ready, rather than holding a blank space for it. */
+@font-face {
+  font-family: "Doto";
+  src: url("../assets/font/Doto-Black.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  /* Pinned, because the face's own metrics are taller than its letters and
+     browsers pick between them by platform. */
+  ascent-override: 75%;
+  descent-override: 20%;
+  line-gap-override: 0%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101010;
+    --fg: #ffffff;
+    --muted: #cccccc;
+    --muted-soft: #888888;
+    --border-subtle: #555555;
+    --border-subtle-hover: #999999;
+    --border-strong: #cccccc;
+    --border-soft: #888888;
+    --btn-primary-bg: #cccccc;
+    --btn-primary-bg-hover: #efefef;
+    --btn-primary-border-hover: #efefef;
+    --btn-primary-fg: #101010;
+    --btn-secondary-bg: #101010;
+    --row-hover: #1c1c1c;
+    --orange-ink: var(--orange);
+    --danger: #ff6b6b;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-feature-settings: "zero" 1;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--border-strong);
+  outline-offset: 2px;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+.btn-primary,
+.btn-secondary {
+  font-size: 12px;
+  padding: 10px 12px 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 6px;
+  text-decoration: none;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.btn-primary {
+  border: 1px solid var(--muted);
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+}
+
+.btn-primary:hover {
+  background-color: var(--btn-primary-bg-hover);
+  border-color: var(--btn-primary-border-hover);
+}
+
+.btn-secondary {
+  border: 1px solid var(--muted-soft);
+  background-color: var(--btn-secondary-bg);
+  color: var(--fg);
+}
+
+.btn-secondary:hover {
+  border-color: var(--border-strong);
+}
+
+/* A button that fills its column — the theme's buttons are inline-flex and
+   sized by their label, which is right in a toolbar and wrong for the one
+   action a form exists to submit. */
+.btn-block {
+  width: 100%;
+}
+
+/* A control while its request is under way. Faded rather than restyled — a separate grey would be a fourth button colour to
+   keep in step — with `:hover` neutralised by restating the resting colours. */
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary:disabled:hover {
+  background-color: var(--btn-primary-bg);
+  border-color: var(--muted);
+}
+
+.btn-secondary:disabled:hover {
+  border-color: var(--muted-soft);
+}
+
+/* ── Text field ──────────────────────────────────────────────────────────── */
+/* The shell is built out of the theme's own parts — .btn-secondary's border, radius and
+   background, its 10px/11px vertical padding on the input so a field lines up
+   with a button beside it, and the 12px/0.08em uppercase type used everywhere
+   else. The border lives on the shell rather than the <input> so an adornment
+   (the reveal button below) sits inside the same box as the text. */
+.text-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--muted-soft);
+  border-radius: 6px;
+  background-color: var(--btn-secondary-bg);
+  color: var(--fg);
+}
+
+.text-field:hover {
+  border-color: var(--border-strong);
+}
+
+/* The shell carries the focus ring because the real focus target — the input —
+   is borderless and invisible inside it. `:focus-within` promotes the border to
+   --border-strong rather than drawing a second outline on top of it. */
+.text-field:focus-within {
+  border-color: var(--border-strong);
+}
+
+/* `min-width: 0` because an <input> has a default intrinsic width (~20 chars)
+   that a flex item won't shrink below — without it a field in a narrow panel
+   overflows instead of fitting. */
+.text-field-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0 11px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+/* Uppercase is the theme's voice for labels, not for text the user typed —
+   applying it to the input itself would silently restyle an email address.
+   Only the placeholder, which is a label, gets it. */
+.text-field-input::placeholder {
+  color: var(--muted-soft);
+  text-transform: uppercase;
+  opacity: 1;
+}
+
+.text-field-input:disabled {
+  cursor: not-allowed;
+}
+
+/* ── Title ───────────────────────────────────────────────────────────────── */
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  color: var(--fg);
+}
+
+/* Three steps, each a little over 1.4x the last, so the scale is obvious at a
+   glance. `clamp()` rather than fixed rems so a title stays a title from a
+   phone to a 5120px monitor. */
+.title--sm {
+  font-size: clamp(1rem, 0.9rem + 0.4vw, 1.375rem);
+}
+
+.title--md {
+  font-size: clamp(1.375rem, 1.15rem + 0.9vw, 2rem);
+}
+
+.title--lg {
+  font-size: var(--title-lg);
+}
+
+.title--left {
+  text-align: left;
+}
+
+.title--center {
+  text-align: center;
+}
+
+.title--right {
+  text-align: right;
+}
+
+/* ── Brand mark ──────────────────────────────────────────────────────────── */
+.brand-mark {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* FLUSH WITH THE LETTERS' INK, TOP AND BOTTOM. Both corrections were
+   measured from the render rather than from font metrics, and they are
+   not to be "fixed" back to what geometry says:
+
+   1. SIZE. --title-lg is a font size, and a font size is not how tall the
+      letters are: capitals here are about 0.7em of cap with no descender, while the
+      mark's artwork fills ~0.79 of the box it is given. `* 0.895` (0.708/0.79)
+      is what makes the two inks the same height.
+
+   2. POSITION. -0.083em — `align-items: center` centres the image against the
+      title's *line box*, and the ink sits higher in that box than its centre.
+      At this offset the two ink boxes are identical, top and bottom.
+
+   A transform rather than a margin, so neither correction costs any layout, and
+   both in units of --title-lg, so they hold at every step of the clamp. */
+.brand-logo {
+  display: block;
+  width: calc(var(--title-lg) * 0.895);
+  height: calc(var(--title-lg) * 0.895);
+  flex: none;
+  transform: translateY(calc(var(--title-lg) * -0.083));
+}
+
+/* ── Micro-label ─────────────────────────────────────────────────────────── */
+/* The theme's one label voice: 12px, uppercase, 0.08em, --muted-soft. */
+.micro-label {
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-soft);
+}
+
+/* Prose at label scale: a hint under a field, a note under a form. Not
+   uppercase and not tracked out — this is read as a sentence, not scanned as a
+   label. */
+.note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* ── Link ────────────────────────────────────────────────────────────────── */
+/* A link in text at the micro-label's scale, in --muted, with the underline held
+   off until hover. */
+.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Banner ──────────────────────────────────────────────────────────────── */
+/* Departure, same reason as --danger: a form needs somewhere to say something
+   went wrong that isn't a field. A hairline box, not a tinted fill — the theme
+   has no fills but the primary button's black. Tone is carried by the border
+   and the type, and there is no green: the palette is monochrome plus the
+   mark's orange, and --danger was admitted only because nothing else can mean
+   "wrong". */
+.banner {
+  padding: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.banner--success {
+  border-color: var(--border-strong);
+  color: var(--fg);
+}
+
+.banner--error {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* ── Checkbox ────────────────────────────────────────────────────────────── */
+/* Departure, for the same reason as the text field: the source has no form
+   controls at all. Built from the theme's parts — the field's hairline, its
+   6px radius, its background — rather than from the platform's, whose accent
+   colour belongs to neither scheme. The native input stays in place and stays
+   focusable; it is `appearance: none` and drawn on. */
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.checkbox-input {
+  appearance: none;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid var(--muted-soft);
+  border-radius: 4px;
+  background-color: var(--btn-secondary-bg);
+  cursor: pointer;
+}
+
+.checkbox:hover .checkbox-input {
+  border-color: var(--border-strong);
+}
+
+/* Checked is the primary button's fill, so "on" reads the same here as it does
+   on a selected tab. The tick is a border-drawn corner rotated 45°, not a glyph:
+   the mono fallback is whatever the system provides and ✓ does not render
+   consistently across those. */
+.checkbox-input:checked {
+  border-color: var(--muted);
+  background-color: var(--btn-primary-bg);
+}
+
+.checkbox-input:checked::after {
+  content: "";
+  display: block;
+  width: 3px;
+  height: 7px;
+  margin: 0 auto;
+  transform: translateY(-1px) rotate(45deg);
+  border: solid var(--btn-primary-fg);
+  border-width: 0 1.5px 1.5px 0;
+}
+
+/* The input is the focus target and it is 14px square — too small to carry a
+   border-colour change the way a field does, so this one draws a real ring. */
+.checkbox-input:focus-visible {
+  outline: 1px solid var(--border-strong);
+  outline-offset: 2px;
+}
+
+.checkbox-label {
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ── Utilities ───────────────────────────────────────────────────────────── */
+/* Text for screen readers only — for a label the layout carries visually but
+   the accessibility tree has no other source for. Clipped rather than
+   `display: none`, which would take it out of the accessibility tree too. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Loading indicator ───────────────────────────────────────────────────── */
+.loading {
+  --loading-cell: 1.1em;
+
+  display: inline-grid;
+  grid-template-columns: repeat(var(--loading-edge, 5), var(--loading-cell));
+  grid-auto-rows: var(--loading-cell);
+  gap: 0.2em;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--muted-soft);
+  user-select: none;
+}
+
+.loading-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: loading-wave 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--wave-step, 0) * -0.11s);
+}
+
+@keyframes loading-wave {
+  0%,
+  100% {
+    opacity: 0.18;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-cell {
+    animation: none;
+    opacity: 0.6;
+  }
+}
