@@ -1,6 +1,6 @@
 """Clicks and drags in the running app's window with the mouse, as a person would. Used by smoke_test.sh.
 
-Leaves sidebar.png in the current folder, which shows the window with the sidebar hidden.
+Leaves two pictures in the current folder: sidebar.png with the sidebar hidden, and fullscreen.png.
 """
 
 import json
@@ -54,27 +54,38 @@ def picture(name: str) -> bytes:
         return file.read()
 
 
+def set_window(what: str) -> None:
+    script = f'tell application "System Events" to tell window 1 of (first process whose bundle identifier is "{APP}") to set {what}'
+    subprocess.run(["osascript", "-e", script], check=True)
+
+
 def check(ok: bool, problem: str) -> None:
     print(json.dumps(window()), "ok" if ok else problem)
     if not ok:
-        subprocess.run(["screencapture", "-x", "sidebar.png"], check=False)
+        subprocess.run(["screencapture", "-x", "problem.png"], check=False)
         sys.exit(problem)
 
 
-w = window()
-time.sleep(1)
-# The button is right of the three window buttons, in the middle of the 38 points of the bar.
-button = (w["X"] + 98, w["Y"] + 19)
-opened = picture("opened.png")
-click(*button)
-mouse(Quartz.kCGEventMouseMoved, w["X"] + 600, w["Y"] + 500)
-time.sleep(1)
-subprocess.run(["screencapture", "-x", "sidebar.png"], check=True)
-check(picture("closed.png") != opened, "The sidebar button did nothing")
-click(*button)
-mouse(Quartz.kCGEventMouseMoved, w["X"] + 600, w["Y"] + 500)
-time.sleep(1)
-check(picture("closed.png") == opened, "The sidebar didn't come back")
+def check_sidebar_button() -> None:
+    w = window()
+    # Right of the three window buttons, in the middle of the 38 points of the bar.
+    button = (w["X"] + 98, w["Y"] + 19)
+    away = (Quartz.kCGEventMouseMoved, w["X"] + 600, w["Y"] + 450)
+    mouse(*away)
+    time.sleep(1)
+    opened = picture("opened.png")
+    click(*button)
+    mouse(*away)
+    time.sleep(1)
+    subprocess.run(["screencapture", "-x", "sidebar.png"], check=True)
+    check(picture("closed.png") != opened, "The sidebar button did nothing")
+    click(*button)
+    mouse(*away)
+    time.sleep(1)
+    check(picture("closed.png") == opened, "The sidebar didn't come back")
+
+
+check_sidebar_button()
 
 for name, x in {"sidebar": 170, "page": 700}.items():
     before = window()
@@ -83,9 +94,17 @@ for name, x in {"sidebar": 170, "page": 700}.items():
     check(after["X"] - before["X"] > 20 and after["Y"] - before["Y"] > 20, f"The window didn't move by the top of the {name}")
     drag(after["X"] + x, after["Y"] + 10, -40)
 
+# The build server's screen is so small that the window fills it from the start.
+set_window("size to {900, 560}")
+time.sleep(1)
 before = window()
 click(before["X"] + 700, before["Y"] + 10, clicks=2)
 time.sleep(1.5)
-check(window() != before, "A double click on the top edge didn't zoom the window")
-click(window()["X"] + 700, window()["Y"] + 10, clicks=2)
-time.sleep(1.5)
+check(window()["Width"] > before["Width"], "A double click on the top edge didn't zoom the window")
+
+set_window('value of attribute "AXFullScreen" to true')
+time.sleep(3)
+subprocess.run(["screencapture", "-x", "fullscreen.png"], check=True)
+set_window('value of attribute "AXFullScreen" to false')
+time.sleep(3)
+check_sidebar_button()

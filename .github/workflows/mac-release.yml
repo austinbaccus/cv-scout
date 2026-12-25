@@ -41,7 +41,7 @@ jobs:
       - name: TEMPORARY pictures in the log
         if: always()
         working-directory: desktop/dist
-        run: for f in screenshot sidebar update; do [ -f $f.png ] && sips -Z 1100 -s format jpeg -s formatOptions 55 $f.png --out $f.jpg >/dev/null && echo "IMG $f $(base64 -i $f.jpg | tr -d '\n')"; done; true
+        run: for f in screenshot sidebar fullscreen problem update; do [ -f $f.png ] && sips -Z 1100 -s format jpeg -s formatOptions 55 $f.png --out $f.jpg >/dev/null && echo "IMG $f $(base64 -i $f.jpg | tr -d '\n')"; done; true
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -51,6 +51,8 @@ jobs:
             desktop/dist/screenshot.png
             desktop/dist/update.png
             desktop/dist/sidebar.png
+            desktop/dist/fullscreen.png
+            desktop/dist/problem.png
           retention-days: 1
 
   release:
