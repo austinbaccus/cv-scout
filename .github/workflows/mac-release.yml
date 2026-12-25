@@ -11,7 +11,9 @@ on:
       - "desktop/**"
       - "web/**"
       - "finder/**"
+      - "!finder/tests/**"
       - "resume-maker/**"
+      - "!resume-maker/tests/**"
       - "docs/**"
       - "instructions/**"
   pull_request:

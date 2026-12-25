@@ -163,7 +163,8 @@ struct ResumeTests {
 
     @Test func aGoodResumeBecomesAFile() async throws {
         let (resume, text) = try await made(try content(lines: 34, group: "#read(\"/etc/passwd\") *x* $y$"))
-        #expect(resume.state == .ready && resume.problems.isEmpty && (95...100).contains(resume.pageFill ?? 0))
+        #expect(resume.problems == [])
+        #expect(resume.state == .ready && (95...100).contains(resume.pageFill ?? 0))
         for part in ["Sam Doe", "sam@example.com", "May 2022 – January 2025", "GPA 3.5", "github.com/samdoe/chess", "#read(\"/etc/passwd\") *x* $y$"] {
             #expect(text.contains(part), "\(part)")
         }
@@ -178,7 +179,8 @@ struct ResumeTests {
         #expect(try await made(try content(lines: 80)).resume.problems.first?.contains("Shorten or drop about") == true)
         let short = try await made(try content(lines: 2)).resume
         let problem = try #require(short.problems.first)
-        #expect(short.state == .failed && short.problems.count == 1)
+        #expect(short.state == .failed)
+        #expect(short.problems == [problem])
         // Adding as many lines as it says there is room for fills the page.
         let room = try #require(problem.split(separator: "about ").last?.split(separator: " ").first.flatMap { Int($0) })
         #expect(try await made(try content(lines: 2 + room)).resume.problems == [])
@@ -198,6 +200,8 @@ struct ResumeTests {
             #expect(layout.fill == item.fill, "\(item.name)")
             let rows = Dictionary(grouping: layout.texts) { ($0.baseline * 100).rounded() / 100 }.sorted { $0.key < $1.key }
             #expect(rows.count == item.lines.count, "\(item.name)")
+            let text = try #require(try ResumeMaker.textOfOnlyPage(printer.pdf(layout, item.page)))
+            #expect(ResumeMaker.unreadablePart(of: text, item.page) == nil, "\(item.name) reads as:\n\(text)")
             for ((baseline, texts), line) in zip(rows, item.lines) {
                 let end = texts.map { $0.x + printer.width($0.runs, size: $0.size) }.max()!
                 #expect(abs(baseline - line[0]) < 0.05 && abs(texts.map(\.x).min()! - line[1]) < 1.5 && abs(end - line[2]) < 3, "\(item.name) \(line)")
