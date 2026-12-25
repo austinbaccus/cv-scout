@@ -1,6 +1,7 @@
 """The app's window on macOS. It shows the website that the core serves."""
 
 import html
+import logging
 import subprocess
 import webbrowser
 
@@ -11,6 +12,8 @@ from webview.platforms.cocoa import BrowserView
 
 from . import settings, update
 from .services import Problem, Services
+
+log = logging.getLogger(__name__)
 
 PAGE = """<!doctype html><meta charset="utf-8"><style>
 :root {{ color-scheme: light dark }}
@@ -36,7 +39,7 @@ class Website:
             release = update.find()
         except Exception as error:
             # No internet, or GitHub is down. The website asks again later.
-            print(f"Couldn't look for an update: {error}")
+            log.warning("Couldn't look for an update: %s", error)
             return None
         return release and {"version": release.version, "page": release.page, "failed": update.failed(release)}
 
@@ -101,10 +104,13 @@ class App:
             if release:
                 update.install(release)
         except Problem as problem:
+            log.warning("Not updated: %s", problem)
             return str(problem)
         except Exception as error:
+            log.exception("Not updated")
             return f"The update couldn't be installed: {error}"
         if release:
+            log.info("Restarting as version %s", release.version)
             AppHelper.callAfter(BrowserView.app.terminate_, None)
         return None
 
@@ -112,6 +118,7 @@ class App:
         try:
             release = update.find()
         except Exception as error:
+            log.warning("Couldn't look for an update: %s", error)
             self._say(f"Couldn't look for an update: {error}")
             return
         if not release:
