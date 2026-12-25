@@ -1,0 +1,86 @@
+#!/bin/sh
+# Opens the built app on a Mac as a person would, and checks that it works. Leaves pictures in dist/pictures.
+# It's for the build server: it clicks around, and stops the app without asking.
+set -eu
+cd "$(dirname "$0")"
+id=com.austinbaccus.cv-scout-mac
+app="$PWD/dist/CV Scout Preview.app"
+data="$(mktemp -d)/data"
+mkdir -p dist/pictures
+trap 'status=$?; [ $status = 0 ] || { screencapture -x dist/pictures/problem.png; cat "$data/logs/app.log"; }; exit $status' EXIT
+
+start() { open --env "CV_SCOUT_DATA=$data" "$app"; }
+ask() { osascript -e "tell application \"System Events\" to tell (first process whose bundle identifier is \"$id\") to $1"; }
+count_windows() { ask "count windows" 2>/dev/null || echo none; }
+wait_until() { # <what it says when it fails> <command>
+  what="$1"; shift
+  tries=0
+  until "$@"; do
+    tries=$((tries + 1)); [ $tries -lt 30 ] || { echo "$what"; exit 1; }
+    sleep 1
+  done
+}
+has_windows() { [ "$(count_windows)" = "$1" ]; }
+is_running() { pgrep -f "CV Scout Preview.app/Contents/MacOS" >/dev/null; }
+is_stopped() { ! is_running; }
+go() { ask "click menu item \"$1\" of menu 1 of menu bar item \"Go\" of menu bar 1" >/dev/null; sleep 2; }
+picture() { screencapture -x "dist/pictures/$1.png"; }
+
+echo "It starts for the first time, with no data"
+start
+wait_until "The window didn't open" has_windows 1
+wait_until "The data wasn't opened" grep -q "The data is open" "$data/logs/app.log"
+sleep 2
+picture first-start
+
+echo "Closing the window keeps the app running, and opening the app again shows it"
+ask "click button 1 of window 1" >/dev/null
+wait_until "The window didn't close" has_windows 0
+sleep 2
+is_running
+start
+wait_until "The window didn't come back" has_windows 1
+ask "click button 1 of window 1" >/dev/null
+wait_until "The window didn't close again" has_windows 0
+go Settings
+wait_until "The menu didn't bring the window back" has_windows 1
+picture settings
+
+echo "A second copy leaves the data alone"
+open -n --env "CV_SCOUT_DATA=$data" "$app"
+wait_until "The second copy didn't notice the first" grep -q "Another copy uses the data folder" "$data/logs/app.log"
+sleep 2
+[ "$(pgrep -f "CV Scout Preview.app/Contents/MacOS" | wc -l | tr -d ' ')" = 1 ]
+
+echo "Quitting stops it"
+osascript -e "tell application id \"$id\" to quit"
+wait_until "It didn't quit" is_stopped
+grep -q "CV Scout quits" "$data/logs/app.log"
+
+echo "It shows data that is there, also after a forced quit"
+rm -rf "$data"
+"$(swift build --show-bin-path)/ScoutTool" "$data"
+start
+wait_until "The window didn't open with data" has_windows 1
+sleep 3
+pkill -9 -f "CV Scout Preview.app/Contents/MacOS"
+wait_until "It didn't stop" is_stopped
+sleep 2
+start
+wait_until "The window didn't open after a forced quit" has_windows 1
+sleep 3
+[ "$(sqlite3 "$data/cv-scout.sqlite" 'PRAGMA integrity_check')" = ok ]
+picture stats
+ask "click menu item \"Hide Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
+sleep 1
+picture no-sidebar
+ask "click menu item \"Show Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
+go Jobs
+picture jobs
+go Stats
+osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode'
+sleep 2
+picture stats-other-appearance
+osascript -e "tell application id \"$id\" to quit"
+wait_until "It didn't quit at the end" is_stopped
+echo "All good"

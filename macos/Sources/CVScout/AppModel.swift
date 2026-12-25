@@ -1,0 +1,139 @@
+import AppKit
+import CVScoutCore
+import SwiftUI
+
+/// The pages, in the order of the sidebar.
+enum Page: String, CaseIterable, Identifiable {
+    case stats, jobs, applications, sources, aboutMe, mcp, settings
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .stats: "Stats"
+        case .jobs: "Jobs"
+        case .applications: "Applications"
+        case .sources: "Sources"
+        case .aboutMe: "About Me"
+        case .mcp: "MCP"
+        case .settings: "Settings"
+        }
+    }
+}
+
+/// Where the app keeps its files. It's not the portable version's folder, so both can be installed.
+enum DataFolder {
+    static let url: URL = {
+        if let path = ProcessInfo.processInfo.environment["CV_SCOUT_DATA"], !path.isEmpty { return URL(filePath: path) }
+        return URL.applicationSupportDirectory.appending(path: "CV Scout for Mac")
+    }()
+
+    /// What the app ships with. When it runs without being built as an app, that's this repository.
+    static let shipped: URL = {
+        if let resources = Bundle.main.resourceURL, FileManager.default.fileExists(atPath: resources.appending(path: "instructions").path) {
+            return resources
+        }
+        return URL(filePath: #filePath).appending(path: "../../../..").standardizedFileURL
+    }()
+}
+
+/// What the whole window shares.
+@MainActor @Observable
+final class AppModel {
+    enum State {
+        case ready(Store)
+        case failed(String)
+    }
+
+    private(set) var state = State.failed("Starting…")
+    var page = Page.stats
+
+    /// Remembered, and shown the first time.
+    var isSidebarShown = UserDefaults.standard.object(forKey: "isSidebarShown") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(isSidebarShown, forKey: "isSidebarShown") }
+    }
+
+    @ObservationIgnored private var lock: InstanceLock?
+
+    func open() {
+        do {
+            try FileManager.default.createDirectory(at: DataFolder.url, withIntermediateDirectories: true)
+            Log.write("CV Scout \(AppVersion.current) starts")
+            guard let lock = InstanceLock(DataFolder.url.appending(path: "lock")) else {
+                Log.write("Another copy uses the data folder")
+                if let other = otherCopy() {
+                    other.activate()
+                    exit(0)
+                }
+                state = .failed("Another copy of CV Scout uses the same data. Quit that one, and open this one again.")
+                return
+            }
+            self.lock = lock
+            let folders = Store.Folders(
+                database: DataFolder.url.appending(path: "cv-scout.sqlite"), resumes: DataFolder.url.appending(path: "resumes"),
+                shared: DataFolder.shipped)
+            state = .ready(try Store(folders))
+            Log.write("The data is open")
+        } catch {
+            Log.write("The data can't be opened", error)
+            state = .failed("CV Scout can't open its data. \(error.localizedDescription)")
+        }
+    }
+
+    func close() {
+        if case .ready(let store) = state { try? store.database.close() }
+        Log.write("CV Scout quits")
+    }
+
+    private func otherCopy() -> NSRunningApplication? {
+        guard let id = Bundle.main.bundleIdentifier else { return nil }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: id).first { $0 != .current }
+    }
+}
+
+enum AppVersion {
+    static let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "(not built)"
+}
+
+/// Makes sure that only one copy of the app uses the data folder. macOS lets go of it by itself when the app ends, however it ends.
+final class InstanceLock {
+    private let file: Int32
+
+    init?(_ url: URL) {
+        file = Darwin.open(url.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard file >= 0 else { return nil }
+        guard flock(file, LOCK_EX | LOCK_NB) == 0 else {
+            Darwin.close(file)
+            return nil
+        }
+    }
+
+    deinit { Darwin.close(file) }
+}
+
+/// What the app did, to send along with a bug report. Never write anything about the user or their jobs here.
+enum Log {
+    static let file = DataFolder.url.appending(path: "logs/app.log")
+    private static let queue = DispatchQueue(label: "log")
+    private static let largest = 1_000_000
+
+    /// Of an error only its kind is written, because its message can have personal details.
+    static func write(_ text: String, _ error: (any Error)? = nil) {
+        let kind = error.map { " (\(type(of: $0)), \(($0 as NSError).domain) \(($0 as NSError).code))" } ?? ""
+        let line = Data("\(Date.now.formatted(.iso8601)) \(text)\(kind)\n".utf8)
+        queue.sync {
+            let files = FileManager.default
+            try? files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > largest {
+                let old = file.deletingLastPathComponent().appending(path: "app.old.log")
+                try? files.removeItem(at: old)
+                try? files.moveItem(at: file, to: old)
+            }
+            if !files.fileExists(atPath: file.path) { files.createFile(atPath: file.path, contents: nil) }
+            guard let out = try? FileHandle(forWritingTo: file) else { return }
+            defer { try? out.close() }
+            _ = try? out.seekToEnd()
+            try? out.write(contentsOf: line)
+        }
+    }
+}

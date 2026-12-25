@@ -1,0 +1,42 @@
+# Builds and tests the native Mac app in macos/. It doesn't publish anything yet.
+name: Native Mac app
+
+on:
+  pull_request:
+    paths: ["macos/**", "shared/**", "docs/**", "instructions/**", ".github/workflows/mac-native.yml"]
+
+concurrency:
+  group: mac-native-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: macos/.build
+          key: swift-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-${{ github.sha }}
+          restore-keys: swift-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-
+      - name: Test the data and rules
+        working-directory: macos
+        run: swift test
+      - name: Build the app
+        run: macos/build.sh "0.3.${{ github.run_number }}"
+      - name: Open the app and check that it works
+        run: macos/smoke_test.sh
+      - name: Pack the app
+        run: ditto -c -k --keepParent "macos/dist/CV Scout Preview.app" macos/dist/CV-Scout-Preview.zip
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: native-mac-app
+          path: |
+            macos/dist/CV-Scout-Preview.zip
+            macos/dist/pictures/*.png
+          retention-days: 7

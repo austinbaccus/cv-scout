@@ -1,6 +1,8 @@
 // swift-tools-version: 6.1
 import PackageDescription
 
+let grdb = Target.Dependency.product(name: "GRDB", package: "GRDB.swift")
+
 let package = Package(
     name: "CVScout",
     platforms: [.macOS(.v15)],
@@ -10,20 +12,14 @@ let package = Package(
     ],
     targets: [
         // Records and rules. No interface code, so it can be tested alone, also on Linux.
-        .target(
-            name: "CVScoutCore",
-            dependencies: [.product(name: "GRDB", package: "GRDB.swift"), "ZIPFoundation"]
-        ),
+        .target(name: "CVScoutCore", dependencies: [grdb, "ZIPFoundation"]),
+        // Fills a data folder with made-up data, to try the app with.
+        .executableTarget(name: "ScoutTool", dependencies: ["CVScoutCore"]),
         .testTarget(name: "CVScoutCoreTests", dependencies: ["CVScoutCore"]),
     ]
 )
 
+// SwiftUI only exists on a Mac.
 #if os(macOS)
-package.targets.append(
-    .executableTarget(
-        name: "CVScout",
-        dependencies: ["CVScoutCore", .product(name: "GRDB", package: "GRDB.swift")],
-        resources: [.copy("Fonts")]
-    )
-)
+package.targets.append(.executableTarget(name: "CVScout", dependencies: ["CVScoutCore", grdb]))
 #endif

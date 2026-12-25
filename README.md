@@ -128,7 +128,15 @@ npm run dev                                  # in web/: the website, with /api f
 ./build.sh 0.2.0                             # in desktop/, on a Mac: makes the .dmg
 ```
 
-Every merge into `main` builds the app, opens it to check that it works, and publishes it as a [release](https://github.com/austinbaccus/cv-scout/releases), with [this workflow](.github/workflows/mac-release.yml).
+Every merge into `main` that changes the app builds it, opens it to check that it works, and publishes it as a [release](https://github.com/austinbaccus/cv-scout/releases), with [this workflow](.github/workflows/mac-release.yml).
+
+### The native Mac app
+
+[`macos/`](macos) is a rebuild of the app in Swift and SwiftUI, without Python, PostgreSQL or a web page. It is unfinished and isn't released yet. It is called CV Scout Preview and keeps its own data, so it can sit next to the app above.
+
+- `Sources/CVScoutCore` has the records and rules, and `Sources/CVScout` the window. `swift test` tests the first, on a Mac or Linux.
+- `macos/build.sh 0.3.0` builds the app on a Mac with Xcode 16.3 or newer. [This workflow](.github/workflows/mac-native.yml) builds and opens it for every pull request that changes it.
+- [`shared/cases`](shared/cases) has examples that both apps must agree on, and [`shared/data-file.md`](shared/data-file.md) describes the file that moves everything between them.
 
 ## Rules
 
