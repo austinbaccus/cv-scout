@@ -132,7 +132,7 @@ public struct Job: StoredRow, Identifiable, Hashable {
     public let description: String?
 }
 
-public struct JobPage: Sendable {
+public struct JobPage: Sendable, Equatable {
     public let total: Int
     public let offset: Int
     public let items: [Job]

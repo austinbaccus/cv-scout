@@ -52,7 +52,8 @@ private struct PageView: View {
         case .stats: StatsPage(store: store)
         case .settings: SettingsPage(store: store)
         case .sources: SourcesPage(store: store)
-        case .jobs, .applications, .aboutMe, .mcp:
+        case .jobs: JobsPage(store: store)
+        case .applications, .aboutMe, .mcp:
             VStack(spacing: 12) {
                 Heading(page.name, size: 28)
                 Text("This page isn't in the native app yet. Use the portable version for it.").note()

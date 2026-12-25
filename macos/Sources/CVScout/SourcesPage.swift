@@ -66,7 +66,7 @@ struct SourcesPage: View {
             TableColumn("Site", sortUsing: SourceOrder(.name)) { source in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(source.name).font(.mono(13, weight: .semibold)).lineLimit(1)
-                    if let url = URL(string: source.url) {
+                    if let url = webLink(source.url) {
                         Link(source.shortURL, destination: url).font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1).help(source.url)
                     }
                 }
