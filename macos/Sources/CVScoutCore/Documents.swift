@@ -108,6 +108,9 @@ extension Store {
         }
     }
 
+    /// The current text of a document, for a page that follows it.
+    public func text(_ db: Database, of document: PersonalDocument) throws -> String { try newest(db, document) }
+
     private func newestIfWritten(_ db: Database, _ document: PersonalDocument) throws -> String? {
         try String.fetchOne(
             db, sql: "SELECT text FROM document_versions WHERE name = ? ORDER BY id DESC LIMIT 1", arguments: [document.rawValue])

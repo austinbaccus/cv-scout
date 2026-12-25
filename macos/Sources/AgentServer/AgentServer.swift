@@ -73,6 +73,17 @@ public final class AgentServer: Sendable {
         }
     }
 
+    public struct ToolDescription: Sendable, Identifiable {
+        public var id: String { name }
+        public let name: String
+        public let text: String
+    }
+
+    /// What agents can do, as they are told it.
+    public static func tools(_ catalog: URL) throws -> [ToolDescription] {
+        try Catalog(catalog).tools.map { .init(name: $0.name, text: $0.description ?? "") }
+    }
+
     public func stop() async {
         await web.stop()
         await server.stop()

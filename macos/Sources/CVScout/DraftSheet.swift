@@ -74,7 +74,7 @@ struct DraftSheet: View {
             if item.options.isEmpty {
                 TextBox(label: item.question, text: answer(item.question))
             } else {
-                ScoutPicker(item.question, answer(item.question), [("", "Choose")] + item.options.unique().map { ($0, $0) })
+                ScoutPicker(item.question, answer(item.question), [("", "Choose")] + item.options.unique.map { ($0, $0) })
             }
             if let why = item.why { Text(why).note() }
         }

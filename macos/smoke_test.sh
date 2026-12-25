@@ -50,7 +50,7 @@ ask "click button 1 of window 1" >/dev/null
 wait_until "The window didn't close again" has_windows 0
 go Settings
 wait_until "The menu didn't bring the window back" has_windows 1
-picture settings
+picture settings-empty
 
 echo "A second copy leaves the data alone"
 open -n --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off "$app"
@@ -81,10 +81,10 @@ ask "click menu item \"Hide Sidebar\" of menu 1 of menu bar item \"View\" of men
 sleep 1
 picture no-sidebar
 ask "click menu item \"Show Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
-go Jobs
-picture jobs
-go Sources
-picture sources
+for page in Jobs Applications Sources "About Me" MCP Settings; do
+  go "$page"
+  picture "$(echo "$page" | tr 'A-Z ' 'a-z-')"
+done
 go Stats
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode'
 sleep 2

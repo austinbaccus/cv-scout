@@ -62,4 +62,48 @@ for (n, job) in jobs.prefix(46).enumerated() {
     if n % 4 == 1 { try store.changeApplication(application.id, outcome: .noInterview) }
 }
 for job in jobs.suffix(12) { try store.judge(job.id, accept: true, by: .agent, reason: "Fits", rank: 2) }
+// Prepared applications in each state, so every page has something to show.
+try store.saveDocument(
+    .experience,
+    text: """
+        # Sam Doe: master experience document
+
+        ## Contact
+
+        | Field | Value |
+        |---|---|
+        | Name | Sam Doe |
+        | Email | sam@example.com |
+        | Phone | (555) 010-0000 |
+        | Location | Reno, NV |
+
+        ## Professional experience
+
+        ### Acme: Software Engineer (2020 – 2024)
+
+        - Built a **parts catalog** that 20 people use each day, see [the project](https://example.com).
+        - Cut the time of the nightly import from 3 hours to 10 minutes.
+
+        ## Education and university work
+
+        ## Projects
+
+        ## Skills
+        """)
+try store.saveDocument(.applicationAnswers, text: "# Standard answers\n\n- Are you allowed to work in the U.S.? Yes.")
+let answers = [
+    FormAnswer(question: "Are you allowed to work in the U.S.?", answer: "Yes", source: .applicationAnswers),
+    FormAnswer(question: "Why do you want to work here?", answer: "I like building tools that people use every day.", source: .written),
+]
+for (n, job) in jobs.suffix(8).enumerated() {
+    try store.rate(job.id, fit: 1 + n % 5, by: .agent, reason: "Asks for three years of experience")
+    try store.saveResume(job: job.id, content: "{}")
+    guard n < 6, let resume = try store.resume(forJob: job.id) else { continue }
+    try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 92))
+    guard n < 5 else { continue }
+    let missing = n == 0 ? [MissingAnswer(question: "When can you start?", options: ["Now", "In two weeks"], why: "Only you know this")] : []
+    let draft = try await store.saveDraft(
+        job: job.id, formURL: "\(job.url)/apply", answers: answers, missing: missing, blocker: n == 1 ? "The form has a captcha." : nil)
+    if n == 4 { try store.approve([.init(draft)]) }
+}
 print("Filled \(arguments[0])")

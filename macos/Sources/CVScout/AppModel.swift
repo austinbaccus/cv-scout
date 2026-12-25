@@ -4,6 +4,7 @@ import CVScoutCore
 import JobFinder
 import ResumeMaker
 import SwiftUI
+import SystemConfiguration
 
 /// The pages, in the order of the sidebar.
 enum Page: String, CaseIterable, Identifiable {
@@ -83,6 +84,8 @@ final class AppModel {
 
     @ObservationIgnored private var lock: InstanceLock?
     @ObservationIgnored private var steps: [Task<Void, Never>] = []
+    @ObservationIgnored private var serving: Task<Void, Never>?
+    @ObservationIgnored private var finding: Task<Void, Never>?
     @ObservationIgnored private var staysAwake: (any NSObjectProtocol)?
 
     func open() {
@@ -114,7 +117,7 @@ final class AppModel {
 
     /// Finds jobs and makes resumes in the background for as long as the app runs, also without a window.
     private func startSteps(_ store: Store) {
-        steps.append(Task { await serveAgents(store) })
+        applySettings()
         // Without this, macOS slows the app down so much when its window is closed that the steps nearly stop. The Mac can still sleep.
         staysAwake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Looking for jobs")
         do {
@@ -123,15 +126,31 @@ final class AppModel {
         } catch {
             Log.write("The resume maker can't start", error)
         }
+    }
+
+    /// Starts the MCP server and the finder with the current settings, and stops the ones that ran with the old settings.
+    func applySettings() {
+        guard case .ready(let store) = state else { return }
+        serving = Task { [old = serving] in
+            // First it has to let go of the port.
+            old?.cancel()
+            await old?.value
+            await serveAgents(store)
+        }
         // The build server shouldn't bother job sites.
         guard ProcessInfo.processInfo.environment["CV_SCOUT_FINDER"] != "off" else { return }
-        let finder = Finder(store: store, companies: DataFolder.companies) { Log.write($0) }
-        steps.append(Task.detached(priority: .utility) { await finder.run() })
+        let finder = Finder(store: store, companies: DataFolder.companies, interval: TimeInterval(FinderSettings.hours) * 3600) { Log.write($0) }
+        finding = Task.detached(priority: .utility) { [old = finding] in
+            old?.cancel()
+            await old?.value
+            await finder.run()
+        }
     }
 
     /// Runs the MCP server until the task is cancelled.
     private func serveAgents(_ store: Store) async {
         let settings = ServerSettings.current
+        server = .starting
         while !Task.isCancelled {
             do {
                 let running = try await AgentServer(
@@ -149,7 +168,7 @@ final class AppModel {
     }
 
     func close() {
-        steps.forEach { $0.cancel() }
+        (steps + [serving, finding].compactMap { $0 }).forEach { $0.cancel() }
         if case .ready(let store) = state { try? store.database.close() }
         Log.write("CV Scout quits")
     }
@@ -168,6 +187,30 @@ enum ServerSettings {
         return .init(
             port: (1...65535).contains(port) ? port : 8080, isOpenToNetwork: saved.bool(forKey: "isOpenToNetwork"),
             allowedHosts: Set((saved.stringArray(forKey: "allowedHosts") ?? []).map { $0.lowercased() }))
+    }
+
+    static func save(_ settings: AgentServer.Settings) {
+        let saved = UserDefaults.standard
+        saved.set(settings.port, forKey: "port")
+        saved.set(settings.isOpenToNetwork, forKey: "isOpenToNetwork")
+        saved.set(settings.allowedHosts.sorted(), forKey: "allowedHosts")
+    }
+
+    /// Where agents connect. From other computers, this Mac is reached under its name on the network.
+    static var address: String {
+        let settings = current
+        let name = settings.isOpenToNetwork ? SCDynamicStoreCopyLocalHostName(nil).map { "\($0 as String).local" } : nil
+        return "http://\(name ?? "127.0.0.1"):\(settings.port)/mcp"
+    }
+}
+
+enum FinderSettings {
+    static let choices = [1, 3, 6, 12, 24]
+
+    /// How long after a site was read it's read again.
+    static var hours: Int {
+        get { UserDefaults.standard.object(forKey: "finderHours") as? Int ?? 6 }
+        set { UserDefaults.standard.set(newValue, forKey: "finderHours") }
     }
 }
 

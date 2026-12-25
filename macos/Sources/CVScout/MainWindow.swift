@@ -53,11 +53,9 @@ private struct PageView: View {
         case .settings: SettingsPage(store: store)
         case .sources: SourcesPage(store: store)
         case .jobs: JobsPage(store: store)
-        case .applications, .aboutMe, .mcp:
-            VStack(spacing: 12) {
-                Heading(page.name, size: 28)
-                Text("This page isn't in the native app yet. Use the portable version for it.").note()
-            }
+        case .applications: ApplicationsPage(store: store)
+        case .aboutMe: AboutMePage(store: store)
+        case .mcp: MCPPage(store: store)
         }
     }
 }
@@ -131,10 +129,11 @@ private struct SetUpBanner: View {
         Group {
             if missing.value?.isEmpty == false, model.page != .aboutMe, model.page != .mcp {
                 HStack(spacing: 8) {
-                    Text("Welcome! Before jobs can be found for you, CV Scout has to know about you. To bring over what you have, import it.")
+                    Text("Welcome! Before jobs can be found for you, your agent has to know about you. Connect it on the MCP page, then paste the set-up prompt. To bring over what you have from another CV Scout, import it in the settings.")
                         .note()
-                    if model.page != .settings { Button("Open settings") { model.page = .settings }.buttonStyle(.scout) }
                     Spacer(minLength: 0)
+                    Button("Open MCP") { model.page = .mcp }.buttonStyle(.scout)
+                    if model.page != .settings { Button("Open settings") { model.page = .settings }.buttonStyle(.scout) }
                 }
                 .padding(12)
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.hairline))

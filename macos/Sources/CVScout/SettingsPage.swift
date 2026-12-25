@@ -12,6 +12,7 @@ struct SettingsPage: View {
             AllData(store: store) { await read() }
             if let problem = reading.problem { ProblemText(text: problem) }
             if let use { Storage(store: store, use: use) { await read() } }
+            Agents()
             Text("CV Scout \(AppVersion.current)").note()
         }
         .task { await read() }
@@ -19,6 +20,55 @@ struct SettingsPage: View {
 
     private func read() async {
         if let new = await reading.run({ [store] in try store.storageUse() }) { use = new }
+    }
+}
+
+/// Who can connect, and how often the finder looks.
+private struct Agents: View {
+    @Environment(AppModel.self) private var model
+    @State private var port = String(ServerSettings.current.port)
+    @State private var isOpenToNetwork = ServerSettings.current.isOpenToNetwork
+    @State private var names = ServerSettings.current.allowedHosts.sorted().joined(separator: ", ")
+    @State private var hours = FinderSettings.hours
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Heading("Agents and finder")
+            Toggle("Let other computers on your network connect", isOn: $isOpenToNetwork).toggleStyle(.checkbox)
+            Text("There is no password, so anyone on your network can then see and change everything here, but only you can approve applications.").note()
+            HStack(alignment: .bottom, spacing: 16) {
+                ScoutField("Port", text: $port).frame(width: 110)
+                if isOpenToNetwork { ScoutField("Extra names this Mac is reached under, with commas", text: $names).frame(maxWidth: 460) }
+                LabeledPicker("Read each site again after", $hours, FinderSettings.choices.map { ($0, count($0, "hour")) })
+            }
+            if let problem { ProblemText(text: problem) }
+            HStack(spacing: 8) {
+                Button("Save") { save() }.buttonStyle(.scout)
+                Text(state).note()
+            }
+        }
+        .panel()
+    }
+
+    private var state: String {
+        switch model.server {
+        case .starting: "The MCP server is starting"
+        case .listening(let port): "The MCP server listens on port \(String(port))"
+        case .failed(let problem): problem
+        }
+    }
+
+    private func save() {
+        guard let port = Int(port), (1024...65535).contains(port) else {
+            problem = "The port has to be from 1024 to 65535"
+            return
+        }
+        problem = nil
+        let names = names.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        ServerSettings.save(.init(port: port, isOpenToNetwork: isOpenToNetwork, allowedHosts: Set(names)))
+        FinderSettings.hours = hours
+        model.applySettings()
     }
 }
 
