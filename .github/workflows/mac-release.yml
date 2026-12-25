@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: ["desktop/**", ".github/workflows/mac-release.yml"]
+    paths: ["desktop/**", "web/**", ".github/workflows/mac-release.yml"]
 
 # Mac minutes are expensive. When merges follow each other quickly, only the newest is built.
 concurrency:
@@ -45,6 +45,7 @@ jobs:
           path: |
             desktop/dist/*.dmg
             desktop/dist/screenshot.png
+            desktop/dist/update.png
           retention-days: 1
 
   release:

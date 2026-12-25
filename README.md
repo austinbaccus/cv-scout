@@ -16,7 +16,9 @@ You need a Mac with an Apple chip and macOS 15 or newer, and an AI agent such as
 2. Open it. The app isn't signed with an Apple developer account, so macOS blocks it the first time. Go to System Settings, Privacy & Security, and press **Open Anyway**.
 3. Set it up for yourself, as [below](#set-it-up).
 
-Closing the window keeps the app running in the Dock, so the finder and your agents go on working. Quitting stops everything. To update, download the new release and replace the old app. Your data stays.
+Closing the window keeps the app running in the Dock, so the finder and your agents go on working. Quitting stops everything.
+
+**To update**, press **Update** when the app says that a new version is available. It looks for one when it opens and every 6 hours, and **Career Blops > Check for Updates…** looks right away. The app downloads the release, restarts and keeps your data. Agents that are working wait for it. If it can't replace itself, download the new release and replace the old app.
 
 Everything is saved in `~/Library/Application Support/Career Blops`, which **Go > Show Data Folder** opens. It also has:
 

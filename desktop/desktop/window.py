@@ -5,10 +5,11 @@ import subprocess
 import webbrowser
 
 import webview
+from PyObjCTools import AppHelper
 from webview.menu import Menu, MenuAction
 from webview.platforms.cocoa import BrowserView
 
-from . import settings
+from . import settings, update
 from .services import Problem, Services
 
 PAGE = """<!doctype html><meta charset="utf-8"><style>
@@ -23,13 +24,35 @@ def page(text: str) -> str:
     return PAGE.format(html.escape(text))
 
 
+class Website:
+    """What the website in the window can ask of the app. In a browser it can't."""
+
+    def __init__(self, app: "App") -> None:
+        self._app = app
+
+    def update(self) -> dict | None:
+        """The release that's newer than this app, if there is one."""
+        try:
+            release = update.find()
+        except Exception as error:
+            # No internet, or GitHub is down. The website asks again later.
+            print(f"Couldn't look for an update: {error}")
+            return None
+        return release and {"version": release.version, "page": release.page, "failed": update.failed(release)}
+
+    def install_update(self) -> str | None:
+        """Returns what went wrong. If nothing did, the app quits and the new one opens."""
+        return self._app.install_update()
+
+
 class App:
     def __init__(self) -> None:
         self.services = Services()
         self.quitting = False
         webview.settings["ALLOW_DOWNLOADS"] = True
         self.window = webview.create_window(
-            "Career Blops", html=page("Starting…"), width=1440, height=900, min_size=(800, 500), text_select=True, zoomable=True
+            "Career Blops", html=page("Starting…"), width=1440, height=900, min_size=(800, 500), text_select=True, zoomable=True,
+            js_api=Website(self),
         )
         self.window.events.closing += self._closing
 
@@ -50,6 +73,7 @@ class App:
 
         BrowserView.AppDelegate = Delegate
         menu = [
+            Menu("__app__", [MenuAction("Check for Updates…", self._check_for_updates)]),
             Menu(
                 "Go",
                 [
@@ -70,6 +94,34 @@ class App:
             self.window.load_html(page(f"Career Blops couldn't start: {error}. The logs are in {settings.DATA_DIR / 'logs'}."))
         else:
             self.window.load_url(self.services.url)
+
+    def install_update(self) -> str | None:
+        try:
+            release = update.find()
+            if release:
+                update.install(release)
+        except Problem as problem:
+            return str(problem)
+        except Exception as error:
+            return f"The update couldn't be installed: {error}"
+        if release:
+            AppHelper.callAfter(BrowserView.app.terminate_, None)
+        return None
+
+    def _check_for_updates(self) -> None:
+        try:
+            release = update.find()
+        except Exception as error:
+            self._say(f"Couldn't look for an update: {error}")
+            return
+        if not release:
+            self._say(f"You have the newest version, {update.current()}.")
+        elif self._say(f"Version {release.version} is available. Press OK to download it. Career Blops then restarts by itself."):
+            if problem := self.install_update():
+                self._say(problem)
+
+    def _say(self, text: str) -> bool:
+        return self.window.create_confirmation_dialog("Career Blops", text)
 
     def _closing(self) -> bool:
         """Closing the window keeps the app in the Dock, so the finder and scheduled agents go on working."""
