@@ -103,13 +103,18 @@ END
 escape() { ask "key code 53" >/dev/null; sleep 1; }
 look_closer() {
   go Applications
-  press 500 260 2; picture dialog-questions; escape
-  press 500 360 2; picture dialog-approve; escape
+  press 500 240 2; picture dialog-questions; escape
+  press 500 335 2; picture dialog-approve; escape
   press 376 95 1; picture applications-active
-  press 400 260 2; picture dialog-application; escape
+  press 320 240 2; picture dialog-application; escape
   go Jobs
   press 432 91 1; picture jobs-interested
-  # The whole window, also the part beyond the edge of the screen.
+  # A window can't be larger than the screen, so the screen takes its largest size first.
+  swift -e 'import CoreGraphics
+let modes = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as! [CGDisplayMode]
+let largest = modes.max { $0.width * $0.height < $1.width * $1.height }!
+print("The screen becomes", largest.width, "by", largest.height, CGDisplaySetDisplayMode(CGMainDisplayID(), largest, nil).rawValue)'
+  sleep 3
   ask "set size of window 1 to {2200, 1250}" >/dev/null
   sleep 2
   for page in Stats Jobs Applications Sources "About Me" MCP Settings; do
