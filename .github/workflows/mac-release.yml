@@ -9,6 +9,7 @@ on:
       - "core/**"
       - "!core/tests/**"
       - "desktop/**"
+      - "!desktop/smoke_*"
       - "web/**"
       - "finder/**"
       - "!finder/tests/**"

@@ -87,6 +87,11 @@ def check_sidebar_button() -> None:
 
 check_sidebar_button()
 
+# The build server's screen is so small that the window fills it from the start. When it's a little too tall for the screen, macOS moves
+# it back up during a drag, and there would be nothing to zoom.
+set_window("size to {900, 560}")
+time.sleep(1)
+
 for name, x in {"sidebar": 170, "page": 700}.items():
     before = window()
     drag(before["X"] + x, before["Y"] + 10, 40)
@@ -94,9 +99,6 @@ for name, x in {"sidebar": 170, "page": 700}.items():
     check(after["X"] - before["X"] > 20 and after["Y"] - before["Y"] > 20, f"The window didn't move by the top of the {name}")
     drag(after["X"] + x, after["Y"] + 10, -40)
 
-# The build server's screen is so small that the window fills it from the start.
-set_window("size to {900, 560}")
-time.sleep(1)
 before = window()
 click(before["X"] + 700, before["Y"] + 10, clicks=2)
 time.sleep(1.5)
