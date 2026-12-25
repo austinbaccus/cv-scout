@@ -37,6 +37,9 @@ struct MenuCommands: Commands {
     var body: some Commands {
         // There is only one window, so nothing can be new.
         CommandGroup(replacing: .newItem) {}
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { Task { await model.updates.lookNow() } }.disabled(model.updates.isInstalling)
+        }
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") { show(.settings) }.keyboardShortcut(",")
         }

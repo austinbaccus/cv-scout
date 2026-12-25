@@ -30,6 +30,7 @@ struct MainWindow: View {
                     Rectangle().fill(Color.hairline).frame(width: 1)
                 }
                 VStack(spacing: 0) {
+                    UpdateBanner(updates: model.updates)
                     SetUpBanner(store: store)
                     PageView(page: model.page, store: store).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }

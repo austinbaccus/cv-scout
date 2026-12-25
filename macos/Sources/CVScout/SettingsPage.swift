@@ -79,6 +79,7 @@ private struct AllData: View {
         let file: URL
         let inside: DataFileContents
         let here: Stats
+        var isFromPortable = false
     }
 
     let store: Store
@@ -86,6 +87,8 @@ private struct AllData: View {
     @State private var work = Action()
     @State private var picked: Picked?
     @State private var done = ""
+    @State private var isPortableRunning = false
+    @State private var isFetching = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -99,12 +102,23 @@ private struct AllData: View {
             HStack(spacing: 8) {
                 Button("Export everything") { export() }.buttonStyle(.scout)
                 Button("Import") { pick() }.buttonStyle(.scout)
-                Text(work.isBusy ? "Working…" : done).note()
+                if isPortableRunning { Button("Bring over from the portable version") { bringOver() }.buttonStyle(.scoutPrimary) }
+                Text(work.isBusy || isFetching ? "Working…" : done).note()
             }
-            .disabled(work.isBusy)
+            .disabled(work.isBusy || isFetching)
+            .task {
+                while !Task.isCancelled {
+                    isPortableRunning = await PortableApp.isRunning()
+                    try? await Task.sleep(for: .seconds(5))
+                }
+            }
             if let problem = work.problem, picked == nil { ProblemText(text: problem) }
         }
         .panel()
+        .onChange(of: picked?.id) { [picked] in
+            // The copy that was fetched has personal details, so it doesn't stay behind.
+            if let picked, picked.isFromPortable { try? FileManager.default.removeItem(at: picked.file) }
+        }
         .sheet(item: $picked) { picked in confirmation(picked).interactiveDismissDisabled(work.isBusy) }
     }
 
@@ -119,7 +133,7 @@ private struct AllData: View {
             Text("Don't do this while an agent is working. Applications you approved but that weren't sent have to be approved again.").note()
             if let problem = work.problem { ProblemText(text: problem) }
             HStack(spacing: 8) {
-                Button(work.isBusy ? "Importing…" : "Replace everything") { load(picked.file) }.buttonStyle(.scoutDanger)
+                Button(work.isBusy ? "Importing…" : "Replace everything") { load(picked) }.buttonStyle(.scoutDanger)
                 Button("Cancel") { self.picked = nil }.buttonStyle(.scout).keyboardShortcut(.cancelAction)
             }
             .disabled(work.isBusy)
@@ -151,12 +165,28 @@ private struct AllData: View {
         }
     }
 
-    private func load(_ file: URL) {
+    /// The portable version keeps its data, because this only reads a copy.
+    private func bringOver() {
+        (done, isFetching) = ("", true)
         Task {
-            guard await work.run({ [store] in try store.importEverything(from: file) }) != nil else { return }
+            defer { isFetching = false }
+            do {
+                let file = try await PortableApp.export()
+                picked = await work.run { [store] in Picked(file: file, inside: try store.lookInside(file), here: try store.stats(), isFromPortable: true) }
+                if picked == nil { try? FileManager.default.removeItem(at: file) }
+            } catch {
+                Log.write("The portable version's data can't be fetched", error)
+                work.problem = "The portable version didn’t hand over its data. Press Export everything there, and import that file here."
+            }
+        }
+    }
+
+    private func load(_ picked: Picked) {
+        Task {
+            guard await work.run({ [store] in try store.importEverything(from: picked.file) }) != nil else { return }
             Log.write("Everything was imported from a file")
-            picked = nil
-            done = "Imported"
+            self.picked = nil
+            done = picked.isFromPortable ? "Imported. Now quit the portable version, so your agents reach this one" : "Imported"
             await changed()
         }
     }

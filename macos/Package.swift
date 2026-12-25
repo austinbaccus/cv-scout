@@ -31,16 +31,20 @@ let package = Package(
                 .product(name: "NIOPosix", package: "swift-nio"),
                 .product(name: "NIOHTTP1", package: "swift-nio"),
             ]),
+        // Replaces the app with a newer release.
+        .target(name: "Updater", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
         // Fills a data folder with made-up data, to try the app with.
         .executableTarget(name: "ScoutTool", dependencies: ["CVScoutCore", "AgentServer"]),
         .testTarget(name: "CVScoutCoreTests", dependencies: ["CVScoutCore"]),
         .testTarget(name: "JobFinderTests", dependencies: ["JobFinder", "CVScoutCore", "ZIPFoundation"]),
         .testTarget(name: "ResumeMakerTests", dependencies: ["ResumeMaker", "CVScoutCore"]),
         .testTarget(name: "AgentServerTests", dependencies: ["AgentServer", "CVScoutCore"]),
+        .testTarget(name: "UpdaterTests", dependencies: ["Updater"]),
     ]
 )
 
 // SwiftUI only exists on a Mac.
 #if os(macOS)
-package.targets.append(.executableTarget(name: "CVScout", dependencies: ["CVScoutCore", "JobFinder", "ResumeMaker", "AgentServer", grdb]))
+package.targets.append(
+    .executableTarget(name: "CVScout", dependencies: ["CVScoutCore", "JobFinder", "ResumeMaker", "AgentServer", "Updater", grdb]))
 #endif

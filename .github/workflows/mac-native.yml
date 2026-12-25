@@ -1,7 +1,11 @@
-# Builds and tests the native Mac app in macos/. It doesn't publish anything yet.
+# Builds and tests the native Mac app in macos/, and publishes it as a release each time a change to it is merged into main.
+# Its releases are marked as previews, so the portable version stays the latest release, which is where that one looks for updates.
 name: Native Mac app
 
 on:
+  push:
+    branches: [main]
+    paths: ["macos/**", "shared/mcp.json", "finder/finder/companies.csv", "docs/**", "instructions/**"]
   pull_request:
     paths: ["macos/**", "shared/**", "finder/finder/companies.csv", "docs/**", "instructions/**", ".github/workflows/mac-native.yml"]
 
@@ -17,6 +21,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     env:
+      VERSION: 0.3.${{ github.run_number }}
       # The MCP SDK needs Swift 6.2.3, which is newer than what this runner uses by itself.
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
@@ -33,17 +38,38 @@ jobs:
           PICTURES: ${{ runner.temp }}
         run: swift test
       - name: Build the app
-        run: macos/build.sh "0.3.${{ github.run_number }}"
+        run: macos/build.sh "$VERSION"
       - name: Open the app and check that it works
         run: macos/smoke_test.sh
-      - name: Pack the app
-        run: ditto -c -k --keepParent "macos/dist/CV Scout Preview.app" macos/dist/CV-Scout-Preview.zip
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: native-mac-app
+          path: macos/dist/CV-Scout-Preview-*.dmg
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: pictures
           path: |
-            macos/dist/CV-Scout-Preview.zip
             macos/dist/pictures/*.png
             ${{ runner.temp }}/resume-*.pdf
           retention-days: 7
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: 0.3.${{ github.run_number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-mac-app
+      - name: Publish
+        run: >
+          gh release create "mac-v$VERSION" CV-Scout-Preview-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "CV Scout Preview $VERSION" --prerelease --generate-notes

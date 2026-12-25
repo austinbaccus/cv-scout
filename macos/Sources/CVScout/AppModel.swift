@@ -76,6 +76,7 @@ final class AppModel {
     private(set) var state = State.failed("Starting…")
     private(set) var server = ServerState.starting
     var page = Page.stats
+    let updates = Updates()
 
     /// Remembered, and shown the first time.
     var isSidebarShown = UserDefaults.standard.object(forKey: "isSidebarShown") as? Bool ?? true {
@@ -118,6 +119,7 @@ final class AppModel {
     /// Finds jobs and makes resumes in the background for as long as the app runs, also without a window.
     private func startSteps(_ store: Store) {
         applySettings()
+        steps.append(Task { await updates.keepLooking() })
         // Without this, macOS slows the app down so much when its window is closed that the steps nearly stop. The Mac can still sleep.
         staysAwake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Looking for jobs")
         do {

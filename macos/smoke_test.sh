@@ -9,7 +9,7 @@ data="$(mktemp -d)/data"
 mkdir -p dist/pictures
 trap 'status=$?; [ $status = 0 ] || { screencapture -x dist/pictures/problem.png; cat "$data/logs/app.log"; }; exit $status' EXIT
 
-start() { open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off "$app"; }
+start() { open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off "$app"; }
 ask() { osascript -e "tell application \"System Events\" to tell (first process whose bundle identifier is \"$id\") to $1"; }
 count_windows() { ask "count windows" 2>/dev/null || echo none; }
 wait_until() { # <what it says when it fails> <command>
@@ -53,7 +53,7 @@ wait_until "The menu didn't bring the window back" has_windows 1
 picture settings-empty
 
 echo "A second copy leaves the data alone"
-open -n --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off "$app"
+open -n --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off "$app"
 wait_until "The second copy didn't notice the first" grep -q "Another copy uses the data folder" "$data/logs/app.log"
 sleep 2
 [ "$(pgrep -f "CV Scout Preview.app/Contents/MacOS" | wc -l | tr -d ' ')" = 1 ]
@@ -91,4 +91,37 @@ sleep 2
 picture stats-other-appearance
 osascript -e "tell application id \"$id\" to quit"
 wait_until "It didn't quit at the end" is_stopped
+
+echo "It replaces itself with a newer release"
+mkdir -p dist/release/image
+installed="/Applications/CV Scout Preview.app"
+[ ! -e "$installed" ] || { echo "Stopped: $installed is there already"; exit 1; }
+cp -R "$app" "$installed"
+cp -R "$app" dist/release/image/
+plutil -replace CFBundleShortVersionString -string 99.0.0 "dist/release/image/CV Scout Preview.app/Contents/Info.plist"
+codesign --force --sign - "dist/release/image/CV Scout Preview.app"
+hdiutil create -volname "CV Scout Preview" -srcfolder dist/release/image -format UDZO -ov dist/release/new.dmg
+cat > dist/release/list <<END
+[{"tag_name": "mac-v99.0.0", "html_url": "https://example.com", "draft": false, "assets": [{"name": "new.dmg",
+  "browser_download_url": "http://127.0.0.1:8090/new.dmg", "digest": "sha256:$(shasum -a 256 dist/release/new.dmg | cut -d' ' -f1)"}]}]
+END
+python3 -m http.server 8090 --bind 127.0.0.1 --directory dist/release 2>dist/server.log &
+server=$!
+wait_until "The stand-in for GitHub didn't start" curl -fs http://127.0.0.1:8090/list -o /dev/null
+open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=http://127.0.0.1:8090/list "$installed"
+wait_until "The window didn't open for the update" has_windows 1
+sleep 3
+picture update
+ask "click menu item \"Check for Updates…\" of menu 1 of menu bar item 2 of menu bar 1" >/dev/null &
+sleep 3
+ask "key code 36" >/dev/null
+has_new() { [ "$(plutil -extract CFBundleShortVersionString raw "$installed/Contents/Info.plist" 2>/dev/null)" = 99.0.0 ]; }
+wait_until "The app wasn't replaced" has_new
+wait_until "The new app didn't open" is_running
+sleep 3
+codesign --verify --strict "$installed"
+kill $server
+osascript -e "tell application id \"$id\" to quit"
+wait_until "The new app didn't quit" is_stopped
+rm -r "$installed" dist/release
 echo "All good"

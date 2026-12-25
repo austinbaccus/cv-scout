@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds dist/CV Scout Preview.app on a Mac with Xcode 26.2 or newer.
+# Builds dist/CV Scout Preview.app, and a disk image with it, on a Mac with Xcode 26.2 or newer.
 # Usage: ./build.sh 0.3.0
 set -eu
 version="$1"
@@ -46,3 +46,15 @@ END
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
+
+mkdir dist/dmg
+cp -R "$app" dist/dmg/
+ln -s /Applications dist/dmg/Applications
+# hdiutil sometimes finds the new disk busy.
+dmg="dist/CV-Scout-Preview-$version.dmg"
+for try in 1 2 3; do
+  hdiutil create -volname "CV Scout Preview" -srcfolder dist/dmg -format UDZO -ov "$dmg" && break
+  [ "$try" -lt 3 ] && sleep 5
+done
+[ -f "$dmg" ]
+rm -r dist/dmg
