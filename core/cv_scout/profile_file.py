@@ -13,7 +13,9 @@ from . import documents, steps, store
 from .db import pool
 from .store import Invalid
 
-FORMAT = "career-blops-profile"
+FORMAT = "cv-scout-profile"
+# What it was before the app got its new name. Files from then still work.
+OLD_FORMAT = "career-blops-profile"
 VERSION = 1
 Part = Literal["experience", "form_answers", "job_preferences"]
 
@@ -38,7 +40,7 @@ class JobPreferences(BaseModel):
 
 
 class ProfileFile(BaseModel):
-    format: Literal["career-blops-profile"]
+    format: Literal[FORMAT, OLD_FORMAT]
     version: Annotated[int, Field(ge=1)]
     experience: str | None = None
     form_answers: FormAnswers | None = None
@@ -63,12 +65,12 @@ def export() -> dict:
 
 def load(content: dict, parts: list[Part]) -> None:
     """Replace the chosen parts with those in the file. All of them, or none."""
-    if content.get("format") != FORMAT:
-        raise Invalid("This isn't a profile that was exported from Career Blops")
+    if content.get("format") not in (FORMAT, OLD_FORMAT):
+        raise Invalid("This isn't a profile that was exported from CV Scout")
     try:
         file = ProfileFile.model_validate(content)
         if file.version > VERSION:
-            raise Invalid("This file is from a newer version of Career Blops. Update this one first")
+            raise Invalid("This file is from a newer version of CV Scout. Update this one first")
         if absent := [part for part in parts if getattr(file, part) is None]:
             raise Invalid(f"The file doesn't have this part: {', '.join(absent).replace('_', ' ')}")
         settings = None

@@ -5,14 +5,14 @@ description: Read the application form of each job that has a resume, and write 
 
 # Prepare applications
 
-Uses the `career-blops` MCP server for everything stored, and a browser for reading forms: the `playwright` MCP server, or your own.
+Uses the `cv-scout` MCP server for everything stored, and a browser for reading forms: the `playwright` MCP server, or your own.
 If you have no browser, say so and stop.
 
 This usually runs on a schedule with nobody watching, so nobody can tell you to go on:
 
 - **Finish the whole list in this run.** You're done when every job on it is prepared or skipped. Don't stop after a batch, to report progress, or to ask whether to continue.
 - **Don't ask questions.** Skip what you can't do, go on with the rest, and put it in the report.
-- **If `career-blops` stops answering, wait a minute and try again**, for up to 15 minutes. It restarts now and then. Only then
+- **If `cv-scout` stops answering, wait a minute and try again**, for up to 15 minutes. It restarts now and then. Only then
   say that the core isn't running and stop.
 - Everything you save is kept. If you lose track, call `get_instructions` for this step again and carry on with what the list still shows.
 

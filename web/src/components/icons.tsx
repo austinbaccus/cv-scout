@@ -21,6 +21,13 @@ export const ThumbDown = () => <Icon><g transform="rotate(180 8 8)">{THUMB}</g><
 
 export const Check = () => <Icon><path d="M2.5 8.5l3.5 3.5 7.5-8" /></Icon>;
 
+export const Sidebar = () => (
+  <Icon>
+    <rect x="2" y="2.5" width="12" height="11" rx="2" />
+    <path d="M6.5 2.5v11" />
+  </Icon>
+);
+
 export const OpenOutside = () => (
   <Icon>
     <path d="M9.5 2.5h4v4" />

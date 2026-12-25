@@ -127,7 +127,9 @@ export type Profile = {
 export type ProfilePart = "experience" | "form_answers" | "job_preferences";
 
 /** An exported profile. The core checks the rest of it. */
-export type ProfileFile = { format: "career-blops-profile"; exported_at?: string } & Partial<Record<ProfilePart, unknown>>;
+/** The second one is from before the app was called CV Scout. */
+export const PROFILE_FORMATS = ["cv-scout-profile", "career-blops-profile"] as const;
+export type ProfileFile = { format: (typeof PROFILE_FORMATS)[number]; exported_at?: string } & Partial<Record<ProfilePart, unknown>>;
 
 export type Stats = {
   applications: number;

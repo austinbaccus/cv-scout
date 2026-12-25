@@ -1,7 +1,7 @@
 import pytest
 
-from career_blops import config, steps, store
-from career_blops.db import pool
+from cv_scout import config, steps, store
+from cv_scout.db import pool
 from test_steps import accepted, approved, make_resume
 
 

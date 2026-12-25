@@ -5,7 +5,7 @@ description: Write a one-page resume for each accepted job from your experience.
 
 # Make resumes
 
-Uses the `career-blops` MCP server.
+Uses the `cv-scout` MCP server.
 
 You pick and word the lines. The resume maker checks them against the experience document and lays out the page.
 
@@ -13,7 +13,7 @@ This usually runs on a schedule with nobody watching, so nobody can tell you to 
 
 - **Finish the whole list in this run.** You're done when every job on it has a resume or has failed three times. Don't stop after a batch, to report progress, or to ask whether to continue.
 - **Don't ask questions.** Skip what you can't do, go on with the rest, and put it in the report.
-- **If `career-blops` stops answering, wait a minute and try again**, for up to 15 minutes. It restarts now and then. Only then
+- **If `cv-scout` stops answering, wait a minute and try again**, for up to 15 minutes. It restarts now and then. Only then
   say that the core isn't running and stop.
 - Everything you save is kept. If you lose track, call `get_instructions` for this step again and carry on with what the list still shows.
 

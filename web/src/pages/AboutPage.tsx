@@ -264,7 +264,7 @@ function Documents({ onPreferencesImported }: { onPreferencesImported: () => voi
         <Status error={setUpError ?? error} loading />
       ) : (
         <Suspense fallback={<div className="center"><Loading /></div>}>
-          <p className="note about-intro">To change this, tell your agent. For example: “In career-blops, {example}.”</p>
+          <p className="note about-intro">To change this, tell your agent. For example: “In cv-scout, {example}.”</p>
           <Markdown key={name} text={data.text} />
         </Suspense>
       )}

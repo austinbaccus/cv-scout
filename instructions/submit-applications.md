@@ -5,7 +5,7 @@ description: Fill in and send the applications you approved on the website, or f
 
 # Submit applications
 
-Uses the `career-blops` MCP server for everything stored, and a browser for the forms: the `playwright` MCP server if you have it.
+Uses the `cv-scout` MCP server for everything stored, and a browser for the forms: the `playwright` MCP server if you have it.
 Another browser works only if its tools can upload a file by its path, and you have a terminal to put the resume in a file with.
 It has to run on the user's own computer. If something is missing, say what and stop before starting any application.
 
@@ -13,7 +13,7 @@ This usually runs on a schedule with nobody watching, so nobody can tell you to 
 
 - **Finish the whole list in this run.** You're done when every application the user approved is sent or reported. Don't stop after a batch, to report progress, or to ask whether to continue.
 - **Don't ask questions.** Skip what you can't do, go on with the rest, and put it in the report.
-- **If `career-blops` stops answering, wait a minute and try again**, for up to 15 minutes. It restarts now and then. Only then
+- **If `cv-scout` stops answering, wait a minute and try again**, for up to 15 minutes. It restarts now and then. Only then
   say that the core isn't running and stop.
 - Everything you save is kept. If you lose track, call `get_instructions` for this step again and carry on with what the list still shows.
 - **If it stops answering after you pressed submit,** keep trying `finish_submission` in the same way before anything else. Never submit again.

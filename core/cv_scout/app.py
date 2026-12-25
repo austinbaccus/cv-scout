@@ -49,7 +49,7 @@ async def lifespan(_: FastAPI):
         pool.close()
 
 
-app = FastAPI(title="Career Blops", lifespan=lifespan)
+app = FastAPI(title="CV Scout", lifespan=lifespan)
 
 
 def host_allowed(host: str) -> bool:
@@ -558,7 +558,7 @@ def get_data_file(background: BackgroundTasks):
     background.add_task(path.unlink)
     # Not called .zip: Safari unpacks those by itself, and then there's no file left to import.
     return FileResponse(
-        path, filename="career-blops.blops", media_type="application/octet-stream", headers={"Cache-Control": "no-store"}
+        path, filename="cv-scout.cvscout", media_type="application/octet-stream", headers={"Cache-Control": "no-store"}
     )
 
 

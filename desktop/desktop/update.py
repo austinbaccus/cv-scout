@@ -16,8 +16,9 @@ from typing import NamedTuple
 from . import settings
 from .services import Problem
 
-RELEASES = os.getenv("CAREER_BLOPS_RELEASES", "https://api.github.com/repos/austinbaccus/cv-scout/releases/latest")
-NAME = "Career Blops.app"
+RELEASES = os.getenv("CV_SCOUT_RELEASES", "https://api.github.com/repos/austinbaccus/cv-scout/releases/latest")
+NAME = "CV Scout.app"
+OLD_NAME = "Career Blops.app"
 _installing = threading.Lock()
 
 # Runs on its own once the app has quit: $1 is the app's process, $2 the app, $3 the new one, and $4 where the old one goes.
@@ -27,6 +28,13 @@ while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
 rm -rf "$4"
 if mv "$2" "$4"; then mv "$3" "$2" || mv "$4" "$2"; fi
 rm -rf "$3" "$4"
+open "$2"
+"""
+
+
+# $1 is the app's process, and $2 where the app is now.
+OPEN_AGAIN = """
+while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
 open "$2"
 """
 
@@ -56,7 +64,7 @@ def current() -> str | None:
 
 
 def _open(address: str):
-    return urllib.request.urlopen(urllib.request.Request(address, headers={"User-Agent": "career-blops"}), timeout=30)
+    return urllib.request.urlopen(urllib.request.Request(address, headers={"User-Agent": "cv-scout"}), timeout=30)
 
 
 def find() -> Release | None:
@@ -93,8 +101,8 @@ def install(release: Release) -> None:
         app = _this_app()
         # macOS runs an app that wasn't moved out of its download from a hidden, read-only place.
         if "AppTranslocation" in app.parts or not os.access(app.parent, os.W_OK):
-            raise Problem("The app can't replace itself where it is now. Move Career Blops to the Applications folder, and open it there.")
-        new = app.with_name(".Career Blops.new.app")
+            raise Problem("The app can't replace itself where it is now. Move CV Scout to the Applications folder, and open it there.")
+        new = app.with_name(".CV Scout.new.app")
         shutil.rmtree(new, ignore_errors=True)
         try:
             _unpack(release, new)
@@ -139,8 +147,30 @@ def download(release: Release, target: Path) -> None:
         raise Problem("The download was damaged on the way. Try again.")
 
 
+def take_new_name() -> bool:
+    """An update from when the app was called Career Blops is put in that app's place, under that name. This gives it the new
+    name and opens it again. Returns whether this app has to quit for that. If the name can't change, the app works as it is."""
+    if not settings.FROZEN or _this_app().name != OLD_NAME:
+        return False
+    app = _this_app()
+    new = app.with_name(NAME)
+    if new.exists():
+        return False
+    try:
+        app.rename(new)
+    except OSError:
+        return False
+    _run_alone(OPEN_AGAIN, str(os.getpid()), new)
+    return True
+
+
 def switch(process: int, app: Path, new: Path) -> subprocess.Popen:
+    return _run_alone(SWITCH, str(process), app, new, app.with_name(".CV Scout.old.app"))
+
+
+def _run_alone(script: str, *arguments) -> subprocess.Popen:
+    """Run a script that goes on when the app has quit."""
     return subprocess.Popen(
-        ["/bin/sh", "-c", SWITCH, "sh", str(process), app, new, app.with_name(".Career Blops.old.app")],
+        ["/bin/sh", "-c", script, "sh", *arguments],
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
     )  # fmt: skip

@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: ["desktop/**", "web/**", ".github/workflows/mac-release.yml"]
+    paths: ["core/**", "desktop/**", "web/**", ".github/workflows/mac-release.yml"]
 
 # Mac minutes are expensive. When merges follow each other quickly, only the newest is built.
 concurrency:
@@ -46,6 +46,7 @@ jobs:
             desktop/dist/*.dmg
             desktop/dist/screenshot.png
             desktop/dist/update.png
+            desktop/dist/sidebar.png
           retention-days: 1
 
   release:
@@ -63,5 +64,5 @@ jobs:
           name: mac-app
       - name: Publish
         run: >
-          gh release create "v$VERSION" Career-Blops-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "Career Blops $VERSION" --generate-notes
+          gh release create "v$VERSION" CV-Scout-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "CV Scout $VERSION" --generate-notes

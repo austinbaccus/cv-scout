@@ -5,6 +5,8 @@ import logging
 import subprocess
 import webbrowser
 
+import AppKit
+import WebKit
 import webview
 from PyObjCTools import AppHelper
 from webview.menu import Menu, MenuAction
@@ -20,11 +22,74 @@ PAGE = """<!doctype html><meta charset="utf-8"><style>
 body {{ margin: 0; height: 100vh; display: grid; place-content: center; font: 15px/1.6 ui-monospace, Menlo, monospace;
   background: light-dark(#fff, #101010); color: light-dark(#101010, #fff) }}
 p {{ max-width: 34em; padding: 0 2em }}
-</style><p>{}</p>"""
+</style><script>
+addEventListener("mousedown", (event) => event.clientY < 40 && window.pywebview?.api?.drag_window?.())
+</script><p>{}</p>"""
 
 
 def page(text: str) -> str:
     return PAGE.format(html.escape(text))
+
+
+class TitleBar:
+    """Lets the website fill the whole window, with the close, minimize and zoom buttons on top of it."""
+
+    def __init__(self, view: BrowserView) -> None:
+        self.window, self.webview = view.window, view.webview
+        # pywebview gives the bar a color, which would hide the website.
+        self.window.contentView().superview().subviews().lastObject().setBackgroundColor_(AppKit.NSColor.clearColor())
+        self.window.setStyleMask_(self.window.styleMask() | AppKit.NSWindowStyleMaskFullSizeContentView)
+        self.window.setTitlebarAppearsTransparent_(True)
+        self.window.setTitleVisibility_(AppKit.NSWindowTitleHidden)
+        self.show()
+        script = WebKit.WKUserScript.alloc().initWithSource_injectionTime_forMainFrameOnly_(
+            self._sizes(), WebKit.WKUserScriptInjectionTimeAtDocumentStart, True
+        )
+        self.webview.configuration().userContentController().addUserScript_(script)
+
+    def show(self) -> None:
+        # An empty toolbar makes the bar taller, and macOS then moves the buttons in from the corner.
+        toolbar = AppKit.NSToolbar.alloc().initWithIdentifier_("empty")
+        toolbar.setShowsBaselineSeparator_(False)
+        self.window.setToolbar_(toolbar)
+        self.window.setToolbarStyle_(AppKit.NSWindowToolbarStyleUnifiedCompact)
+        self.window.layoutIfNeeded()
+        self._run(self._sizes())
+
+    def hide(self) -> None:
+        """For full screen, where macOS hides the buttons, and would show the toolbar as a gray bar."""
+        self.window.setToolbar_(None)
+        self._run("for (const name of ['--title-bar', '--window-buttons']) document.documentElement.style.removeProperty(name)")
+
+    def _sizes(self) -> str:
+        """Tells the website how much room to leave. They differ between versions of macOS."""
+        height = self.window.frame().size.height - self.window.contentLayoutRect().size.height
+        button = self.window.standardWindowButton_(AppKit.NSWindowZoomButton)
+        frame = button.convertRect_toView_(button.bounds(), None)
+        return (
+            f"document.documentElement.style.setProperty('--title-bar', '{height:.0f}px');"
+            f"document.documentElement.style.setProperty('--window-buttons', '{frame.origin.x + frame.size.width:.0f}px')"
+        )
+
+    def _run(self, script: str) -> None:
+        self.webview.evaluateJavaScript_completionHandler_(script, None)
+
+    def drag(self) -> None:
+        # The mouse can already be up again after a quick click.
+        if AppKit.NSEvent.pressedMouseButtons() & 1:
+            press = AppKit.NSEvent.mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure_(
+                AppKit.NSEventTypeLeftMouseDown, self.window.mouseLocationOutsideOfEventStream(), 0,
+                AppKit.NSProcessInfo.processInfo().systemUptime(), self.window.windowNumber(), None, 0, 1, 1.0,
+            )  # fmt: skip
+            self.window.performWindowDragWithEvent_(press)
+
+    def double_click(self) -> None:
+        """What a double click on a title bar does is a setting of macOS."""
+        action = AppKit.NSUserDefaults.standardUserDefaults().stringForKey_("AppleActionOnDoubleClick")
+        if action == "Minimize":
+            self.window.performMiniaturize_(None)
+        elif action != "None":
+            self.window.performZoom_(None)
 
 
 class Website:
@@ -47,6 +112,12 @@ class Website:
         """Returns what went wrong. If nothing did, the app quits and the new one opens."""
         return self._app.install_update()
 
+    def drag_window(self) -> None:
+        AppHelper.callAfter(self._app.title_bar.drag)
+
+    def double_click_title_bar(self) -> None:
+        AppHelper.callAfter(self._app.title_bar.double_click)
+
 
 class App:
     def __init__(self) -> None:
@@ -54,10 +125,12 @@ class App:
         self.quitting = False
         webview.settings["ALLOW_DOWNLOADS"] = True
         self.window = webview.create_window(
-            "Career Blops", html=page("Starting…"), width=1440, height=900, min_size=(800, 500), text_select=True, zoomable=True,
+            "CV Scout", html=page("Starting…"), width=1440, height=900, min_size=(800, 500), text_select=True, zoomable=True,
             js_api=Website(self),
         )
         self.window.events.closing += self._closing
+        self.window.events.before_show += self._extend_into_title_bar
+        self.title_bar: TitleBar | None = None
 
     def run(self) -> None:
         app = self
@@ -74,7 +147,15 @@ class App:
                 app.window.show()
                 return True
 
+        class WindowDelegate(BrowserView.WindowDelegate):
+            def windowWillEnterFullScreen_(self, notification):
+                app.title_bar.hide()
+
+            def windowDidExitFullScreen_(self, notification):
+                app.title_bar.show()
+
         BrowserView.AppDelegate = Delegate
+        BrowserView.WindowDelegate = WindowDelegate
         menu = [
             Menu("__app__", [MenuAction("Check for Updates…", self._check_for_updates)]),
             Menu(
@@ -88,13 +169,16 @@ class App:
         # Not private, so the website remembers its settings.
         webview.start(self._start, menu=menu, private_mode=False)
 
+    def _extend_into_title_bar(self) -> None:
+        self.title_bar = TitleBar(BrowserView.instances[self.window.uid])
+
     def _start(self) -> None:
         try:
             self.services.start()
         except Problem as problem:
             self.window.load_html(page(str(problem)))
         except Exception as error:
-            self.window.load_html(page(f"Career Blops couldn't start: {error}. The logs are in {settings.DATA_DIR / 'logs'}."))
+            self.window.load_html(page(f"CV Scout couldn't start: {error}. The logs are in {settings.DATA_DIR / 'logs'}."))
         else:
             self.window.load_url(self.services.url)
 
@@ -123,12 +207,12 @@ class App:
             return
         if not release:
             self._say(f"You have the newest version, {update.current()}.")
-        elif self._say(f"Version {release.version} is available. Press OK to download it. Career Blops then restarts by itself."):
+        elif self._say(f"Version {release.version} is available. Press OK to download it. CV Scout then restarts by itself."):
             if problem := self.install_update():
                 self._say(problem)
 
     def _say(self, text: str) -> bool:
-        return self.window.create_confirmation_dialog("Career Blops", text)
+        return self.window.create_confirmation_dialog("CV Scout", text)
 
     def _closing(self) -> bool:
         """Closing the window keeps the app in the Dock, so the finder and scheduled agents go on working."""
@@ -138,5 +222,5 @@ class App:
 
 
 def show_problem(text: str) -> None:
-    webview.create_window("Career Blops", html=page(text), width=600, height=300)
+    webview.create_window("CV Scout", html=page(text), width=600, height=300)
     webview.start()
