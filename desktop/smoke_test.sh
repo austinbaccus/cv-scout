@@ -82,6 +82,12 @@ cat > release/latest <<END
 END
 python -m http.server 8090 --bind 127.0.0.1 --directory release 2>release/server.log &
 server=$!
+# On a Mac this server first looks up its own name, which can take half a minute.
+tries=0
+until curl -fs http://127.0.0.1:8090/latest >/dev/null; do
+  tries=$((tries + 1)); [ $tries -lt 90 ] || { echo "The stand-in for GitHub didn't start"; exit 1; }
+  sleep 1
+done
 open --env CAREER_BLOPS_RELEASES=http://127.0.0.1:8090/latest "/Applications/Career Blops.app"
 tries=0
 until curl -fs "$site/api/health"; do
@@ -89,6 +95,8 @@ until curl -fs "$site/api/health"; do
   sleep 1
 done
 sleep 5
+# Once from the check above, and once from the website in the window, for its banner.
+[ "$(grep -c "GET /latest" release/server.log)" -ge 2 ] || { echo "The window didn't look for an update"; exit 1; }
 screencapture -x update.png || true
 osascript <<'END'
 tell application "System Events" to tell (first process whose bundle identifier is "com.austinbaccus.career-blops")

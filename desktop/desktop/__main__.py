@@ -1,6 +1,7 @@
 """One program for the whole app. Without arguments it opens the window. With the name of a part, it runs that part."""
 
 import importlib
+import io
 import logging
 import os
 import signal
@@ -38,6 +39,9 @@ def open_app() -> None:
     except services.Problem as problem:
         window.show_problem(str(problem))
         return
+    # The app itself has no terminal to write to.
+    log = io.TextIOWrapper(services.open_log("app"), write_through=True)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", stream=log, force=True)
     window.App().run()
     held.close()
 
