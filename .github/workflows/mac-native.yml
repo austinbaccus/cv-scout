@@ -3,7 +3,7 @@ name: Native Mac app
 
 on:
   pull_request:
-    paths: ["macos/**", "shared/**", "docs/**", "instructions/**", ".github/workflows/mac-native.yml"]
+    paths: ["macos/**", "shared/**", "finder/finder/companies.csv", "docs/**", "instructions/**", ".github/workflows/mac-native.yml"]
 
 concurrency:
   group: mac-native-${{ github.ref }}
@@ -23,7 +23,7 @@ jobs:
           path: macos/.build
           key: swift-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-${{ github.sha }}
           restore-keys: swift-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-
-      - name: Test the data and rules
+      - name: Test everything but the window
         working-directory: macos
         run: swift test
       - name: Build the app

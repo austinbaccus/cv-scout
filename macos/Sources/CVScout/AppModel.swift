@@ -1,5 +1,6 @@
 import AppKit
 import CVScoutCore
+import JobFinder
 import SwiftUI
 
 /// The pages, in the order of the sidebar.
@@ -35,6 +36,12 @@ enum DataFolder {
         }
         return URL(filePath: #filePath).appending(path: "../../../..").standardizedFileURL
     }()
+
+    /// The company boards that the finder starts with.
+    static var companies: URL? {
+        ["companies.csv", "finder/finder/companies.csv"].map { shipped.appending(path: $0) }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
 }
 
 /// What the whole window shares.
@@ -54,6 +61,8 @@ final class AppModel {
     }
 
     @ObservationIgnored private var lock: InstanceLock?
+    @ObservationIgnored private var finding: Task<Void, Never>?
+    @ObservationIgnored private var staysAwake: (any NSObjectProtocol)?
 
     func open() {
         do {
@@ -72,15 +81,28 @@ final class AppModel {
             let folders = Store.Folders(
                 database: DataFolder.url.appending(path: "cv-scout.sqlite"), resumes: DataFolder.url.appending(path: "resumes"),
                 shared: DataFolder.shipped)
-            state = .ready(try Store(folders))
+            let store = try Store(folders)
+            state = .ready(store)
             Log.write("The data is open")
+            startFinder(store)
         } catch {
             Log.write("The data can't be opened", error)
             state = .failed("CV Scout can't open its data. \(error.localizedDescription)")
         }
     }
 
+    /// Reads job sites in the background for as long as the app runs, also without a window.
+    private func startFinder(_ store: Store) {
+        // The build server shouldn't bother job sites.
+        guard ProcessInfo.processInfo.environment["CV_SCOUT_FINDER"] != "off" else { return }
+        // Without this, macOS slows the app down so much when its window is closed that the finder nearly stops. The Mac can still sleep.
+        staysAwake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Looking for jobs")
+        let finder = Finder(store: store, companies: DataFolder.companies) { Log.write($0) }
+        finding = Task.detached(priority: .utility) { await finder.run() }
+    }
+
     func close() {
+        finding?.cancel()
         if case .ready(let store) = state { try? store.database.close() }
         Log.write("CV Scout quits")
     }

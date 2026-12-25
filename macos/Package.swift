@@ -13,13 +13,16 @@ let package = Package(
     targets: [
         // Records and rules. No interface code, so it can be tested alone, also on Linux.
         .target(name: "CVScoutCore", dependencies: [grdb, "ZIPFoundation"]),
+        // Step 1: reads the job sites that have a public feed.
+        .target(name: "JobFinder", dependencies: ["CVScoutCore", "ZIPFoundation"]),
         // Fills a data folder with made-up data, to try the app with.
         .executableTarget(name: "ScoutTool", dependencies: ["CVScoutCore"]),
         .testTarget(name: "CVScoutCoreTests", dependencies: ["CVScoutCore"]),
+        .testTarget(name: "JobFinderTests", dependencies: ["JobFinder", "CVScoutCore", "ZIPFoundation"]),
     ]
 )
 
 // SwiftUI only exists on a Mac.
 #if os(macOS)
-package.targets.append(.executableTarget(name: "CVScout", dependencies: ["CVScoutCore", grdb]))
+package.targets.append(.executableTarget(name: "CVScout", dependencies: ["CVScoutCore", "JobFinder", grdb]))
 #endif

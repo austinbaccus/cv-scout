@@ -54,7 +54,7 @@ public final class Store: Sendable {
 
     // MARK: Helpers for the other files
 
-    var now: Date { clock() }
+    public var now: Date { clock() }
 
     public var dataID: DataID { currentData.withLock { $0 } }
 

@@ -11,6 +11,7 @@ app="dist/CV Scout Preview.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/docs"
 cp "$(swift build -c release --arch arm64 --show-bin-path)/CVScout" "$app/Contents/MacOS/CVScout"
 cp -R Fonts ../instructions "$app/Contents/Resources/"
+cp ../finder/finder/companies.csv "$app/Contents/Resources/"
 cp ../docs/*.md "$app/Contents/Resources/docs/"
 
 icons=dist/icon.iconset

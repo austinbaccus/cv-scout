@@ -9,7 +9,7 @@ data="$(mktemp -d)/data"
 mkdir -p dist/pictures
 trap 'status=$?; [ $status = 0 ] || { screencapture -x dist/pictures/problem.png; cat "$data/logs/app.log"; }; exit $status' EXIT
 
-start() { open --env "CV_SCOUT_DATA=$data" "$app"; }
+start() { open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off "$app"; }
 ask() { osascript -e "tell application \"System Events\" to tell (first process whose bundle identifier is \"$id\") to $1"; }
 count_windows() { ask "count windows" 2>/dev/null || echo none; }
 wait_until() { # <what it says when it fails> <command>
@@ -47,7 +47,7 @@ wait_until "The menu didn't bring the window back" has_windows 1
 picture settings
 
 echo "A second copy leaves the data alone"
-open -n --env "CV_SCOUT_DATA=$data" "$app"
+open -n --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off "$app"
 wait_until "The second copy didn't notice the first" grep -q "Another copy uses the data folder" "$data/logs/app.log"
 sleep 2
 [ "$(pgrep -f "CV Scout Preview.app/Contents/MacOS" | wc -l | tr -d ' ')" = 1 ]

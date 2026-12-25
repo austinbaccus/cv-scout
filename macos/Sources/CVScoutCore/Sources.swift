@@ -247,6 +247,11 @@ extension Store {
         }
     }
 
+    /// Whether the finder should look for companies nobody added.
+    public func wantsCompanies() throws -> Bool {
+        try database.read { db in try self.isSetUp(db) && self.profile(db).findCompanies }
+    }
+
     private static let favored = "coalesce(c.industry IN (SELECT value FROM json_each((SELECT industries FROM profile))), 0)"
 
     /// Boards to look at now, those in an industry the user asked for first. None if they don't want companies added.

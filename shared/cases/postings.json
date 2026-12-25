@@ -1,0 +1,46 @@
+{
+  "text": [
+    {"html": "<p>Build &amp; ship.</p><ul><li>Python</li><li> Swift </li></ul>", "text": "Build & ship.\n• Python\n•  Swift"},
+    {"html": "a<br>b<br/>c", "text": "a\nb\n\nc"},
+    {"html": "<div><p>One</p></div><div>Two&nbsp;three</div>", "text": "One\n\nTwo three"},
+    {"html": "<style>p{}</style><p>Hi<script>if (a<b) x()</script> there</p>", "text": "Hi there"},
+    {"html": "5 < 6 and 7 > 6", "text": "5 < 6 and 7 > 6"},
+    {"html": "<!-- no <p> --><h2>Title</h2>\n\n<p>Text\n over lines</p>", "text": "Title\n\nText over lines"},
+    {"html": "<a title=\"a > b\" href='x'>link</a>", "text": "link"},
+    {"html": "&#8226; dot &#x2019;quote&#146; &euro;5 &unknown; &amp;amp; &copy 2026", "text": "• dot ’quote’ €5 &unknown; &amp; © 2026"},
+    {"html": "<ul>\n<li><p>Nested</p></li>\n<li><p>Again</p></li>\n</ul><p>End</p>", "text": "• Nested\n• Again\n\nEnd"},
+    {"html": "<LI>Upper</LI>", "text": "• Upper"},
+    {"html": "Zażółć <b>gęślą</b> 日本", "text": "Zażółć gęślą 日本"},
+    {"html": "<p>Unclosed <b", "text": "Unclosed"},
+    {"html": "<?xml x?><p>x</p><!DOCTYPE html>y", "text": "x\ny"},
+    {"html": "", "text": ""}
+  ],
+  "pay": [
+    {"text": "Range: $150,000 - $190,000 USD", "range": [150000, 190000]},
+    {"text": "$150K–$190K plus equity", "range": [150000, 190000]},
+    {"text": "$150.5k to $190k", "range": [150500, 190000]},
+    {"text": "CA$150,000 - CA$190,000", "range": null},
+    {"text": "$25 - $40 per hour", "range": null},
+    {"text": "raised $200 million", "range": null},
+    {"text": "$100,000 - $120,000 or $130,000.00 — $160,000", "range": [100000, 160000]},
+    {"text": "USD $90,000 and $95,000", "range": [90000, 95000]},
+    {"text": "$190,000 - $150,000", "range": null}
+  ],
+  "board": [
+    {"text": "https://job-boards.greenhouse.io/figma", "board": ["greenhouse", "figma"]},
+    {"text": "https://boards.greenhouse.io/embed/job_board?for=figma", "board": ["greenhouse", "figma"]},
+    {"text": "<script src=\"https://boards.greenhouse.io/embed/job_board/js?for=figma\"></script>", "board": ["greenhouse", "figma"]},
+    {"text": "https://boards.greenhouse.io/embed/job_app?token=1&for=figma", "board": ["greenhouse", "figma"]},
+    {"text": "https://jobs.lever.co/palantir/123", "board": ["lever", "palantir"]},
+    {"text": "https://jobs.ashbyhq.com/openai", "board": ["ashby", "openai"]},
+    {"text": "https://www.linkedin.com/jobs", "board": null},
+    {"text": "https://jobs.lever.co/one https://jobs.lever.co/two", "board": null},
+    {"text": "https://jobs.lever.co/one https://jobs.lever.co/one/5", "board": ["lever", "one"]},
+    {"text": "See https://jobs.lever.co/acme.", "board": ["lever", "acme"]},
+    {"text": "https://jobs.smartrecruiters.com/Visa/123-engineer", "board": ["smartrecruiters", "Visa"]},
+    {"text": "https://jobs.smartrecruiters.com/oneclick-ui/x", "board": null},
+    {"text": "https://acme.wd1.myworkdayjobs.com/en-US/Jobs", "board": ["workday", "acme.wd1/Jobs"]},
+    {"text": "https://acme.wd1.myworkdayjobs.com/wday/cxs/acme/Jobs/jobs", "board": ["workday", "acme.wd1/Jobs"]},
+    {"text": "https://acme.wd1.myworkdayjobs.com/en-US", "board": null}
+  ]
+}
