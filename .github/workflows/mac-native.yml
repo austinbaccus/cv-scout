@@ -25,6 +25,9 @@ jobs:
           restore-keys: swift-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-
       - name: Test everything but the window
         working-directory: macos
+        env:
+          # The resumes that the tests make, to look at.
+          PICTURES: ${{ runner.temp }}
         run: swift test
       - name: Build the app
         run: macos/build.sh "0.3.${{ github.run_number }}"
@@ -39,4 +42,5 @@ jobs:
           path: |
             macos/dist/CV-Scout-Preview.zip
             macos/dist/pictures/*.png
+            ${{ runner.temp }}/resume-*.pdf
           retention-days: 7

@@ -1,3 +1,4 @@
+import CVScoutCore
 import Foundation
 
 /// Data from a job site, read without counting on anything: whatever is missing or of another kind is nil or empty.

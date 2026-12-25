@@ -15,14 +15,17 @@ let package = Package(
         .target(name: "CVScoutCore", dependencies: [grdb, "ZIPFoundation"]),
         // Step 1: reads the job sites that have a public feed.
         .target(name: "JobFinder", dependencies: ["CVScoutCore", "ZIPFoundation"]),
+        // The code half of step 2: checks what an agent wrote for a resume, and makes the PDF.
+        .target(name: "ResumeMaker", dependencies: ["CVScoutCore"]),
         // Fills a data folder with made-up data, to try the app with.
         .executableTarget(name: "ScoutTool", dependencies: ["CVScoutCore"]),
         .testTarget(name: "CVScoutCoreTests", dependencies: ["CVScoutCore"]),
         .testTarget(name: "JobFinderTests", dependencies: ["JobFinder", "CVScoutCore", "ZIPFoundation"]),
+        .testTarget(name: "ResumeMakerTests", dependencies: ["ResumeMaker", "CVScoutCore"]),
     ]
 )
 
 // SwiftUI only exists on a Mac.
 #if os(macOS)
-package.targets.append(.executableTarget(name: "CVScout", dependencies: ["CVScoutCore", "JobFinder", grdb]))
+package.targets.append(.executableTarget(name: "CVScout", dependencies: ["CVScoutCore", "JobFinder", "ResumeMaker", grdb]))
 #endif

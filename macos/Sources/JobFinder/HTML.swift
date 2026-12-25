@@ -1,3 +1,4 @@
+import CVScoutCore
 import Foundation
 
 /// Turns the HTML of a posting into plain text, with a line for each paragraph and a dot for each list item.

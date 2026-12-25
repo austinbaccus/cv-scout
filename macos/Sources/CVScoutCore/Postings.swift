@@ -256,11 +256,11 @@ extension Unicode.Scalar {
 }
 
 extension String {
-    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+    package var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// nil when there is nothing but space.
-    var orNil: String? { trimmed.isEmpty ? nil : trimmed }
+    package var orNil: String? { trimmed.isEmpty ? nil : trimmed }
 
     /// Several spaces or line breaks become one space.
-    var singleSpaced: String { split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    package var singleSpaced: String { split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 }

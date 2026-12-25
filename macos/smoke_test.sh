@@ -32,6 +32,7 @@ wait_until "The window didn't open" has_windows 1
 wait_until "The data wasn't opened" grep -q "The data is open" "$data/logs/app.log"
 sleep 2
 picture first-start
+if grep "can't start" "$data/logs/app.log"; then exit 1; fi
 
 echo "Closing the window keeps the app running, and opening the app again shows it"
 ask "click button 1 of window 1" >/dev/null

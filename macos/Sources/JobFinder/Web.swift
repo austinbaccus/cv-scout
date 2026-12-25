@@ -1,3 +1,4 @@
+import CVScoutCore
 import Foundation
 
 #if canImport(FoundationNetworking)

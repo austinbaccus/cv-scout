@@ -57,3 +57,8 @@ public final class LinkChecker: Sendable {
         return (response as? HTTPURLResponse)?.statusCode ?? 0
     }
 }
+
+extension Store {
+    /// Whether an employer can open a link. Only GitHub repositories are checked, because those can be private.
+    public func isPublic(_ link: String) async -> Bool { await links.hiddenRepositories(in: link).isEmpty }
+}

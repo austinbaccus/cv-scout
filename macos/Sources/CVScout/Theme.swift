@@ -34,8 +34,7 @@ extension Color {
 enum Fonts {
     /// Doto comes with the app, with its license next to it.
     static func register() {
-        let built = DataFolder.shipped.appending(path: "Fonts/Doto-Black.ttf")
-        let file = FileManager.default.fileExists(atPath: built.path) ? built : DataFolder.shipped.appending(path: "macos/Fonts/Doto-Black.ttf")
+        let file = DataFolder.fonts.appending(path: "Doto-Black.ttf")
         if !CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil) { Log.write("The heading font can't be loaded") }
     }
 }
