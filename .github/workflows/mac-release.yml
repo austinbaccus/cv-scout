@@ -1,10 +1,22 @@
-# Builds the Mac app and publishes it as a release each time something is merged into main.
+# Builds the Mac app and publishes it as a release each time a change to it is merged into main.
 # A pull request that changes the app is built and tested the same way, but not published.
 name: Mac release
 
 on:
   push:
     branches: [main]
+    paths:
+      - "core/**"
+      - "!core/tests/**"
+      - "desktop/**"
+      - "!desktop/smoke_*"
+      - "web/**"
+      - "finder/**"
+      - "!finder/tests/**"
+      - "resume-maker/**"
+      - "!resume-maker/tests/**"
+      - "docs/**"
+      - "instructions/**"
   pull_request:
     paths: ["core/**", "desktop/**", "web/**", ".github/workflows/mac-release.yml"]
 

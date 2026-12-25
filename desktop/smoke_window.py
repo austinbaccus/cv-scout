@@ -87,6 +87,12 @@ def check_sidebar_button() -> None:
 
 check_sidebar_button()
 
+# Away from every edge of the screen, because macOS holds on to a window that is dragged along an edge. The build server's screen is so
+# small that the window fills it from the start.
+set_window("size to {800, 500}")
+set_window("position to {80, 100}")
+time.sleep(1)
+
 for name, x in {"sidebar": 170, "page": 700}.items():
     before = window()
     drag(before["X"] + x, before["Y"] + 10, 40)
@@ -94,9 +100,6 @@ for name, x in {"sidebar": 170, "page": 700}.items():
     check(after["X"] - before["X"] > 20 and after["Y"] - before["Y"] > 20, f"The window didn't move by the top of the {name}")
     drag(after["X"] + x, after["Y"] + 10, -40)
 
-# The build server's screen is so small that the window fills it from the start.
-set_window("size to {900, 560}")
-time.sleep(1)
 before = window()
 click(before["X"] + 700, before["Y"] + 10, clicks=2)
 time.sleep(1.5)

@@ -1,0 +1,57 @@
+import Foundation
+import Testing
+
+@testable import CVScoutCore
+
+/// The cases in shared/cases, which every version of CV Scout has to pass.
+struct SharedCaseTests {
+    private func read<Cases: Decodable>(_ name: String, as type: Cases.Type) throws -> Cases {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(type, from: Data(contentsOf: cases.appending(path: name)))
+    }
+
+    @Test func addresses() throws {
+        struct Cases: Decodable {
+            struct Clean: Decodable { let given: String, cleaned: String? }
+            struct Name: Decodable { let url: String, name: String }
+            struct Kind: Decodable { let url: String, kind: SourceKind }
+            let clean: [Clean], name: [Name], kind: [Kind]
+        }
+        let cases = try read("addresses.json", as: Cases.self)
+        for item in cases.clean { #expect((try? WebAddress.clean(item.given)) == item.cleaned, "\(item.given)") }
+        for item in cases.name { #expect(WebAddress.name(from: item.url) == item.name) }
+        for item in cases.kind { #expect(WebAddress.kind(of: item.url) == item.kind) }
+    }
+
+    @Test func fingerprints() throws {
+        struct Cases: Decodable {
+            struct Item: Decodable { let company: String, title: String, location: String?, fingerprint: String }
+            let fingerprint: [Item]
+        }
+        for item in try read("fingerprints.json", as: Cases.self).fingerprint {
+            #expect(Fingerprint.of(company: item.company, title: item.title, location: item.location) == item.fingerprint)
+        }
+    }
+
+    @Test func stages() throws {
+        struct Cases: Decodable {
+            struct Item: Decodable { let stage: Stage, outcome: Outcome, newStage: Stage?, newOutcome: Outcome?, result: [String]? }
+            let change: [Item]
+        }
+        for item in try read("stages.json", as: Cases.self).change {
+            let result = try? Store.nextState(item.stage, item.outcome, stage: item.newStage, outcome: item.newOutcome)
+            #expect(result.map { [$0.0.rawValue, $0.1.rawValue] } == item.result, "\(item)")
+        }
+    }
+
+    @Test func repositories() throws {
+        struct Cases: Decodable {
+            struct Item: Decodable { let text: String, repositories: [String] }
+            let found: [Item]
+        }
+        for item in try read("repositories.json", as: Cases.self).found {
+            #expect(LinkChecker.repositories(in: item.text) == item.repositories)
+        }
+    }
+}

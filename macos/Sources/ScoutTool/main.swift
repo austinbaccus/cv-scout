@@ -1,0 +1,109 @@
+import AgentServer
+import CVScoutCore
+import Foundation
+
+// For trying things out. Give it a folder of its own, never the app's.
+//
+// swift run ScoutTool <data folder>
+//   Fills a new data folder with made-up jobs and applications. Open the app with it by setting CV_SCOUT_DATA.
+// swift run ScoutTool serve <data folder> <port> [file.cvscout]
+//   Runs only the MCP server, after importing the file if there is one.
+
+let arguments = Array(CommandLine.arguments.dropFirst())
+let repository = URL(filePath: #filePath).appending(path: "../../../..").standardizedFileURL
+
+func open(_ path: String) throws -> Store {
+    let folder = URL(filePath: path)
+    return try Store(.init(database: folder.appending(path: "cv-scout.sqlite"), resumes: folder.appending(path: "resumes"), shared: repository))
+}
+
+if arguments.first == "serve", (3...4).contains(arguments.count), let port = Int(arguments[2]) {
+    let store = try open(arguments[1])
+    if arguments.count == 4 { try store.importEverything(from: URL(filePath: arguments[3])) }
+    let server = try await AgentServer(store: store, catalog: repository.appending(path: "shared/mcp.json"), version: "test", settings: .init(port: port)) {
+        print($0, $1)
+    }
+    print("Listening on http://127.0.0.1:\(server.port)/mcp")
+    while true { try await Task.sleep(for: .seconds(3600)) }
+}
+guard arguments.count == 1 else {
+    print("Usage: ScoutTool <data folder>, or ScoutTool serve <data folder> <port> [file.cvscout]")
+    exit(2)
+}
+if FileManager.default.fileExists(atPath: URL(filePath: arguments[0]).appending(path: "cv-scout.sqlite").path) {
+    print("Stopped: there is already data in \(arguments[0])")
+    exit(1)
+}
+let store = try open(arguments[0])
+
+let companies = ["Acme", "Globex", "Initech", "Hooli", "Stark Fab", "Wonka Labs", "Umbra Robotics", "Vandelay", "Cyberdyne", "Tyrell"]
+let titles = ["Software Engineer", "Platform Engineer", "AI Engineer", "Embedded Software Engineer", "Backend Engineer"]
+let places = ["Remote, US", "Denver, CO", "Austin, TX", "Reno, NV"]
+let hour: TimeInterval = 3600
+
+for (n, company) in companies.enumerated() {
+    let source = try store.addSource(url: "https://jobs.lever.co/\(company.lowercased().replacing(" ", with: "-"))", name: company)
+    let postings = (0..<12).map { i in
+        let id = n * 12 + i
+        return Posting(
+            url: "\(source.url)/\(id)", title: "\(titles[id % titles.count]) \(id)", location: places[id % places.count],
+            payMin: id % 3 == 0 ? nil : 90_000 + id * 500, payMax: id % 3 == 0 ? nil : 140_000 + id * 500,
+            description: "We build things at \(company).\n\nYou'll work on them with us.", postedAt: .now.addingTimeInterval(-Double(id) * 7 * hour),
+            preferred: id % 4 == 0, score: id % 4)
+    }
+    try store.savePostings(postings, source: source.id, complete: true, listed: postings.count)
+}
+let jobs = try store.jobs({ var query = JobQuery(.all); query.limit = 200; return query }()).items
+for (n, job) in jobs.prefix(46).enumerated() {
+    let days = Double((n * n * 7) % 300)
+    let application = try store.addApplication(job: job.id, appliedAt: .now.addingTimeInterval(-days * 24 * hour))
+    if n % 4 == 0 { try store.changeApplication(application.id, stage: Stage.allCases[1 + (n / 4) % 7]) }
+    if n % 8 == 0 { try store.changeApplication(application.id, outcome: n == 24 ? .offer : .noOffer) }
+    if n % 4 == 1 { try store.changeApplication(application.id, outcome: .noInterview) }
+}
+for job in jobs.suffix(12) { try store.judge(job.id, accept: true, by: .agent, reason: "Fits", rank: 2) }
+// Prepared applications in each state, so every page has something to show.
+try store.saveDocument(
+    .experience,
+    text: """
+        # Sam Doe: master experience document
+
+        ## Contact
+
+        | Field | Value |
+        |---|---|
+        | Name | Sam Doe |
+        | Email | sam@example.com |
+        | Phone | (555) 010-0000 |
+        | Location | Reno, NV |
+
+        ## Professional experience
+
+        ### Acme: Software Engineer (2020 – 2024)
+
+        - Built a **parts catalog** that 20 people use each day, see [the project](https://example.com).
+        - Cut the time of the nightly import from 3 hours to 10 minutes.
+
+        ## Education and university work
+
+        ## Projects
+
+        ## Skills
+        """)
+try store.saveDocument(.applicationAnswers, text: "# Standard answers\n\n- Are you allowed to work in the U.S.? Yes.")
+let answers = [
+    FormAnswer(question: "Are you allowed to work in the U.S.?", answer: "Yes", source: .applicationAnswers),
+    FormAnswer(question: "Why do you want to work here?", answer: "I like building tools that people use every day.", source: .written),
+]
+for (n, job) in jobs.suffix(8).enumerated() {
+    try store.rate(job.id, fit: 1 + n % 5, by: .agent, reason: "Asks for three years of experience")
+    try store.saveResume(job: job.id, content: "{}")
+    guard n < 6, let resume = try store.resume(forJob: job.id) else { continue }
+    try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 92))
+    guard n < 5 else { continue }
+    let missing = n == 0 ? [MissingAnswer(question: "When can you start?", options: ["Now", "In two weeks"], why: "Only you know this")] : []
+    let draft = try await store.saveDraft(
+        job: job.id, formURL: "\(job.url)/apply", answers: answers, missing: missing, blocker: n == 1 ? "The form has a captcha." : nil)
+    if n == 4 { try store.approve([.init(draft)]) }
+}
+print("Filled \(arguments[0])")

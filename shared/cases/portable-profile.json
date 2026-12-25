@@ -1,0 +1,45 @@
+{
+  "format": "cv-scout-profile",
+  "version": 1,
+  "exported_at": "2026-12-25T05:05:56.393467+00:00",
+  "experience": "# Sam Doe\n\n## Contact\n\n| Field | Value |\n|---|---|\n| Name | Sam Doe |\n| Email | sam@example.com |\n| Phone | (555) 010-0000 |\n| Location | Reno, NV |\n\n## Professional experience\n\n### Acme: Nurse (2020 – 2024)\n\n- Cared for 25 patients a day.\n\n## Education and university work\n\n## Projects\n\n## Skills\n",
+  "form_answers": {
+    "document": "# Standard answers\n",
+    "given": [
+      {
+        "question": "Notice period?",
+        "answer": "None",
+        "company": "Acme",
+        "at": "2026-12-25T05:05:56.352792+00:00"
+      }
+    ]
+  },
+  "job_preferences": {
+    "document": "# What counts as a relevant job\n",
+    "settings": {
+      "pay_min": 50000,
+      "pay_max": 500000,
+      "desired_salary": 80000,
+      "years_min": 0,
+      "years_max": 10,
+      "workplaces": [
+        "remote",
+        "hybrid"
+      ],
+      "prefer_remote": true,
+      "preferred_places": [
+        "Reno, NV"
+      ],
+      "anywhere_in_us": true,
+      "notes": "Line one\nLine\ttwo \\N",
+      "job_titles": [
+        "Nurse",
+        "Käse, \"quoted\" \\ slash"
+      ],
+      "industries": [
+        "space"
+      ],
+      "find_companies": true
+    }
+  }
+}

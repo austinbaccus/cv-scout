@@ -128,7 +128,18 @@ npm run dev                                  # in web/: the website, with /api f
 ./build.sh 0.2.0                             # in desktop/, on a Mac: makes the .dmg
 ```
 
-Every merge into `main` builds the app, opens it to check that it works, and publishes it as a [release](https://github.com/austinbaccus/cv-scout/releases), with [this workflow](.github/workflows/mac-release.yml).
+Every merge into `main` that changes the app builds it, opens it to check that it works, and publishes it as a [release](https://github.com/austinbaccus/cv-scout/releases), with [this workflow](.github/workflows/mac-release.yml).
+
+### The native Mac app
+
+[`macos/`](macos) is a rebuild of the app in Swift and SwiftUI, without Python, PostgreSQL or a web page. It is called CV Scout Preview and keeps its own data, so it can sit next to the app above. Its releases are marked as pre-releases, with tags that start with `mac-v`, and it updates itself from those only.
+
+To try it, open it while the app above is running, and press **Bring over from the portable version** on its Settings page. That copies everything and changes nothing in the old app. Then quit the old one, because agents reach both at the same address.
+
+- `Sources/CVScoutCore` has the records and rules, `Sources/JobFinder` reads the job sites, `Sources/ResumeMaker` makes the PDFs, `Sources/AgentServer` is the MCP server, `Sources/Updater` installs new versions, and `Sources/CVScout` is the window. `swift test` tests all but the window, on a Mac or Linux.
+- What agents are told about each tool is in `shared/mcp.json`. It's made from the current app's server, and that server's tests say so when it has to be made again.
+- `macos/build.sh 0.3.0` builds the app on a Mac with Xcode 26.2 or newer. [This workflow](.github/workflows/mac-native.yml) builds and opens it for every pull request that changes it, and publishes it when that is merged into `main`.
+- [`shared/cases`](shared/cases) has examples that both apps must agree on, and [`shared/data-file.md`](shared/data-file.md) describes the file that moves everything between them.
 
 ## Rules
 

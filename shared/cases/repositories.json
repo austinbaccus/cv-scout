@@ -1,0 +1,9 @@
+{
+  "found": [
+    {"text": "See https://github.com/me/open.git, http://www.github.com/me/a.b-c. and github.com/ME/x!", "repositories": ["me/open", "me/a.b-c", "ME/x"]},
+    {"text": "my profile https://github.com/me", "repositories": []},
+    {"text": "notgithub.com/a/b sub.github.com/a/b", "repositories": []},
+    {"text": "(github.com/a/b) github.com/a/b", "repositories": ["a/b"]},
+    {"text": "github.com/a/b/tree/main?x", "repositories": ["a/b"]}
+  ]
+}

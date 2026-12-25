@@ -1,0 +1,166 @@
+#!/bin/sh
+# Opens the built app on a Mac as a person would, and checks that it works. Leaves pictures in dist/pictures.
+# It's for the build server: it clicks around, and stops the app without asking.
+set -eu
+cd "$(dirname "$0")"
+id=com.austinbaccus.cv-scout-mac
+app="$PWD/dist/CV Scout Preview.app"
+data="$(mktemp -d)/data"
+mkdir -p dist/pictures
+trap 'status=$?; [ $status = 0 ] || { screencapture -x dist/pictures/problem.png; cat "$data/logs/app.log"; }; exit $status' EXIT
+
+start() { open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off "$app"; }
+ask() { osascript -e "tell application \"System Events\" to tell (first process whose bundle identifier is \"$id\") to $1"; }
+count_windows() { ask "count windows" 2>/dev/null || echo none; }
+wait_until() { # <what it says when it fails> <command>
+  what="$1"; shift
+  tries=0
+  until "$@"; do
+    tries=$((tries + 1)); [ $tries -lt 30 ] || { echo "$what"; exit 1; }
+    sleep 1
+  done
+}
+has_windows() { [ "$(count_windows)" = "$1" ]; }
+is_running() { pgrep -f "CV Scout Preview.app/Contents/MacOS" >/dev/null; }
+is_stopped() { ! is_running; }
+go() { ask "click menu item \"$1\" of menu 1 of menu bar item \"Go\" of menu bar 1" >/dev/null; sleep 2; }
+picture() { screencapture -x "dist/pictures/$1.png"; }
+
+echo "It starts for the first time, with no data"
+start
+wait_until "The window didn't open" has_windows 1
+wait_until "The data wasn't opened" grep -q "The data is open" "$data/logs/app.log"
+sleep 2
+picture first-start
+if grep "can't start" "$data/logs/app.log"; then exit 1; fi
+
+echo "Agents can connect"
+wait_until "The MCP server didn't start" grep -q "The MCP server listens on port 8080" "$data/logs/app.log"
+curl -sSf -H "Accept: application/json" -H "Content-Type: application/json" http://127.0.0.1:8080/mcp \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_instructions","arguments":{"command":"set-up"}}}' | grep -q "start_finder"
+
+echo "Closing the window keeps the app running, and opening the app again shows it"
+ask "click button 1 of window 1" >/dev/null
+wait_until "The window didn't close" has_windows 0
+sleep 2
+is_running
+start
+wait_until "The window didn't come back" has_windows 1
+ask "click button 1 of window 1" >/dev/null
+wait_until "The window didn't close again" has_windows 0
+go Settings
+wait_until "The menu didn't bring the window back" has_windows 1
+picture settings-empty
+
+echo "A second copy leaves the data alone"
+open -n --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off "$app"
+wait_until "The second copy didn't notice the first" grep -q "Another copy uses the data folder" "$data/logs/app.log"
+sleep 2
+[ "$(pgrep -f "CV Scout Preview.app/Contents/MacOS" | wc -l | tr -d ' ')" = 1 ]
+
+echo "Quitting stops it"
+osascript -e "tell application id \"$id\" to quit"
+wait_until "It didn't quit" is_stopped
+grep -q "CV Scout quits" "$data/logs/app.log"
+
+echo "It shows data that is there, also after a forced quit"
+rm -rf "$data"
+"$(swift build --show-bin-path)/ScoutTool" "$data"
+start
+wait_until "The window didn't open with data" has_windows 1
+sleep 3
+pkill -9 -f "CV Scout Preview.app/Contents/MacOS"
+wait_until "It didn't stop" is_stopped
+sleep 2
+start
+wait_until "The window didn't open after a forced quit" has_windows 1
+sleep 3
+[ "$(sqlite3 "$data/cv-scout.sqlite" 'PRAGMA integrity_check')" = ok ]
+picture stats
+ask "click menu item \"Hide Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
+sleep 1
+picture no-sidebar
+ask "click menu item \"Show Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
+for page in Jobs Applications Sources "About Me" MCP Settings; do
+  go "$page"
+  picture "$(echo "$page" | tr 'A-Z ' 'a-z-')"
+done
+
+# These are only for a person to look at, so they check nothing.
+press() { # <x> <y> <clicks>, from the top left of the screen
+  osascript -l JavaScript >/dev/null <<END
+ObjC.import("CoreGraphics"); ObjC.import("Foundation")
+const at = {x: $1, y: $2}
+for (let n = 1; n <= $3; n++) for (const kind of [1, 2]) {
+  const e = $.CGEventCreateMouseEvent(null, kind, at, 0)
+  $.CGEventSetIntegerValueField(e, 1, n)
+  $.CGEventPost(0, e)
+  $.NSThread.sleepForTimeInterval(0.05)
+}
+END
+  sleep 1.5
+}
+escape() { ask "key code 53" >/dev/null; sleep 1; }
+look_closer() {
+  go Applications
+  press 500 260 2; picture dialog-questions; escape
+  press 500 360 2; picture dialog-approve; escape
+  press 376 95 1; picture applications-active
+  press 400 260 2; picture dialog-application; escape
+  go Jobs
+  press 432 91 1; picture jobs-interested
+  # The whole window, also the part beyond the edge of the screen.
+  ask "set size of window 1 to {2200, 1250}" >/dev/null
+  sleep 2
+  for page in Stats Jobs Applications Sources "About Me" MCP Settings; do
+    go "$page"
+    window="$(osascript -l JavaScript <<END
+ObjC.import("CoreGraphics")
+const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)))
+all.filter(w => w.kCGWindowOwnerName === "CV Scout Preview" && w.kCGWindowLayer === 0)[0].kCGWindowNumber
+END
+)"
+    screencapture -x -o -l "$window" "dist/pictures/wide-$(echo "$page" | tr 'A-Z ' 'a-z-').png"
+  done
+}
+look_closer || echo "Some pictures are missing"
+go Stats
+osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode'
+sleep 2
+picture stats-other-appearance
+osascript -e "tell application id \"$id\" to quit"
+wait_until "It didn't quit at the end" is_stopped
+
+echo "It replaces itself with a newer release"
+mkdir -p dist/release/image
+installed="/Applications/CV Scout Preview.app"
+[ ! -e "$installed" ] || { echo "Stopped: $installed is there already"; exit 1; }
+cp -R "$app" "$installed"
+cp -R "$app" dist/release/image/
+plutil -replace CFBundleShortVersionString -string 99.0.0 "dist/release/image/CV Scout Preview.app/Contents/Info.plist"
+codesign --force --sign - "dist/release/image/CV Scout Preview.app"
+hdiutil create -volname "CV Scout Preview" -srcfolder dist/release/image -format UDZO -ov dist/release/new.dmg
+cat > dist/release/list <<END
+[{"tag_name": "mac-v99.0.0", "html_url": "https://example.com", "draft": false, "assets": [{"name": "new.dmg",
+  "browser_download_url": "http://127.0.0.1:8090/new.dmg", "digest": "sha256:$(shasum -a 256 dist/release/new.dmg | cut -d' ' -f1)"}]}]
+END
+python3 -m http.server 8090 --bind 127.0.0.1 --directory dist/release 2>dist/server.log &
+server=$!
+wait_until "The stand-in for GitHub didn't start" curl -fs http://127.0.0.1:8090/list -o /dev/null
+open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=http://127.0.0.1:8090/list "$installed"
+wait_until "The window didn't open for the update" has_windows 1
+sleep 3
+picture update
+ask "click menu item \"Check for Updates…\" of menu 1 of menu bar item 2 of menu bar 1" >/dev/null &
+sleep 3
+ask "key code 36" >/dev/null
+has_new() { [ "$(plutil -extract CFBundleShortVersionString raw "$installed/Contents/Info.plist" 2>/dev/null)" = 99.0.0 ]; }
+wait_until "The app wasn't replaced" has_new
+wait_until "The new app didn't open" is_running
+sleep 3
+codesign --verify --strict "$installed"
+kill $server
+osascript -e "tell application id \"$id\" to quit"
+wait_until "The new app didn't quit" is_stopped
+rm -r "$installed" dist/release
+echo "All good"
