@@ -85,6 +85,45 @@ for page in Jobs Applications Sources "About Me" MCP Settings; do
   go "$page"
   picture "$(echo "$page" | tr 'A-Z ' 'a-z-')"
 done
+
+# These are only for a person to look at, so they check nothing.
+press() { # <x> <y> <clicks>, from the top left of the screen
+  osascript -l JavaScript >/dev/null <<END
+ObjC.import("CoreGraphics"); ObjC.import("Foundation")
+const at = {x: $1, y: $2}
+for (let n = 1; n <= $3; n++) for (const kind of [1, 2]) {
+  const e = $.CGEventCreateMouseEvent(null, kind, at, 0)
+  $.CGEventSetIntegerValueField(e, 1, n)
+  $.CGEventPost(0, e)
+  $.NSThread.sleepForTimeInterval(0.05)
+}
+END
+  sleep 1.5
+}
+escape() { ask "key code 53" >/dev/null; sleep 1; }
+look_closer() {
+  go Applications
+  press 500 260 2; picture dialog-questions; escape
+  press 500 360 2; picture dialog-approve; escape
+  press 376 95 1; picture applications-active
+  press 400 260 2; picture dialog-application; escape
+  go Jobs
+  press 432 91 1; picture jobs-interested
+  # The whole window, also the part beyond the edge of the screen.
+  ask "set size of window 1 to {2200, 1250}" >/dev/null
+  sleep 2
+  for page in Stats Jobs Applications Sources "About Me" MCP Settings; do
+    go "$page"
+    window="$(osascript -l JavaScript <<END
+ObjC.import("CoreGraphics")
+const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)))
+all.filter(w => w.kCGWindowOwnerName === "CV Scout Preview" && w.kCGWindowLayer === 0)[0].kCGWindowNumber
+END
+)"
+    screencapture -x -o -l "$window" "dist/pictures/wide-$(echo "$page" | tr 'A-Z ' 'a-z-').png"
+  done
+}
+look_closer || echo "Some pictures are missing"
 go Stats
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode'
 sleep 2

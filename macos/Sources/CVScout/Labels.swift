@@ -32,7 +32,7 @@ extension Outcome {
 /// Such as "1 job" or "2,000 jobs".
 func count(_ n: Int, _ thing: String) -> String { "\(n.formatted()) \(thing)\(n == 1 ? "" : "s")" }
 
-func fileSize(_ bytes: Int) -> String { bytes.formatted(.byteCount(style: .file)) }
+func fileSize(_ bytes: Int) -> String { bytes.formatted(.byteCount(style: .file, spellsOutZero: false)) }
 
 let fitNames = ["0 · Not rated yet", "1 · Long shot", "2 · Hard", "3 · Fair chance", "4 · Likely", "5 · Easy"]
 

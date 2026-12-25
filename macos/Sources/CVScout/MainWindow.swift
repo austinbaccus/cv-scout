@@ -10,10 +10,11 @@ struct MainWindow: View {
 
     var body: some View {
         content
-            .frame(minWidth: 800, maxWidth: .infinity, minHeight: 500, maxHeight: .infinity)
+            .frame(minWidth: 960, maxWidth: .infinity, minHeight: 500, maxHeight: .infinity)
             .background(Color.page)
             .foregroundStyle(Color.ink)
             .font(.mono())
+            .tint(.brand)
             .ignoresSafeArea()
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { _ in isFullScreen = true }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { _ in isFullScreen = false }
@@ -32,7 +33,9 @@ struct MainWindow: View {
                 VStack(spacing: 0) {
                     UpdateBanner(updates: model.updates)
                     SetUpBanner(store: store)
-                    PageView(page: model.page, store: store).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    PageView(page: model.page, store: store)
+                        // A page that doesn't fit is cut off on the right, and doesn't push the sidebar out of the window.
+                        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
                 }
                 .padding(.top, Self.bar)
             }
@@ -127,7 +130,8 @@ private struct SetUpBanner: View {
     @State private var missing = Live<[PersonalDocument]>()
 
     var body: some View {
-        Group {
+        // Not a Group, because a task on nothing at all never starts.
+        VStack(spacing: 0) {
             if missing.value?.isEmpty == false, model.page != .aboutMe, model.page != .mcp {
                 HStack(spacing: 8) {
                     Text("Welcome! Before jobs can be found for you, your agent has to know about you. Connect it on the MCP page, then paste the set-up prompt. To bring over what you have from another CV Scout, import it in the settings.")

@@ -18,7 +18,7 @@ struct AboutMePage: View {
                     Preferences(store: store, saved: profile)
                 }
             }
-            .frame(minWidth: 380, maxWidth: 500, maxHeight: .infinity)
+            .frame(minWidth: 320, idealWidth: 420, maxWidth: 500, maxHeight: .infinity)
             Rectangle().fill(Color.hairline).frame(width: 1)
             Documents(store: store).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -164,12 +164,14 @@ private struct Documents: View {
     let store: Store
     @State private var document = PersonalDocument.experience
     @State private var live = Live<Written>()
+    @State private var width: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
+            let head = width < 620 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            head {
                 Tabs("Which document", $document, PersonalDocument.allCases.map { ($0, name($0)) })
-                Spacer(minLength: 0)
+                if width >= 620 { Spacer(minLength: 0) }
                 ProfileTransfer(store: store)
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
@@ -189,6 +191,8 @@ private struct Documents: View {
             }
             Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: document) {
             let live = Live<Written>()
             self.live = live

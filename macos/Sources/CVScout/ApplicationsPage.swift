@@ -17,6 +17,7 @@ struct ApplicationsPage: View {
     @State private var selection: Application.ID?
     @State private var order = [KeyPathComparator(\Application.appliedAt, order: .reverse)]
     @State private var opened: Application?
+    @State private var width: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -26,12 +27,13 @@ struct ApplicationsPage: View {
                 let shown = picked ?? (all.drafts.contains { $0.progress?.isYours == true } ? .toSend : .active)
                 toolbar(all, shown)
                 if shown == .toSend {
-                    ToSend(store: store, drafts: all.drafts.filter { $0.matches(search) }, isSearching: isSearching)
+                    ToSend(store: store, width: width, drafts: all.drafts.filter { $0.matches(search) }, isSearching: isSearching)
                 } else {
                     list(all.applications.filter { (shown == .all || $0.outcome.isActive == (shown == .active)) && $0.matches(search) }, shown)
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .padding(24)
         .task {
             await live.follow(store) { db in Everything(applications: try store.applications(db, .all), drafts: try store.drafts(db)) }
@@ -78,18 +80,18 @@ struct ApplicationsPage: View {
 
     private func table(_ rows: [Application]) -> some View {
         Table(rows, selection: $selection, sortOrder: $order) {
-            TableColumn("Job", value: \.company) { CompanyAndTitle(company: $0.company, title: $0.title) }.width(min: 200, ideal: 420)
-            TableColumn("Applied", value: \.appliedAt) { Text(day($0.appliedAt)).font(.mono(12)) }.width(min: 80, ideal: 110, max: 140)
-            TableColumn("Progress", value: \.stage.step) { StageTrack(stage: $0.stage, outcome: $0.outcome) }.width(150)
+            TableColumn("Job", value: \.company) { CompanyAndTitle(company: $0.company, title: $0.title) }.width(min: 160, ideal: max(200, width - 1040))
+            if width > 940 { TableColumn("Applied", value: \.appliedAt) { Text(day($0.appliedAt)).font(.mono(12)) }.width(min: 80, ideal: 100, max: 140) }
+            if width > 860 { TableColumn("Progress", value: \.stage.step) { StageTrack(stage: $0.stage, outcome: $0.outcome) }.width(140) }
             TableColumn("Got to") { application in
                 ScoutPicker("How far \(application.company) got", stage(application), Stage.allCases.map { ($0, $0.name) })
             }
-            .width(min: 140, ideal: 160, max: 200)
+            .width(min: 130, ideal: 145, max: 200)
             TableColumn("Result") { application in
                 ScoutPicker("Result at \(application.company)", outcome(application), application.stage.outcomes.map { ($0, $0.name) })
             }
-            .width(min: 140, ideal: 160, max: 200)
-            TableColumn("Fit", value: \.fit) { FitTrack(fit: $0.fit) }.width(110)
+            .width(min: 130, ideal: 145, max: 200)
+            if width > 1080 { TableColumn("Fit", value: \.fit) { FitTrack(fit: $0.fit) }.width(90) }
             TableColumn("") { application in
                 HStack(spacing: 6) {
                     OutsideButton("Open site", application.applyUrl ?? application.url)
@@ -97,7 +99,7 @@ struct ApplicationsPage: View {
                 }
                 .buttonStyle(.small)
             }
-            .width(170)
+            .width(160)
         }
         .tableStyle(.inset(alternatesRowBackgrounds: false))
         .scrollContentBackground(.hidden)
@@ -140,6 +142,7 @@ private struct CompanyAndTitle: View {
 /// Applications an agent prepared. Nothing is sent until it's approved here.
 private struct ToSend: View {
     let store: Store
+    let width: CGFloat
     let drafts: [Draft]
     let isSearching: Bool
     @State private var work = Action()
@@ -186,11 +189,11 @@ private struct ToSend: View {
                 }
             }
             .width(24)
-            TableColumn("Job") { CompanyAndTitle(company: $0.company, title: $0.title) }.width(min: 200, ideal: 420)
+            TableColumn("Job") { CompanyAndTitle(company: $0.company, title: $0.title) }.width(min: 160, ideal: max(200, (width - 520) / 2))
             TableColumn("Progress") { draft in if let progress = draft.progress { ProgressLabel(progress: progress) } }
-                .width(min: 100, ideal: 130, max: 160)
-            TableColumn("Left to do") { Text($0.leftToDo).font(.mono(12)).lineLimit(2).help($0.leftToDo) }.width(min: 140, ideal: 360)
-            TableColumn("Fit") { FitTrack(fit: $0.fit) }.width(110)
+                .width(min: 100, ideal: 110, max: 160)
+            TableColumn("Left to do") { Text($0.leftToDo).font(.mono(12)).lineLimit(2).help($0.leftToDo) }.width(min: 120, ideal: max(160, (width - 520) / 2))
+            if width > 860 { TableColumn("Fit") { FitTrack(fit: $0.fit) }.width(90) }
             TableColumn("") { draft in
                 HStack(spacing: 6) {
                     if let file = draft.resume { ResumeButton(store: store, name: "Resume", file: file) }

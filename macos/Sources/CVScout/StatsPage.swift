@@ -28,8 +28,8 @@ struct StatsPage: View {
         HStack(alignment: .top, spacing: 16) {
             Tile("Applications", stats.applications, "\(stats.applicationsThisWeek.formatted()) in the last 7 days")
             Tile("Waiting", stats.outcomes[.noResponse] ?? 0, "No response yet")
-            Tile("Got an interview", stats.interviews, share(stats.interviews, of: stats.applications))
-            Tile("Interviewing now", stats.outcomes[.interviewing] ?? 0)
+            Tile("Interviews", stats.interviews, share(stats.interviews, of: stats.applications))
+            Tile("Interviewing", stats.outcomes[.interviewing] ?? 0)
             Tile("Offers", stats.outcomes[.offer] ?? 0)
         }
         .fixedSize(horizontal: false, vertical: true)

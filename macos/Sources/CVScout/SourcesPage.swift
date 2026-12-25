@@ -10,6 +10,7 @@ struct SourcesPage: View {
     @State private var selection: Source.ID?
     @State private var isAdding = false
     @State private var editing: Source?
+    @State private var width: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -29,6 +30,7 @@ struct SourcesPage: View {
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .padding(24)
         .task { await sources.follow(store) { db in try store.sources(db) } }
         .onChange(of: sources.value) { filter.forget(whatIsNotIn: sources.value ?? []) }
@@ -37,9 +39,36 @@ struct SourcesPage: View {
     }
 
     private func toolbar(_ all: [Source], shown: Int) -> some View {
+        // In a small window it takes two rows.
+        let isNarrow = width < 1050
+        let layout = isNarrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            HStack(spacing: 8) {
+                counted(all, shown: shown)
+                if isNarrow { buttons }
+            }
+            HStack(spacing: 8) {
+                pickers(all)
+                SearchField(text: $filter.search).frame(minWidth: 140, maxWidth: isNarrow ? .infinity : 280)
+                if !isNarrow { buttons }
+            }
+        }
+    }
+
+    private func counted(_ all: [Source], shown: Int) -> some View {
         HStack(spacing: 8) {
             Text(shown == all.count ? count(all.count, "source") : "\(shown.formatted()) of \(count(all.count, "source"))").microLabel()
             Spacer(minLength: 8)
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button("Check all") { act { try $0.requestCheck() } }.buttonStyle(.scout).disabled(work.isBusy).fixedSize()
+        Button("Add source") { isAdding = true }.buttonStyle(.scout).fixedSize()
+    }
+
+    private func pickers(_ all: [Source]) -> some View {
+        HStack(spacing: 8) {
             ScoutPicker(
                 "Type", $filter.kind,
                 [
@@ -48,9 +77,6 @@ struct SourcesPage: View {
                 ])
             ScoutPicker("Read by", $filter.readBy, choices(all.map(\.readBy), any: "Read by anyone") { $0 })
             ScoutPicker("Industry", $filter.industry, choices(all.compactMap(\.industry), any: "Any industry", name: Self.capital))
-            SearchField(text: $filter.search).frame(minWidth: 140, maxWidth: 280)
-            Button("Check all") { act { try $0.requestCheck() } }.buttonStyle(.scout).disabled(work.isBusy)
-            Button("Add source") { isAdding = true }.buttonStyle(.scout)
         }
     }
 
@@ -72,21 +98,23 @@ struct SourcesPage: View {
                 }
                 .padding(.vertical, 4).opacity(source.enabled ? 1 : 0.5)
             }
-            .width(min: 200, ideal: 380)
-            TableColumn("Type", sortUsing: SourceOrder(.kind)) { cell($0.kindName, $0) }.width(min: 80, ideal: 100, max: 140)
-            TableColumn("Industry", sortUsing: SourceOrder(.industry)) { cell(Self.capital($0.industry ?? ""), $0) }.width(min: 80, ideal: 130, max: 220)
-            TableColumn("Read by", sortUsing: SourceOrder(.readBy)) { cell($0.readBy, $0) }.width(min: 90, ideal: 150, max: 220)
+            .width(min: 180, ideal: max(200, width - 1130))
+            if width > 860 { TableColumn("Type", sortUsing: SourceOrder(.kind)) { cell($0.kindName, $0) }.width(min: 80, ideal: 90, max: 140) }
+            if width > 1100 {
+                TableColumn("Industry", sortUsing: SourceOrder(.industry)) { cell(Self.capital($0.industry ?? ""), $0) }.width(min: 80, ideal: 130, max: 220)
+            }
+            if width > 1000 { TableColumn("Read by", sortUsing: SourceOrder(.readBy)) { cell($0.readBy, $0) }.width(min: 90, ideal: 130, max: 220) }
             TableColumn("Last checked", sortUsing: SourceOrder(.checked)) { source in
                 VStack(alignment: .leading, spacing: 2) {
                     cell(Self.state(source), source)
                     if let problem = source.lastError { Text(problem).font(.mono(11)).foregroundStyle(Color.danger).lineLimit(2).help(problem) }
                 }
             }
-            .width(min: 120, ideal: 240)
+            .width(min: 120, ideal: width > 1300 ? 240 : 150)
             TableColumn("Open matches", sortUsing: SourceOrder(.matches)) { source in
                 cell(source.openJobs.formatted(), source).frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 90, ideal: 110, max: 130)
+            .width(min: 90, ideal: 100, max: 130)
             TableColumn("") { buttons($0) }.width(210)
         }
         .tableStyle(.inset(alternatesRowBackgrounds: false))

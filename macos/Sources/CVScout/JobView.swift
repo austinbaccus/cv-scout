@@ -10,6 +10,7 @@ struct JobView: View {
 
     let store: Store
     let id: Job.ID
+    let isNarrow: Bool
     /// Called right before a decision that takes the job off the list.
     let leaves: () -> Void
     @State private var live = Live<Shown>()
@@ -25,7 +26,7 @@ struct JobView: View {
                     head(shown.job)
                     if let problem = work.problem { ProblemText(text: problem) }
                     notes(shown.job)
-                    Steps(store: store, job: shown.job, resume: shown.resume)
+                    Steps(store: store, job: shown.job, resume: shown.resume, isNarrow: isNarrow)
                     Rectangle().fill(Color.hairline).frame(height: 1)
                     Text(shown.job.description ?? missing(shown.job)).font(.mono()).lineSpacing(5).textSelection(.enabled)
                         .frame(maxWidth: 900, alignment: .leading)
@@ -93,31 +94,28 @@ private struct Steps: View {
     let store: Store
     let job: Job
     let resume: Resume?
+    let isNarrow: Bool
     @State private var work = Action()
     @State private var isAsking = false
     @State private var feedback = ""
     @State private var opened: Draft?
 
     var body: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 24, verticalSpacing: 12) {
-            GridRow {
-                label("Fit")
+        VStack(alignment: .leading, spacing: 12) {
+            step("Fit") {
                 HStack(spacing: 8) {
                     ScoutPicker("Fit", fit, (job.fit == 0 ? [0] : []).map { ($0, fitNames[$0]) } + [5, 4, 3, 2, 1].map { ($0, fitNames[$0]) })
-                    FitTrack(fit: job.fit)
-                    Text(job.fitBy == .user ? "Rated by you" : job.fitReason ?? "").note()
+                    if !isNarrow { FitTrack(fit: job.fit) }
                 }
+                let reason = job.fitBy == .user ? "Rated by you" : job.fitReason
+                if let reason { Text(reason).note() }
             }
             if job.status == .accepted, job.applicationId == nil {
-                GridRow {
-                    label("Resume")
-                    VStack(alignment: .leading, spacing: 10) {
-                        resumeState
-                        if isAsking { request }
-                    }
+                step("Resume") {
+                    resumeState
+                    if isAsking { request }
                 }
-                GridRow {
-                    label("Application")
+                step("Application") {
                     if let progress = job.progress, [.needsYou, .toApprove, .approved, .sending, .checkSent].contains(progress) {
                         HStack(spacing: 12) {
                             ProgressLabel(progress: progress)
@@ -134,7 +132,13 @@ private struct Steps: View {
         if let problem = work.problem { ProblemText(text: problem) }
     }
 
-    private func label(_ text: String) -> some View { Text(text).font(.mono(12)).foregroundStyle(Color.mutedSoft) }
+    private func step(_ name: String, @ViewBuilder _ content: () -> some View) -> some View {
+        let layout = isNarrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .top, spacing: 24))
+        return layout {
+            Text(name).font(.mono(12)).foregroundStyle(Color.mutedSoft).frame(width: 90, alignment: .leading).frame(minHeight: isNarrow ? 0 : 25)
+            VStack(alignment: .leading, spacing: 8) { content() }
+        }
+    }
 
     private var fit: Binding<Int> {
         Binding { job.fit } set: { fit in

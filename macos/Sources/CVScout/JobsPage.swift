@@ -12,13 +12,13 @@ struct JobsPage: View {
     @FocusState private var hasKeys: Bool
 
     var body: some View {
-        GeometryReader { window in
+        GeometryReader { page in
+            let width = max(520, page.size.width * 0.62)
             HStack(spacing: 0) {
-                list(width: window.size.width)
-                    .frame(width: max(520, window.size.width * (window.size.width > 1700 ? 0.6 : 0.62)))
+                list.frame(width: width)
                 Rectangle().fill(Color.hairline).frame(width: 1)
                 Group {
-                    if let job = browser.current { JobView(store: store, id: job.id) { browser.leave(job.id) }.id(job.id) }
+                    if let job = browser.current { JobView(store: store, id: job.id, isNarrow: page.size.width - width < 480) { browser.leave(job.id) }.id(job.id) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -28,7 +28,7 @@ struct JobsPage: View {
         .sheet(isPresented: $isAdding) { AddJob(store: store) { browser.open(.accepted) } }
     }
 
-    private func list(width: CGFloat) -> some View {
+    private var list: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 toolbar
@@ -56,11 +56,11 @@ struct JobsPage: View {
                     "Which jobs", Binding { browser.list } set: { browser.open($0); hasKeys = true },
                     [(.new, "To review"), (.held, "Held"), (.accepted, "Interested"), (.rejected, "Not interested")])
                 Spacer(minLength: 0)
-                Button("Add a job") { isAdding = true }.buttonStyle(.scout)
             }
             HStack(spacing: 8) {
                 SearchField(text: $browser.search).onSubmit { hasKeys = true }
                 ScoutPicker("Remote", $browser.remote, [(nil, "Remote or not"), (true, "Remote: yes"), (false, "Remote: no")])
+                Button("Add a job") { isAdding = true }.buttonStyle(.scout).fixedSize()
             }
         }
     }
