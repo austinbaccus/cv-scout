@@ -83,6 +83,8 @@ picture no-sidebar
 ask "click menu item \"Show Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
 go Jobs
 picture jobs
+go Sources
+picture sources
 go Stats
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode'
 sleep 2

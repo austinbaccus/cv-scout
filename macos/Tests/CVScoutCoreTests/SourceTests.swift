@@ -39,6 +39,37 @@ struct SourceTests {
         await expectRefused("No such source") { try store.requestCheck(source.id) }
     }
 
+    @Test func theListIsSortedAndFiltered() throws {
+        let acme = try read()
+        let ford = try store.addSource(url: "https://www.ford.com/jobs", name: "ford", industry: "Cars")
+        let zoe = try store.addSource(url: "https://zoe.com/jobs", name: "Zoë", kind: .board, industry: "Art")
+        try store.setReader(zoe.id, url: zoe.url, feed: nil, board: nil)
+        try store.finishCheck(acme.id)
+        let all = try store.sources()
+        func names(_ column: SourceOrder.Column, turned: Bool = false) -> [String] {
+            var order = SourceOrder(column)
+            if turned { order.order = order.order == .forward ? .reverse : .forward }
+            return all.sorted(using: order).map(\.name)
+        }
+        #expect(names(.name) == ["Acme", "ford", "Zoë"] && names(.name, turned: true) == ["Zoë", "ford", "Acme"])
+        #expect(names(.industry) == ["Zoë", "ford", "Acme"] && names(.industry, turned: true) == ["ford", "Zoë", "Acme"])
+        #expect(names(.checked) == ["Acme", "ford", "Zoë"] && names(.checked, turned: true) == ["Acme", "ford", "Zoë"])
+        #expect(names(.kind) == ["Acme", "ford", "Zoë"] && names(.readBy) == ["Zoë", "ford", "Acme"])
+        #expect(all.sorted(using: SourceOrder(.name)).map(\.readBy) == ["Lever feed", "Finding out", "AI agent"])
+        #expect(all.sorted(using: SourceOrder(.name)).map(\.awaitsFinder) == [false, true, false])
+        #expect(ford.shortURL == "ford.com/jobs")
+
+        var filter = SourceFilter()
+        filter.search = " FORD.com "
+        #expect(filter(all).map(\.name) == ["ford"])
+        filter.search = ""
+        filter.readBy = "AI agent"
+        #expect(filter(all).map(\.name) == ["Zoë"])
+        filter.industry = "gone"
+        filter.forget(whatIsNotIn: all)
+        #expect(filter.readBy == "AI agent" && filter.industry == nil)
+    }
+
     @Test func theFinderDecidesWhoReadsASource() async throws {
         let source = try acme()
         #expect(try due() == ["Acme"] && due(.agent) == [])
