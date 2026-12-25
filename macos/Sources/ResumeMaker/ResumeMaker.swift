@@ -7,7 +7,7 @@ import Foundation
 /// one-page PDF, and hands back the PDF or a list of what to fix. It keeps nothing of its own, so it can stop at any time.
 public final class ResumeMaker: Sendable {
     /// Turns a page into a PDF.
-    typealias Printer = @Sendable (Layout, ResumePage) throws -> Data
+    typealias Draw = @Sendable (Layout, ResumePage) throws -> Data
 
     private static let pause = Duration.seconds(2)
     /// Percent of the page that one line of text takes.
@@ -15,11 +15,11 @@ public final class ResumeMaker: Sendable {
 
     private let store: Store
     private let typesetter: any Typesetter & Sendable
-    private let printer: Printer
+    private let draw: Draw
     private let report: @Sendable (String) -> Void
 
-    init(store: Store, typesetter: any Typesetter & Sendable, printer: @escaping Printer, report: @escaping @Sendable (String) -> Void = { _ in }) {
-        (self.store, self.typesetter, self.printer, self.report) = (store, typesetter, printer, report)
+    init(store: Store, typesetter: any Typesetter & Sendable, draw: @escaping Draw, report: @escaping @Sendable (String) -> Void = { _ in }) {
+        (self.store, self.typesetter, self.draw, self.report) = (store, typesetter, draw, report)
     }
 
     /// Works until the task is cancelled.
@@ -67,7 +67,7 @@ public final class ResumeMaker: Sendable {
                 if await !store.isPublic(page.projects[place].link) { page.projects[place].link = "" }
             }
             let layout = Layout(page, typesetter)
-            let pdf = try printer(layout, page)
+            let pdf = try draw(layout, page)
             problems += Self.problems(layout, hasMoreToTell: checks.hasMoreToTell(than: content))
             if layout.fill <= 100, let part = try Self.unreadablePart(of: pdf, page) {
                 problems.append("The PDF's text can't be read back at \"\(part.prefix(60))\". Try plainer characters there")

@@ -10,7 +10,7 @@ extension ResumeMaker {
     /// `fonts` is the folder with the resume's font.
     public convenience init(store: Store, fonts: URL, report: @escaping @Sendable (String) -> Void = { _ in }) throws {
         let printer = try Printer(fonts: fonts)
-        self.init(store: store, typesetter: printer, printer: { try printer.pdf($0, $1) }, report: report)
+        self.init(store: store, typesetter: printer, draw: { try printer.pdf($0, $1) }, report: report)
     }
 
     /// The text of a PDF as other software reads it, or nil if it doesn't have exactly one page.
