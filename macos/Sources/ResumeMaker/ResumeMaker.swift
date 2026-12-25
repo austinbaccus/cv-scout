@@ -113,7 +113,7 @@ public final class ResumeMaker: Sendable {
 
     // MARK: - Reading it back
 
-    /// The first part that hiring software wouldn't get out of the PDF, in order.
+    /// The first part that hiring software wouldn't get out of the PDF, or not in its place.
     private static func unreadablePart(of pdf: Data, _ page: ResumePage) throws -> String? {
         guard let text = try textOfOnlyPage(pdf) else { return page.contact["Name"] ?? "" }
         return unreadablePart(of: text, page)
@@ -123,12 +123,17 @@ public final class ResumeMaker: Sendable {
         var expected = [page.contact["Name"], page.contact["Phone"], page.contact["Email"], page.summary].compactMap { $0 }
         for (title, entries) in [("Experience", page.experience), ("Projects", page.projects)] where !entries.isEmpty {
             expected.append(title)
-            for entry in entries { expected += [entry.name, entry.title, entry.dates] + entry.bullets }
+            for entry in entries { expected += [entry.name, entry.title] + entry.bullets }
         }
         expected += ["Skills"] + page.skills.map(\.items)
         if let school = page.education.first { expected += ["Education", school.name] }
         // Line breaks and spacing differ between readers, so compare letters and digits only.
-        var rest = letters(text)[...]
+        let all = letters(text)
+        // Some readers, Apple's too, take the dates on the right for a column of their own and give them last.
+        if let dates = (page.experience + page.projects).map(\.dates).first(where: { !letters($0).isEmpty && !all.contains(letters($0)) }) {
+            return dates
+        }
+        var rest = all[...]
         for part in expected {
             let wanted = letters(part)
             if wanted.isEmpty { continue }

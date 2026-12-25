@@ -134,8 +134,9 @@ Every merge into `main` that changes the app builds it, opens it to check that i
 
 [`macos/`](macos) is a rebuild of the app in Swift and SwiftUI, without Python, PostgreSQL or a web page. It is unfinished and isn't released yet. It is called CV Scout Preview and keeps its own data, so it can sit next to the app above.
 
-- `Sources/CVScoutCore` has the records and rules, `Sources/JobFinder` reads the job sites, `Sources/ResumeMaker` makes the PDFs, and `Sources/CVScout` is the window. `swift test` tests all but the window, on a Mac or Linux.
-- `macos/build.sh 0.3.0` builds the app on a Mac with Xcode 16.3 or newer. [This workflow](.github/workflows/mac-native.yml) builds and opens it for every pull request that changes it.
+- `Sources/CVScoutCore` has the records and rules, `Sources/JobFinder` reads the job sites, `Sources/ResumeMaker` makes the PDFs, `Sources/AgentServer` is the MCP server, and `Sources/CVScout` is the window. `swift test` tests all but the window, on a Mac or Linux.
+- What agents are told about each tool is in `shared/mcp.json`. It's made from the current app's server, and that server's tests say so when it has to be made again.
+- `macos/build.sh 0.3.0` builds the app on a Mac with Xcode 26.2 or newer. [This workflow](.github/workflows/mac-native.yml) builds and opens it for every pull request that changes it.
 - [`shared/cases`](shared/cases) has examples that both apps must agree on, and [`shared/data-file.md`](shared/data-file.md) describes the file that moves everything between them.
 
 ## Rules

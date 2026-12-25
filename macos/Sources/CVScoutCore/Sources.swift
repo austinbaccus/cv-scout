@@ -157,6 +157,9 @@ extension Store {
         }
     }
 
+    /// Ask for every source that this reader reads.
+    public func requestCheck(of reader: SourceReader) throws { try database.write { try self.requestCheck($0, reader: reader) } }
+
     func requestCheck(_ db: Database, id: Int64? = nil, reader: SourceReader? = nil) throws {
         try db.execute(
             sql: """

@@ -1,0 +1,80 @@
+import CVScoutCore
+import Foundation
+import MCP
+
+/// Lets agents reach the jobs, sources, applications, resumes and documents, over MCP at `/mcp`.
+public final class AgentServer: Sendable {
+    public struct Settings: Sendable, Equatable {
+        /// 0 picks a free one.
+        public var port: Int
+        /// Whether other computers on the network can connect, or only this Mac. There is no password.
+        public var isOpenToNetwork: Bool
+        /// Extra names that the server may be reached under.
+        public var allowedHosts: Set<String>
+
+        public init(port: Int = 8080, isOpenToNetwork: Bool = false, allowedHosts: Set<String> = []) {
+            (self.port, self.isOpenToNetwork, self.allowedHosts) = (port, isOpenToNetwork, allowedHosts)
+        }
+    }
+
+    private let server: Server
+    private let transport: StatelessHTTPServerTransport
+    private let web: WebServer
+
+    /// The port it listens on.
+    public var port: Int { web.port }
+
+    /// Starts it. It throws if another program uses the port.
+    ///
+    /// - Parameters:
+    ///   - catalog: `shared/mcp.json`.
+    ///   - report: Gets what went wrong inside the server, without anything about the user or their jobs.
+    public init(
+        store: Store, catalog: URL, version: String, settings: Settings = Settings(), report: @escaping @Sendable (String, any Error) -> Void = { _, _ in }
+    ) async throws {
+        let tools = Tools(store: store, catalog: try Catalog(catalog))
+        server = Server(
+            name: "cv-scout", version: version, instructions: tools.catalog.instructions, capabilities: .init(prompts: .init(), tools: .init()))
+        // The web server checks Host and Origin, for every address.
+        transport = StatelessHTTPServerTransport(validators: [ContentTypeValidator(), ProtocolVersionValidator()])
+
+        await server.setHandler(for: ListTools.self) { _, _ in .init(tools: tools.catalog.tools) }
+        await server.setHandler(for: CallTool.self) { call, context in
+            do {
+                return try await tools.call(call.name, call.arguments, host: context.httpRequest?.value(forHeader: "Host") ?? "localhost:8080")
+            } catch let problem as Problem {
+                return .error(problem.localizedDescription)
+            } catch let error as MCPError {
+                throw error
+            } catch {
+                report("The tool \(call.name) failed", error)
+                return .error("CV Scout couldn't do this. Its log says more")
+            }
+        }
+        // The same commands for harnesses that show a server's prompts in a menu. Not all do, so get_instructions is the way that always works.
+        await server.setHandler(for: ListPrompts.self) { _, _ in
+            .init(prompts: try store.instructions().map { Prompt(name: $0.name, description: $0.description, arguments: []) })
+        }
+        await server.setHandler(for: GetPrompt.self) { prompt, _ in
+            do {
+                return .init(messages: [.user(.text(try tools.instructions(prompt.name)))], description: try store.instructions(named: prompt.name).description)
+            } catch let problem as Problem {
+                throw MCPError.invalidParams(problem.localizedDescription)
+            }
+        }
+        try await server.start(transport: transport)
+        do {
+            web = try await WebServer(
+                store: store, transport: transport, guard: RequestGuard(allowedHosts: settings.allowedHosts),
+                address: settings.isOpenToNetwork ? "0.0.0.0" : "127.0.0.1", port: settings.port)
+        } catch {
+            await server.stop()
+            throw error
+        }
+    }
+
+    public func stop() async {
+        await web.stop()
+        await server.stop()
+    }
+}

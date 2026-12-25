@@ -114,6 +114,10 @@ struct ResumeTests {
             + page.experience[0].bullets.joined(separator: "\n") + "Projects Chess bot \(page.projects[0].bullets[0]) Skills Go, C# Kubernetes (K3s)"
         #expect(ResumeMaker.unreadablePart(of: text, page) == "Education")
         #expect(ResumeMaker.unreadablePart(of: "\(text) Education State University", page) == nil)
+        // The dates may come last, but not be missing.
+        let dates = "May 2022 – January 2025", undated = "\(text) Education State University".replacing(dates, with: "")
+        #expect(ResumeMaker.unreadablePart(of: "\(undated) \(dates)", page) == nil)
+        #expect(ResumeMaker.unreadablePart(of: undated, page) == dates)
         #expect(ResumeMaker.unreadablePart(of: "\(text) Education State University".replacing("three", with: "\u{fffd}"), page) == page.experience[0].bullets[0])
     }
 

@@ -197,7 +197,7 @@ enum Schema {
 
 extension Date {
     /// How the database keeps a time.
-    var micros: Int64 { Int64((timeIntervalSince1970 * 1_000_000).rounded()) }
+    package var micros: Int64 { Int64((timeIntervalSince1970 * 1_000_000).rounded()) }
 
-    init(micros: Int64) { self.init(timeIntervalSince1970: Double(micros) / 1_000_000) }
+    package init(micros: Int64) { self.init(timeIntervalSince1970: Double(micros) / 1_000_000) }
 }

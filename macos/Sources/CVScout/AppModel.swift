@@ -1,3 +1,4 @@
+import AgentServer
 import AppKit
 import CVScoutCore
 import JobFinder
@@ -43,6 +44,12 @@ enum DataFolder {
         return FileManager.default.fileExists(atPath: built.path) ? built : shipped.appending(path: "macos/Fonts")
     }()
 
+    /// What agents are told about each tool.
+    static let catalog: URL = {
+        let built = shipped.appending(path: "mcp.json")
+        return FileManager.default.fileExists(atPath: built.path) ? built : shipped.appending(path: "shared/mcp.json")
+    }()
+
     /// The company boards that the finder starts with.
     static var companies: URL? {
         ["companies.csv", "finder/finder/companies.csv"].map { shipped.appending(path: $0) }
@@ -58,7 +65,15 @@ final class AppModel {
         case failed(String)
     }
 
+    enum ServerState {
+        case starting
+        case listening(port: Int)
+        /// It keeps trying, because the other program may stop.
+        case failed(String)
+    }
+
     private(set) var state = State.failed("Starting…")
+    private(set) var server = ServerState.starting
     var page = Page.stats
 
     /// Remembered, and shown the first time.
@@ -99,6 +114,7 @@ final class AppModel {
 
     /// Finds jobs and makes resumes in the background for as long as the app runs, also without a window.
     private func startSteps(_ store: Store) {
+        steps.append(Task { await serveAgents(store) })
         // Without this, macOS slows the app down so much when its window is closed that the steps nearly stop. The Mac can still sleep.
         staysAwake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Looking for jobs")
         do {
@@ -113,6 +129,25 @@ final class AppModel {
         steps.append(Task.detached(priority: .utility) { await finder.run() })
     }
 
+    /// Runs the MCP server until the task is cancelled.
+    private func serveAgents(_ store: Store) async {
+        let settings = ServerSettings.current
+        while !Task.isCancelled {
+            do {
+                let running = try await AgentServer(
+                    store: store, catalog: DataFolder.catalog, version: AppVersion.current, settings: settings, report: { Log.write($0, $1) })
+                server = .listening(port: running.port)
+                Log.write("The MCP server listens on port \(running.port)")
+                while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+                await running.stop()
+            } catch {
+                if case .starting = server { Log.write("The MCP server can't use port \(settings.port) yet", error) }
+                server = .failed("Agents can't connect, because another program uses port \(settings.port). It may be the portable CV Scout.")
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    }
+
     func close() {
         steps.forEach { $0.cancel() }
         if case .ready(let store) = state { try? store.database.close() }
@@ -122,6 +157,17 @@ final class AppModel {
     private func otherCopy() -> NSRunningApplication? {
         guard let id = Bundle.main.bundleIdentifier else { return nil }
         return NSRunningApplication.runningApplications(withBundleIdentifier: id).first { $0 != .current }
+    }
+}
+
+/// Who can connect to the MCP server, and where.
+enum ServerSettings {
+    static var current: AgentServer.Settings {
+        let saved = UserDefaults.standard
+        let port = ProcessInfo.processInfo.environment["CV_SCOUT_PORT"].flatMap(Int.init) ?? saved.integer(forKey: "port")
+        return .init(
+            port: (1...65535).contains(port) ? port : 8080, isOpenToNetwork: saved.bool(forKey: "isOpenToNetwork"),
+            allowedHosts: Set((saved.stringArray(forKey: "allowedHosts") ?? []).map { $0.lowercased() }))
     }
 }
 

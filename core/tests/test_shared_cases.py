@@ -1,11 +1,14 @@
 """The cases in shared/cases, which every version of CV Scout has to pass. The Mac app's tests read the same files."""
 
+import asyncio
 import io
 import json
+import os
 
 import pytest
 
 from cv_scout import config, links, store
+from cv_scout.mcp_server import mcp
 from cv_scout.postings import clean_url, kind_from_url, name_from_url
 
 CASES = config.ROOT / "shared" / "cases"
@@ -69,3 +72,13 @@ def test_a_file_from_either_app_can_be_imported(client, monkeypatch, tmp_path, f
     assert (profile["notes"], profile["workplaces"]) == ("Line one\nLine\ttwo \\N", ["remote", "hybrid"])
     # New records get numbers that aren't taken.
     assert client.post("/api/sources", json={"url": "https://new.example.com"}).status_code == 201
+
+
+def test_the_mac_app_tells_agents_the_same():
+    """After changing a tool, write the file again with UPDATE_SHARED=1 pytest tests/test_shared_cases.py."""
+    tools = [tool.model_dump(mode="json", by_alias=True, exclude_none=True) for tool in asyncio.run(mcp.list_tools())]
+    current = {"instructions": mcp.instructions, "tools": tools}
+    file = CASES.parent / "mcp.json"
+    if os.getenv("UPDATE_SHARED"):
+        file.write_text(json.dumps(current, indent=1, ensure_ascii=False) + "\n")
+    assert json.loads(file.read_text()) == current

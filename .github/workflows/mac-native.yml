@@ -16,13 +16,16 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 30
+    env:
+      # The MCP SDK needs Swift 6.2.3, which is newer than what this runner uses by itself.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
         with:
           path: macos/.build
-          key: swift-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-${{ github.sha }}
-          restore-keys: swift-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-
+          key: swift-26.3-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-${{ github.sha }}
+          restore-keys: swift-26.3-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-
       - name: Test everything but the window
         working-directory: macos
         env:

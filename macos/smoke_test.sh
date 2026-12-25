@@ -34,6 +34,11 @@ sleep 2
 picture first-start
 if grep "can't start" "$data/logs/app.log"; then exit 1; fi
 
+echo "Agents can connect"
+wait_until "The MCP server didn't start" grep -q "The MCP server listens on port 8080" "$data/logs/app.log"
+curl -sSf -H "Accept: application/json" -H "Content-Type: application/json" http://127.0.0.1:8080/mcp \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_instructions","arguments":{"command":"set-up"}}}' | grep -q "start_finder"
+
 echo "Closing the window keeps the app running, and opening the app again shows it"
 ask "click button 1 of window 1" >/dev/null
 wait_until "The window didn't close" has_windows 0

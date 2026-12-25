@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds dist/CV Scout Preview.app on a Mac with Xcode 16.3 or newer.
+# Builds dist/CV Scout Preview.app on a Mac with Xcode 26.2 or newer.
 # Usage: ./build.sh 0.3.0
 set -eu
 version="$1"
@@ -11,7 +11,7 @@ app="dist/CV Scout Preview.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/docs"
 cp "$(swift build -c release --arch arm64 --show-bin-path)/CVScout" "$app/Contents/MacOS/CVScout"
 cp -R Fonts ../instructions "$app/Contents/Resources/"
-cp ../finder/finder/companies.csv "$app/Contents/Resources/"
+cp ../finder/finder/companies.csv ../shared/mcp.json "$app/Contents/Resources/"
 cp ../docs/*.md "$app/Contents/Resources/docs/"
 
 icons=dist/icon.iconset

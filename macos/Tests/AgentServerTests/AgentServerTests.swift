@@ -1,0 +1,183 @@
+import CVScoutCore
+import Foundation
+import Testing
+
+@testable import AgentServer
+@testable import MCP
+
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+private let repository = URL(filePath: #filePath).appending(path: "../../../..").standardizedFileURL
+
+/// A store with one accepted job, whose resume is ready.
+private func store() throws -> (Store, job: Int64) {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "cv-scout-agents-\(UUID().uuidString)")
+    let store = try Store(
+        .init(database: folder.appending(path: "data.sqlite"), resumes: folder.appending(path: "resumes"), shared: repository),
+        links: LinkChecker { _ in 200 })
+    let experience = "# Sam Doe\n\n## Contact\n\n| Name | Sam Doe |\n| Email | sam@example.com |\n| Phone | (555) 010-0000 |\n| Location | Reno, NV |\n"
+        + ["Professional experience", "Education and university work", "Projects", "Skills"].map { "\n## \($0)\n" }.joined()
+    try store.saveDocument(.experience, text: experience)
+    try store.saveDocument(.relevantJobs, text: "# What counts")
+    try store.savePostings([Posting(url: "https://acme.com/1", title: "Engineer", company: "Acme", description: "Build things")])
+    let job = try store.judge(try store.jobs(JobQuery(.new)).items[0].id, accept: true, by: .user, reason: "Fits", rank: 1).id
+    let resume = try store.saveResume(job: job, content: #"{"skills":[]}"#)
+    try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 97))
+    return (store, job)
+}
+
+@Suite struct ToolTests {
+    private let store: Store
+    private let job: Int64
+    private let tools: Tools
+
+    init() throws {
+        (store, job) = try AgentServerTests.store()
+        tools = Tools(store: store, catalog: try Catalog(repository.appending(path: "shared/mcp.json")))
+    }
+
+    private func call(_ tool: ToolName, _ arguments: [String: Value] = [:]) async throws -> Value {
+        try await tools.call(tool.rawValue, arguments, host: "mac.local:8080").structuredContent ?? .null
+    }
+
+    private func problem(_ tool: ToolName, _ arguments: [String: Value]) async -> String? {
+        do { _ = try await call(tool, arguments); return nil } catch { return error.localizedDescription }
+    }
+
+    @Test func thereIsNoToolToApproveExportOrImport() {
+        #expect(tools.catalog.tools.count == ToolName.allCases.count)
+        #expect(!tools.catalog.tools.contains { $0.name.contains("approve") || $0.name.contains("port") })
+        #expect(!tools.catalog.instructions.contains("website"))
+    }
+
+    @Test func onlyWhatTheUserApprovedIsHandedOutAndOnlyOnce() async throws {
+        let id: [String: Value] = ["job_id": .int(Int(job))]
+        let answers: Value = [["question": "Name", "answer": "Sam", "source": "experience"]]
+        let saved = try await call(.savePreparedApplication, id.merging(["form_url": "https://acme.com/f", "answers": answers]) { $1 })
+        #expect(saved.objectValue?["progress"] == "to_approve")
+        #expect(await problem(.startSubmission, id) == "The user hasn't approved this application. Don't send it")
+
+        try store.approve([.init(try store.draft(forJob: job))])
+        let handed = try await call(.startSubmission, id).objectValue ?? [:]
+        #expect(handed["state"] == "sending" && handed["answers"] == answers)
+        #expect(handed["resume_download"]?.stringValue?.hasPrefix("http://mac.local:8080/api/resumes/") == true)
+        #expect(await problem(.startSubmission, id) != nil)
+
+        let sent = try await call(.finishSubmission, id.merging(["result": "sent", "note": "Thanks!"]) { $1 })
+        #expect(sent.objectValue?["progress"] == "applied")
+        let application = try await call(.listApplications).objectValue?["result"]?.arrayValue?.first?.objectValue
+        #expect(application?["events"]?.arrayValue?.first?.objectValue?.keys.sorted() == ["at", "outcome", "stage"])
+    }
+
+    @Test func aResumeComesAsAFile() async throws {
+        let content = try await tools.call("get_resume_file", ["job_id": .int(Int(job))], host: "").content
+        guard case .text(let about, _, _) = content[0], case .resource(let file, _, _) = content[1] else { Issue.record("\(content)"); return }
+        #expect(about.hasPrefix("Name: Sam-Doe-Resume-Acme.pdf\nBytes: 16\nSHA-256: "))
+        #expect(file.body == .blob(Data("%PDF-1.7 made up".utf8)))
+    }
+
+    @Test func recordsAreWrittenAsThePortableVersionWritesThem() async throws {
+        let found = try await call(.getJob, ["job_id": .int(Int(job))]).objectValue ?? [:]
+        #expect(found["description"] == "Build things" && found["pay_min"] == .null && found["decided_by"] == "user")
+        #expect(found["found_at"]?.stringValue?.wholeMatch(of: /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{6})?Z/) != nil)
+        #expect(record(Date(timeIntervalSince1970: 1.05)) == "1970-01-01T00:00:01.050000Z")
+        #expect(record(Date(timeIntervalSince1970: 1)) == "1970-01-01T00:00:01Z")
+    }
+
+    @Test func slightlyWrongTypesArePutRight() async throws {
+        #expect(try await call(.getJob, ["job_id": .string("\(job)")]).objectValue?["title"] == "Engineer")
+        let jobs = #"[{"url": "https://b.com/1", "title": "Nurse", "company": "B", "posted_at": "2026-12-20"}]"#
+        #expect(try await call(.saveJobs, ["jobs": .string(jobs)]).objectValue?["added"] == 1)
+        #expect(try await call(.listJobs, ["limit": 5.0]).objectValue?["total"] == 1)
+    }
+
+    @Test func mistakesAreExplained() async throws {
+        #expect(await problem(.getJob, [:]) == "job_id is missing")
+        #expect(await problem(.getJob, ["job_id": "x"]) == "job_id has to be a whole number")
+        #expect(await problem(.listJobs, ["status": "old"]) == "status has to be one of: new, held, accepted, rejected, all")
+        #expect(await problem(.saveJobs, ["jobs": [["url": "https://a.com", "title": "T"]]]) == "jobs[0].company is missing")
+        #expect(await problem(.saveJobs, ["jobs": [["url": "javascript:x", "title": "T", "company": "C"]]]) == "T: Not a web address: javascript:x")
+        #expect(await problem(.saveProfile, ["changes": ["years_min": 99]]) == "changes.years_min has to be at most 60")
+        #expect(await problem(.listJobsNeeding, ["step": "rate", "limit": 0]) == "limit has to be at least 1")
+        #expect(await problem(.judgeJob, ["job_id": .int(Int(job)), "accept": true, "reason": "x"]) == "An accepted job needs a rank from 1 to 4")
+        #expect(await problem(.saveDocument, ["name": "job-fit", "text": "x", "note": "x"])?.hasPrefix("Only these documents can be changed") == true)
+    }
+
+    @Test func onlyWhatIsGivenChangesInTheProfile() async throws {
+        let before = try store.profile()
+        let after = try await call(.saveProfile, ["changes": ["job_titles": ["Dental Hygienist"], "pay_min": 1]])
+        #expect(after.objectValue?["job_titles"] == ["Dental Hygienist"])
+        var expected = before
+        (expected.jobTitles, expected.payMin) = (["Dental Hygienist"], 1)
+        #expect(try store.profile() == expected)
+    }
+}
+
+@Suite struct ServerTests {
+    @Test func namesOfThisMacAndTheHomeNetworkAreAllowed() {
+        let check = RequestGuard(allowedHosts: ["scout.example.com"])
+        for host in ["localhost:8080", "127.0.0.1:8080", "192.168.1.4", "[::1]:8080", "mac.local:8080", "Mac.LAN", "scout.example.com:80", "localhost."] {
+            #expect(check.allows(host: host), "\(host)")
+        }
+        for host in ["", "evil.com", "evil.com:8080", "127.0.0.1.evil.com", "local.evil.com", "a@localhost", ":8080", "evil.com/.local", "a:b:c"] {
+            #expect(!check.allows(host: host), "\(host)")
+        }
+    }
+
+    @Test func otherWebsitesAreKeptOut() {
+        func problem(_ method: String, _ origin: String?) -> String? { RequestGuard().problem(method: method, host: "localhost:8080", origin: origin) }
+        #expect(problem("POST", nil) == nil && problem("POST", "http://localhost:8080") == nil && problem("GET", "https://evil.com") == nil)
+        for origin in ["https://evil.com", "http://localhost:3000", "null", ""] { #expect(problem("POST", origin) != nil, "\(origin)") }
+    }
+
+    private func ask(
+        _ server: AgentServer, _ path: String, _ body: String? = nil, _ headers: [String: String] = [:]
+    ) async throws -> (status: Int, text: String, type: String?) {
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)\(path)")!)
+        request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+        if let body {
+            request.httpMethod = "POST"
+            request.httpBody = Data(body.utf8)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let answer = response as! HTTPURLResponse
+        return (answer.statusCode, String(decoding: data, as: UTF8.self), answer.value(forHTTPHeaderField: "Content-Type"))
+    }
+
+    @Test func agentsWithAnyVersionOfTheProtocolCanConnect() async throws {
+        let (store, job) = try AgentServerTests.store()
+        let server = try await AgentServer(store: store, catalog: repository.appending(path: "shared/mcp.json"), version: "1", settings: .init(port: 0))
+        for version in ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"] {
+            let hello = """
+                {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"\(version)","capabilities":{},"clientInfo":{"name":"a","version":"1"}}}
+                """
+            let answer = try await ask(server, "/mcp", hello)
+            #expect(answer.status == 200 && answer.type == "application/json" && answer.text.contains(#""protocolVersion":"\#(version)""#))
+        }
+        let call = #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_job","arguments":{"job_id":\#(job)}}}"#
+        #expect(try await ask(server, "/mcp", call).text.contains("Build things"))
+        #expect(try await ask(server, "/mcp", call, ["Origin": "https://evil.com"]).status == 403)
+        let prompt = #"{"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"set-up"}}"#
+        #expect(try await ask(server, "/mcp", prompt).text.contains("start_finder"))
+
+        let resume = try #require(try store.resume(forJob: job)?.file)
+        let file = try await ask(server, "/api/resumes/\(resume)?download=true")
+        #expect(file.status == 200 && file.text == "%PDF-1.7 made up" && file.type == "application/pdf")
+        for path in ["/api/resumes/..%2Fdata.sqlite", "/api/drafts/approve", "/api/data-file", "/"] {
+            #expect(try await ask(server, path).status == 404, "\(path)")
+        }
+
+        // Another copy can't have the same port, and gets it when this one stops.
+        let taken = AgentServer.Settings(port: server.port)
+        await #expect(throws: (any Error).self) {
+            try await AgentServer(store: store, catalog: repository.appending(path: "shared/mcp.json"), version: "1", settings: taken)
+        }
+        await server.stop()
+        let next = try await AgentServer(store: store, catalog: repository.appending(path: "shared/mcp.json"), version: "1", settings: taken)
+        await next.stop()
+    }
+}

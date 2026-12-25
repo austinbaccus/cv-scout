@@ -1,20 +1,40 @@
+import AgentServer
 import CVScoutCore
 import Foundation
 
-// Usage: swift run ScoutTool <data folder>
-// Fills a new data folder with made-up jobs and applications. Open the app with it by setting CV_SCOUT_DATA.
+// For trying things out. Give it a folder of its own, never the app's.
+//
+// swift run ScoutTool <data folder>
+//   Fills a new data folder with made-up jobs and applications. Open the app with it by setting CV_SCOUT_DATA.
+// swift run ScoutTool serve <data folder> <port> [file.cvscout]
+//   Runs only the MCP server, after importing the file if there is one.
 
-guard CommandLine.arguments.count == 2 else {
-    print("Usage: ScoutTool <data folder>")
+let arguments = Array(CommandLine.arguments.dropFirst())
+let repository = URL(filePath: #filePath).appending(path: "../../../..").standardizedFileURL
+
+func open(_ path: String) throws -> Store {
+    let folder = URL(filePath: path)
+    return try Store(.init(database: folder.appending(path: "cv-scout.sqlite"), resumes: folder.appending(path: "resumes"), shared: repository))
+}
+
+if arguments.first == "serve", (3...4).contains(arguments.count), let port = Int(arguments[2]) {
+    let store = try open(arguments[1])
+    if arguments.count == 4 { try store.importEverything(from: URL(filePath: arguments[3])) }
+    let server = try await AgentServer(store: store, catalog: repository.appending(path: "shared/mcp.json"), version: "test", settings: .init(port: port)) {
+        print($0, $1)
+    }
+    print("Listening on http://127.0.0.1:\(server.port)/mcp")
+    while true { try await Task.sleep(for: .seconds(3600)) }
+}
+guard arguments.count == 1 else {
+    print("Usage: ScoutTool <data folder>, or ScoutTool serve <data folder> <port> [file.cvscout]")
     exit(2)
 }
-let folder = URL(filePath: CommandLine.arguments[1])
-if FileManager.default.fileExists(atPath: folder.appending(path: "cv-scout.sqlite").path) {
-    print("Stopped: there is already data in \(folder.path)")
+if FileManager.default.fileExists(atPath: URL(filePath: arguments[0]).appending(path: "cv-scout.sqlite").path) {
+    print("Stopped: there is already data in \(arguments[0])")
     exit(1)
 }
-let store = try Store(
-    .init(database: folder.appending(path: "cv-scout.sqlite"), resumes: folder.appending(path: "resumes"), shared: folder))
+let store = try open(arguments[0])
 
 let companies = ["Acme", "Globex", "Initech", "Hooli", "Stark Fab", "Wonka Labs", "Umbra Robotics", "Vandelay", "Cyberdyne", "Tyrell"]
 let titles = ["Software Engineer", "Platform Engineer", "AI Engineer", "Embedded Software Engineer", "Backend Engineer"]
@@ -42,4 +62,4 @@ for (n, job) in jobs.prefix(46).enumerated() {
     if n % 4 == 1 { try store.changeApplication(application.id, outcome: .noInterview) }
 }
 for job in jobs.suffix(12) { try store.judge(job.id, accept: true, by: .agent, reason: "Fits", rank: 2) }
-print("Filled \(folder.path)")
+print("Filled \(arguments[0])")

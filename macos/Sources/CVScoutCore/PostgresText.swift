@@ -8,7 +8,7 @@ enum PostgresText {
 
     /// One line of a table. A missing value is nil.
     static func fields(_ line: some Collection<UInt8>) throws -> [String?] {
-        try line.split(separator: UInt8(ascii: "\t"), omittingEmptySubsequences: false).map(field)
+        try line.split(separator: UInt8(ascii: "\t"), omittingEmptySubsequences: false).map { try field($0) }
     }
 
     private static func field(_ bytes: some Collection<UInt8>) throws -> String? {
