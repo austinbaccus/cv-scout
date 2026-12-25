@@ -14,6 +14,10 @@ venv/
 # Node
 node_modules/
 
+# Swift
+.build/
+.swiftpm/
+
 # Builds
 build/
 dist/
@@ -21,6 +25,7 @@ dist/
 
 # Exports from the app. They have personal details
 *.cvscout
+!/shared/cases/*.cvscout
 *.blops
 cv-scout-profile*.json
 career-blops-profile*.json

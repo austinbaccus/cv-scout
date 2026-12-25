@@ -1,0 +1,203 @@
+import Foundation
+import GRDB
+
+/// The database's tables. Never change a migration that was released: add another one.
+///
+/// Tables and columns have the names that the portable version's have, because exported files are the same for both. Times are
+/// whole microseconds since 1970, which is as exact as PostgreSQL's. Lists and form answers are JSON.
+enum Schema {
+    static var migrator: DatabaseMigrator {
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("1 First version") { db in
+            try db.execute(sql: first)
+            try db.execute(sql: "INSERT INTO profile (updated_at) VALUES (?)", arguments: [Date.now.micros])
+        }
+        return migrator
+    }
+
+    private static let first = """
+        CREATE TABLE sources (
+          id              INTEGER PRIMARY KEY AUTOINCREMENT,
+          name            TEXT NOT NULL,
+          url             TEXT NOT NULL UNIQUE,
+          enabled         INTEGER NOT NULL DEFAULT 1,
+          -- How the finder reads the site: its notes, which nothing else understands.
+          feed            TEXT,
+          board           TEXT,
+          check_requested INTEGER NOT NULL DEFAULT 0,
+          last_checked_at INTEGER,
+          last_error      TEXT,
+          created_at      INTEGER NOT NULL,
+          reader          TEXT NOT NULL DEFAULT 'detect' CHECK (reader IN ('detect', 'finder', 'agent')),
+          kind            TEXT NOT NULL DEFAULT 'company' CHECK (kind IN ('company', 'board')),
+          -- Added by the finder, not by the user or an agent. These are read less often and keep fewer records.
+          imported        INTEGER NOT NULL DEFAULT 0,
+          industry        TEXT,
+          -- How many postings the site had when it was last read, whether they were kept or not.
+          listed          INTEGER,
+          CHECK ((feed IS NULL) = (board IS NULL))
+        ) STRICT;
+
+        CREATE TABLE jobs (
+          id           INTEGER PRIMARY KEY AUTOINCREMENT,
+          source_id    INTEGER REFERENCES sources ON DELETE SET NULL,
+          url          TEXT NOT NULL UNIQUE,
+          apply_url    TEXT,
+          company      TEXT NOT NULL,
+          title        TEXT NOT NULL,
+          location     TEXT,
+          workplace    TEXT CHECK (workplace IN ('remote', 'hybrid', 'onsite')),
+          pay_min      INTEGER,
+          pay_max      INTEGER,
+          description  TEXT,
+          fingerprint  TEXT NOT NULL,
+          preferred    INTEGER NOT NULL DEFAULT 0,
+          status       TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'accepted', 'rejected')),
+          decided_by   TEXT CHECK (decided_by IN ('filter', 'agent', 'user')),
+          rank         INTEGER CHECK (rank BETWEEN 1 AND 4),
+          reason       TEXT,
+          posted_at    INTEGER,
+          found_at     INTEGER NOT NULL,
+          last_seen_at INTEGER NOT NULL,
+          closed_at    INTEGER,
+          -- How likely the user is to get it, from 1 (a long shot) to 5 (easy to get). 0 is not rated yet.
+          fit          INTEGER NOT NULL DEFAULT 0 CHECK (fit BETWEEN 0 AND 5),
+          fit_reason   TEXT,
+          fit_by       TEXT CHECK (fit_by IN ('agent', 'user')),
+          -- How well the finder thinks the title matches. It only shows as the order of the queue.
+          score        INTEGER NOT NULL DEFAULT 1,
+          -- The company in lower case, because SQLite only knows upper and lower case in English.
+          company_key  TEXT NOT NULL,
+          CHECK ((fit = 0) = (fit_by IS NULL))
+        ) STRICT;
+        CREATE INDEX jobs_queue ON jobs (status, rank, posted_at DESC);
+        CREATE INDEX jobs_fingerprint ON jobs (fingerprint);
+        CREATE INDEX jobs_source ON jobs (source_id);
+        CREATE INDEX jobs_open ON jobs (status, company_key) WHERE closed_at IS NULL;
+
+        CREATE TABLE applications (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          job_id     INTEGER NOT NULL UNIQUE REFERENCES jobs,
+          -- How far it got. It stays put when a decision arrives.
+          stage      TEXT NOT NULL DEFAULT 'applied' CHECK (stage IN
+                       ('applied', 'phone_screen', 'round_1', 'round_2', 'round_3', 'round_4', 'round_5', 'final')),
+          outcome    TEXT NOT NULL DEFAULT 'no_response' CHECK (outcome IN
+                       ('no_response', 'interviewing', 'no_interview', 'no_offer', 'offer', 'withdrawn')),
+          resume     TEXT,
+          notes      TEXT NOT NULL DEFAULT '',
+          applied_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        ) STRICT;
+
+        CREATE TABLE application_events (
+          id             INTEGER PRIMARY KEY AUTOINCREMENT,
+          application_id INTEGER NOT NULL REFERENCES applications ON DELETE CASCADE,
+          stage          TEXT NOT NULL,
+          outcome        TEXT NOT NULL,
+          at             INTEGER NOT NULL
+        ) STRICT;
+        CREATE INDEX application_events_application ON application_events (application_id, at);
+
+        -- What the user is looking for. One row.
+        CREATE TABLE profile (
+          only_row         INTEGER PRIMARY KEY DEFAULT 1 CHECK (only_row = 1),
+          pay_min          INTEGER NOT NULL DEFAULT 50000 CHECK (pay_min >= 0),
+          pay_max          INTEGER NOT NULL DEFAULT 500000,
+          desired_salary   INTEGER NOT NULL DEFAULT 80000 CHECK (desired_salary >= 0),
+          years_min        INTEGER NOT NULL DEFAULT 0 CHECK (years_min >= 0),
+          years_max        INTEGER NOT NULL DEFAULT 10,
+          workplaces       TEXT NOT NULL DEFAULT '["remote","hybrid","onsite"]' CHECK (json_array_length(workplaces) > 0),
+          prefer_remote    INTEGER NOT NULL DEFAULT 1,
+          preferred_places TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(preferred_places)),
+          anywhere_in_us   INTEGER NOT NULL DEFAULT 1,
+          notes            TEXT NOT NULL DEFAULT '',
+          updated_at       INTEGER NOT NULL,
+          -- Empty means the finder's own rules for software and AI engineering.
+          job_titles       TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(job_titles)),
+          industries       TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(industries)),
+          find_companies   INTEGER NOT NULL DEFAULT 1,
+          CHECK (pay_max >= pay_min),
+          CHECK (years_max >= years_min)
+        ) STRICT;
+
+        -- Every version of a job's resume. The newest one counts.
+        CREATE TABLE resumes (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          job_id     INTEGER NOT NULL REFERENCES jobs ON DELETE CASCADE,
+          -- What the agent wrote, kept without knowing how a resume is laid out.
+          content    TEXT NOT NULL CHECK (json_valid(content)),
+          -- waiting: for the resume maker. sent_back: the user wants another one, and feedback says why.
+          state      TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'ready', 'failed', 'sent_back')),
+          problems   TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(problems)),
+          file       TEXT,
+          page_fill  INTEGER,
+          feedback   TEXT,
+          created_at INTEGER NOT NULL,
+          CHECK (state <> 'ready' OR file IS NOT NULL)
+        ) STRICT;
+        CREATE INDEX resumes_job ON resumes (job_id, id DESC);
+
+        -- An application that's written but not sent. `applications` holds the ones that were.
+        CREATE TABLE drafts (
+          job_id      INTEGER PRIMARY KEY REFERENCES jobs ON DELETE CASCADE,
+          form_url    TEXT NOT NULL,
+          answers     TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(answers)),
+          missing     TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(missing)),
+          -- Why an agent can't send it, such as a CAPTCHA. The user then sends it by hand.
+          blocker     TEXT,
+          -- unknown: it may have been sent, so it's never sent again without the user checking.
+          state       TEXT NOT NULL CHECK (state IN ('needs_user', 'ready', 'approved', 'sending', 'unknown', 'sent')),
+          -- Goes up with every change, so the user can only approve what they were shown.
+          version     INTEGER NOT NULL DEFAULT 1,
+          note        TEXT,
+          approved_at INTEGER,
+          started_at  INTEGER,
+          updated_at  INTEGER NOT NULL,
+          CHECK (state NOT IN ('ready', 'approved', 'sending') OR (blocker IS NULL AND json_array_length(missing) = 0))
+        ) STRICT;
+
+        -- The user's answers to questions the documents don't cover, so no form asks them twice.
+        CREATE TABLE saved_answers (
+          id       INTEGER PRIMARY KEY AUTOINCREMENT,
+          job_id   INTEGER REFERENCES jobs ON DELETE SET NULL,
+          question TEXT NOT NULL,
+          answer   TEXT NOT NULL,
+          at       INTEGER NOT NULL,
+          -- The company an imported answer was given to, whose job isn't here.
+          company  TEXT
+        ) STRICT;
+
+        -- Company boards the finder knows of. One becomes a source once it has a matching job.
+        CREATE TABLE candidates (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          feed       TEXT NOT NULL,
+          board      TEXT NOT NULL,
+          name       TEXT,
+          industry   TEXT,
+          found_at   INTEGER NOT NULL,
+          checked_at INTEGER,
+          -- added: it became a source, and doesn't come back if the user removes that. gone: no such board.
+          state      TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'added', 'gone'))
+        ) STRICT;
+        CREATE UNIQUE INDEX candidates_board ON candidates (feed, lower(board));
+        CREATE INDEX candidates_due ON candidates (checked_at) WHERE state = 'waiting';
+        CREATE TABLE candidate_searches (at INTEGER NOT NULL) STRICT;
+
+        -- What the user wrote about themselves. Every save adds a row, so an earlier version can always be brought back.
+        CREATE TABLE document_versions (
+          id       INTEGER PRIMARY KEY AUTOINCREMENT,
+          name     TEXT NOT NULL,
+          text     TEXT NOT NULL,
+          note     TEXT NOT NULL DEFAULT '',
+          saved_at INTEGER NOT NULL
+        ) STRICT;
+        CREATE INDEX document_versions_newest ON document_versions (name, id DESC);
+        """
+}
+
+extension Date {
+    /// How the database keeps a time.
+    var micros: Int64 { Int64((timeIntervalSince1970 * 1_000_000).rounded()) }
+
+    init(micros: Int64) { self.init(timeIntervalSince1970: Double(micros) / 1_000_000) }
+}

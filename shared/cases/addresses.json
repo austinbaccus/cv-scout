@@ -1,0 +1,48 @@
+{
+  "clean": [
+    {"given": "www.ford.com/jobs", "cleaned": "https://www.ford.com/jobs"},
+    {"given": "https://Example.com/jobs/?utm_source=x&id=3#apply", "cleaned": "https://example.com/jobs?id=3"},
+    {"given": "https://stripe.com/jobs/search?gh_jid=81&gh_src=abc", "cleaned": "https://stripe.com/jobs/search?gh_jid=81"},
+    {"given": "https://x.com/careers#/job/12", "cleaned": "https://x.com/careers#/job/12"},
+    {"given": "  https://a.com/x  ", "cleaned": "https://a.com/x"},
+    {"given": "HTTPS://A.com:8443/Path/", "cleaned": "https://a.com:8443/Path"},
+    {"given": "jobs.example.com:8080/a", "cleaned": "https://jobs.example.com:8080/a"},
+    {"given": "https://a.com/?q=c%2B%2B+dev&empty=&flag", "cleaned": "https://a.com?q=c%2B%2B+dev&empty=&flag="},
+    {"given": "https://a.com/x?ref=1&REFID=2&utm_=keep&utm_campaign=z", "cleaned": "https://a.com/x?utm_=keep"},
+    {"given": "https://a.com/k%C3%A4se/käse?ort=köln", "cleaned": "https://a.com/k%C3%A4se/käse?ort=k%C3%B6ln"},
+    {"given": "https://a.com/a?x=1&&y=~._-*", "cleaned": "https://a.com/a?x=1&y=~._-%2A"},
+    {"given": "https://a.com//double//", "cleaned": "https://a.com//double"},
+    {"given": "https://a.com?x=1", "cleaned": "https://a.com?x=1"},
+    {"given": "https://a.com/x?next=https://b.com/y", "cleaned": "https://a.com/x?next=https%3A%2F%2Fb.com%2Fy"},
+    {"given": "https://[2001:db8::1.2.3.4]/x", "cleaned": "https://[2001:db8::1.2.3.4]/x"},
+    {"given": "https://jobs.ashbyhq.com/a?ashby_jid=1&lever-source=x", "cleaned": "https://jobs.ashbyhq.com/a?ashby_jid=1"},
+    {"given": "javascript:alert(1)", "cleaned": null},
+    {"given": "file:///etc/passwd", "cleaned": null},
+    {"given": "ftp://a.com/x", "cleaned": null},
+    {"given": "nonsense", "cleaned": null},
+    {"given": "", "cleaned": null},
+    {"given": "https://me:pw@a.com", "cleaned": null},
+    {"given": "https://me@a.com", "cleaned": null},
+    {"given": "localhost:8080", "cleaned": null},
+    {"given": "mailto:a@b.com", "cleaned": null}
+  ],
+  "name": [
+    {"url": "https://www.ford.com/jobs", "name": "Ford"},
+    {"url": "https://jobs.ashbyhq.com/linear", "name": "Linear"},
+    {"url": "https://job-boards.greenhouse.io/jane-street", "name": "Jane Street"},
+    {"url": "https://apply.workable.com/huggingface", "name": "Huggingface"},
+    {"url": "https://jobs.lever.co/OpenAI", "name": "OpenAI"},
+    {"url": "https://careers.rocket_lab--usa.com/x", "name": "Rocket Lab Usa"},
+    {"url": "https://acme.wd5.myworkdayjobs.com/en-US/Careers", "name": "Acme"},
+    {"url": "https://jobs.lever.co/3m%20co", "name": "3M 20Co"}
+  ],
+  "kind": [
+    {"url": "https://www.linkedin.com/jobs", "kind": "board"},
+    {"url": "https://uk.indeed.com/jobs?q=ai", "kind": "board"},
+    {"url": "https://job-boards.greenhouse.io/stripe", "kind": "company"},
+    {"url": "https://careers.linkedin.com", "kind": "company"},
+    {"url": "https://notindeed.com", "kind": "company"},
+    {"url": "https://indeed.com:443/x", "kind": "board"},
+    {"url": "https://builtin.com", "kind": "board"}
+  ]
+}

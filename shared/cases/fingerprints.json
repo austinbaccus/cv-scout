@@ -1,0 +1,12 @@
+{
+  "fingerprint": [
+    {"company": "Acme, Inc.", "title": "Software Engineer", "location": "Seattle, WA", "fingerprint": "acme|software engineer|seattle wa"},
+    {"company": "ACME", "title": "software  engineer", "location": "Seattle WA", "fingerprint": "acme|software engineer|seattle wa"},
+    {"company": "Acme Co. Inc", "title": "C++ / C# Dev", "location": null, "fingerprint": "acme co|c++ c# dev|"},
+    {"company": "Käse GmbH", "title": "Ingenieur (m/w/d) – Köln", "location": "Köln", "fingerprint": "käse|ingenieur m w d köln|köln"},
+    {"company": "Company", "title": "x_y", "location": "A|B", "fingerprint": "company|x_y|a b"},
+    {"company": "Inc", "title": "½ time", "location": "", "fingerprint": "inc|½ time|"},
+    {"company": "Foo , LLC.", "title": "日本語 エンジニア", "location": "東京", "fingerprint": "foo|日本語 エンジニア|東京"},
+    {"company": "Weyland Corp Ltd", "title": "A", "location": "B", "fingerprint": "weyland corp|a|b"}
+  ]
+}
