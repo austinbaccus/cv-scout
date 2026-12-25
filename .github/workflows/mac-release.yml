@@ -47,6 +47,8 @@ jobs:
             desktop/dist/screenshot.png
             desktop/dist/update.png
             desktop/dist/sidebar.png
+            desktop/dist/fullscreen.png
+            desktop/dist/problem.png
           retention-days: 1
 
   release:

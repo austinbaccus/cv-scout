@@ -44,7 +44,11 @@ def open_app() -> None:
     # The app itself has no terminal to write to.
     log = io.TextIOWrapper(services.open_log("app"), write_through=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", stream=log, force=True)
-    window.App().run()
+    try:
+        window.App().run()
+    except Exception:
+        logging.exception("The app stopped")
+        raise
     held.close()
 
 
