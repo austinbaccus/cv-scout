@@ -147,7 +147,8 @@ class App:
                 app.window.show()
                 return True
 
-        class WindowDelegate(BrowserView.WindowDelegate):
+        # Not called WindowDelegate, because Objective-C has one list of names for the whole app.
+        class TitleBarDelegate(BrowserView.WindowDelegate):
             def windowWillEnterFullScreen_(self, notification):
                 app.title_bar.hide()
 
@@ -155,7 +156,7 @@ class App:
                 app.title_bar.show()
 
         BrowserView.AppDelegate = Delegate
-        BrowserView.WindowDelegate = WindowDelegate
+        BrowserView.WindowDelegate = TitleBarDelegate
         menu = [
             Menu("__app__", [MenuAction("Check for Updates…", self._check_for_updates)]),
             Menu(

@@ -38,6 +38,10 @@ jobs:
         run: desktop/build.sh "$VERSION"
       - name: Open the app and check that it works
         run: desktop/smoke_test.sh
+      - name: TEMPORARY pictures in the log
+        if: always()
+        working-directory: desktop/dist
+        run: for f in screenshot sidebar update; do [ -f $f.png ] && sips -Z 1100 -s format jpeg -s formatOptions 55 $f.png --out $f.jpg >/dev/null && echo "IMG $f $(base64 -i $f.jpg | tr -d '\n')"; done; true
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
