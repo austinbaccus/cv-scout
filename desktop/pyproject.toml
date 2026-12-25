@@ -3,7 +3,7 @@ name = "career-blops-desktop"
 version = "0.1.0"
 description = "The Mac app: runs the database, the core and the steps on one computer, and shows the website in a window"
 requires-python = ">=3.12"
-dependencies = ["psycopg[binary]>=3.3,<4", "pywebview>=6.2,<7"]
+dependencies = ["certifi", "psycopg[binary]>=3.3,<4", "pywebview>=6.2,<7"]
 
 [project.optional-dependencies]
 test = ["pytest>=9"]

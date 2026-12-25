@@ -7,7 +7,9 @@ import signal
 import sys
 import threading
 
-from . import services
+import certifi
+
+from . import services, settings
 
 
 def run_part(name: str) -> None:
@@ -42,6 +44,9 @@ def open_app() -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
+    if settings.FROZEN:
+        # The Python inside the app looks for the web's certificates where the build server has them.
+        os.environ.setdefault("SSL_CERT_FILE", certifi.where())
     match sys.argv[1:]:
         case [name] if name in services.PROGRAMS:
             run_part(name)

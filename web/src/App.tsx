@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { Title } from "./components/Title";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { AboutPage } from "./pages/AboutPage";
 import { ApplicationsPage } from "./pages/ApplicationsPage";
 import { JobsPage } from "./pages/JobsPage";
@@ -66,6 +67,7 @@ export function App() {
           ))}
         </nav>
       </header>
+      <UpdateBanner />
       {setUp && setUp.missing.length > 0 && current.path !== "/me" && current.path !== "/mcp-setup" && (
         <p className="banner welcome">
           Welcome! Before jobs can be found for you, your agent has to know about you.{" "}
