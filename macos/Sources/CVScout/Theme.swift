@@ -31,6 +31,17 @@ extension Color {
     }
 }
 
+/// The color of text in a table row. A selected row is filled with the Mac's accent color, where only white can be read.
+struct RowColor: ShapeStyle {
+    let color: Color
+
+    init(_ color: Color) { self.color = color }
+
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.backgroundProminence == .increased ? Color(nsColor: .alternateSelectedControlTextColor) : color
+    }
+}
+
 enum Fonts {
     /// Doto comes with the app, with its license next to it.
     static func register() {

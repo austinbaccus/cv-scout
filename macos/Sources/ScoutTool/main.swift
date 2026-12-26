@@ -90,6 +90,7 @@ try store.saveDocument(
 
         ## Skills
         """)
+try store.saveDocument(.relevantJobs, text: "# Relevant jobs\n\n- Software and AI engineering, anywhere in the U.S.")
 try store.saveDocument(.applicationAnswers, text: "# Standard answers\n\n- Are you allowed to work in the U.S.? Yes.")
 let answers = [
     FormAnswer(question: "Are you allowed to work in the U.S.?", answer: "Yes", source: .applicationAnswers),

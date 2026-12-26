@@ -97,13 +97,14 @@ struct JobsPage: View {
     /// Without room for everything, where and when matter least.
     private func columns(_ width: CGFloat) -> [Column] {
         let isInterested = browser.list == .accepted
-        var columns = [Column(id: .title, name: "Title", width: nil), Column(id: .company, name: "Company", width: 120)]
+        var columns = [Column(id: .title, name: "Title", width: nil), Column(id: .company, name: "Company", width: width > 620 ? 120 : 108)]
         if width > 760 { columns.append(Column(id: .location, name: "Location", width: width * 0.16)) }
         if width > (isInterested ? 1060 : 900) { columns.append(Column(id: .workplace, name: "Mode", width: 76)) }
         if width > 620 { columns.append(Column(id: .pay, name: "Pay", width: 104, isNumber: true)) }
         if width > (isInterested ? 960 : 700) { columns.append(Column(id: .posted, name: "Posted", width: 96, isNumber: true)) }
-        columns.append(Column(id: .fit, name: "Fit", width: 100))
-        if isInterested { columns.append(Column(id: .progress, name: "Progress", width: 120)) }
+        // The job next to the list shows the fit too.
+        if width > 620 || !isInterested { columns.append(Column(id: .fit, name: "Fit", width: 84)) }
+        if isInterested { columns.append(Column(id: .progress, name: "Progress", width: 108)) }
         return columns
     }
 
@@ -116,7 +117,7 @@ struct JobsPage: View {
                 VStack(spacing: 0) {
                     HStack(spacing: 16) {
                         ForEach(columns) { header($0) }
-                        Color.clear.frame(width: 100, height: 1)
+                        Color.clear.frame(width: 84, height: 1)
                     }
                     .padding(.horizontal, 12).frame(height: Self.rowHeight)
                     ForEach(jobs) { job in
@@ -206,7 +207,7 @@ private struct JobRow: View {
             ForEach(cells, id: \.id) { cell in
                 content(cell.id).frame(maxWidth: .infinity, alignment: cell.isNumber ? .trailing : .leading).frame(width: cell.width)
             }
-            buttons.frame(width: 100, alignment: .trailing)
+            buttons.frame(width: 84, alignment: .trailing)
         }
         .font(.mono(12)).foregroundStyle(Color.muted).lineLimit(1)
         .padding(.horizontal, 12).frame(maxHeight: .infinity)

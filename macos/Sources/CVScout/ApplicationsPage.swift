@@ -81,7 +81,7 @@ struct ApplicationsPage: View {
     private func table(_ rows: [Application]) -> some View {
         Table(rows, selection: $selection, sortOrder: $order) {
             TableColumn("Job", value: \.company) { CompanyAndTitle(company: $0.company, title: $0.title) }.width(min: 160, ideal: max(200, width - 1040))
-            if width > 940 { TableColumn("Applied", value: \.appliedAt) { Text(day($0.appliedAt)).font(.mono(12)) }.width(min: 80, ideal: 100, max: 140) }
+            if width > 940 { TableColumn("Applied", value: \.appliedAt) { Text(day($0.appliedAt)).font(.mono(12)).foregroundStyle(RowColor(.ink)) }.width(min: 80, ideal: 100, max: 140) }
             if width > 860 { TableColumn("Progress", value: \.stage.step) { StageTrack(stage: $0.stage, outcome: $0.outcome) }.width(140) }
             TableColumn("Got to") { application in
                 ScoutPicker("How far \(application.company) got", stage(application), Stage.allCases.map { ($0, $0.name) })
@@ -132,8 +132,8 @@ private struct CompanyAndTitle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(company).font(.mono(13, weight: .semibold)).lineLimit(1)
-            Text(title).font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1).help(title)
+            Text(company).font(.mono(13, weight: .semibold)).foregroundStyle(RowColor(.ink)).lineLimit(1)
+            Text(title).font(.mono(11)).foregroundStyle(RowColor(.muted)).lineLimit(1).help(title)
         }
         .padding(.vertical, 4)
     }
@@ -192,7 +192,7 @@ private struct ToSend: View {
             TableColumn("Job") { CompanyAndTitle(company: $0.company, title: $0.title) }.width(min: 160, ideal: max(200, (width - 520) / 2))
             TableColumn("Progress") { draft in if let progress = draft.progress { ProgressLabel(progress: progress) } }
                 .width(min: 100, ideal: 110, max: 160)
-            TableColumn("Left to do") { Text($0.leftToDo).font(.mono(12)).lineLimit(2).help($0.leftToDo) }.width(min: 120, ideal: max(160, (width - 520) / 2))
+            TableColumn("Left to do") { Text($0.leftToDo).font(.mono(12)).foregroundStyle(RowColor(.ink)).lineLimit(2).help($0.leftToDo) }.width(min: 120, ideal: max(160, (width - 520) / 2))
             if width > 860 { TableColumn("Fit") { FitTrack(fit: $0.fit) }.width(90) }
             TableColumn("") { draft in
                 HStack(spacing: 6) {

@@ -38,12 +38,21 @@ let experience = """
 final class Installation: Sendable {
     let store: Store
     let folder: URL
-    private final class Clock: Sendable { let ahead = Mutex<TimeInterval>(0) }
-    private let clock = Clock()
+    /// The store holds on to it, so the folder stays for as long as anything uses the store, also when the installation itself is gone.
+    private final class Clock: Sendable {
+        let ahead = Mutex<TimeInterval>(0)
+        let folder: URL
+
+        init(_ folder: URL) { self.folder = folder }
+
+        deinit { try? FileManager.default.removeItem(at: folder) }
+    }
+    private let clock: Clock
 
     init(isSetUp: Bool = true, links: LinkChecker = LinkChecker { _ in 404 }) throws {
         folder = FileManager.default.temporaryDirectory.appending(path: "cv-scout-test-\(UUID().uuidString)")
-        let clock = clock
+        let clock = Clock(folder)
+        self.clock = clock
         store = try Store(
             .init(database: folder.appending(path: "data.sqlite"), resumes: folder.appending(path: "resumes"), shared: repository),
             links: links, clock: { Date.now.addingTimeInterval(clock.ahead.withLock { $0 }) })
@@ -53,8 +62,6 @@ final class Installation: Sendable {
             try store.saveDocument(.relevantJobs, text: "# What counts as a relevant job")
         }
     }
-
-    deinit { try? FileManager.default.removeItem(at: folder) }
 
     func wait(_ time: TimeInterval) { clock.ahead.withLock { $0 += time } }
 

@@ -130,7 +130,7 @@ struct FitTrack: View {
 struct ProgressLabel: View {
     let progress: JobProgress
 
-    var body: some View { Text(progress.name).font(.mono(12)).foregroundStyle(progress.isYours ? Color.brandInk : .muted).lineLimit(1) }
+    var body: some View { Text(progress.name).font(.mono(12)).foregroundStyle(RowColor(progress.isYours ? .brandInk : .muted)).lineLimit(1) }
 }
 
 /// Lists to choose from, next to each other.

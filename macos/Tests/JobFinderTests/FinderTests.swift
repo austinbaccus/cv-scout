@@ -20,7 +20,9 @@ struct FinderTests {
 
         init(companies: String? = nil, isSetUp: Bool = true, _ answer: @escaping @Sendable (URLRequest) throws -> Web.Answer) throws {
             folder = FileManager.default.temporaryDirectory.appending(path: "cv-scout-finder-\(UUID().uuidString)")
-            store = try Store(.init(database: folder.appending(path: "data.sqlite"), resumes: folder.appending(path: "resumes"), shared: folder))
+            store = try Store(.init(database: folder.appending(path: "data.sqlite"), resumes: folder.appending(path: "resumes"), shared: folder), clock: { [cleaner = Cleaner(folder)] in
+                withExtendedLifetime(cleaner) { .now }
+            })
             _ = try store.saveProfile(profile())
             if isSetUp { try store.saveDocument(.relevantJobs, text: "# What counts") }
             // It won't search the web by itself.
@@ -37,10 +39,15 @@ struct FinderTests {
             own = self
         }
 
-        deinit { try? FileManager.default.removeItem(at: folder) }
-
         var source: Source { get throws { try store.sources()[0] } }
         func titles(_ list: JobList = .all) throws -> [String] { try store.jobs(JobQuery(list)).items.map(\.title).sorted() }
+    }
+
+    /// Deletes the folder when the store that holds on to it is gone. The setting itself can go earlier, while the store is still in use.
+    private final class Cleaner: Sendable {
+        let folder: URL
+        init(_ folder: URL) { self.folder = folder }
+        deinit { try? FileManager.default.removeItem(at: folder) }
     }
 
     private static func lever(_ n: Int, _ title: String, daysOld: Double = 1) -> [String: Any] {

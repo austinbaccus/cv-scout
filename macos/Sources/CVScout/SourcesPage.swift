@@ -91,9 +91,9 @@ struct SourcesPage: View {
         Table(rows, selection: $selection, sortOrder: $order) {
             TableColumn("Site", sortUsing: SourceOrder(.name)) { source in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(source.name).font(.mono(13, weight: .semibold)).lineLimit(1)
+                    Text(source.name).font(.mono(13, weight: .semibold)).foregroundStyle(RowColor(.ink)).lineLimit(1)
                     if let url = webLink(source.url) {
-                        Link(source.shortURL, destination: url).font(.mono(11)).foregroundStyle(Color.muted).lineLimit(1).help(source.url)
+                        Link(source.shortURL, destination: url).font(.mono(11)).foregroundStyle(RowColor(.muted)).lineLimit(1).help(source.url)
                     }
                 }
                 .padding(.vertical, 4).opacity(source.enabled ? 1 : 0.5)
@@ -107,14 +107,14 @@ struct SourcesPage: View {
             TableColumn("Last checked", sortUsing: SourceOrder(.checked)) { source in
                 VStack(alignment: .leading, spacing: 2) {
                     cell(Self.state(source), source)
-                    if let problem = source.lastError { Text(problem).font(.mono(11)).foregroundStyle(Color.danger).lineLimit(2).help(problem) }
+                    if let problem = source.lastError { Text(problem).font(.mono(11)).foregroundStyle(RowColor(.danger)).lineLimit(2).help(problem) }
                 }
             }
-            .width(min: 120, ideal: width > 1300 ? 240 : 150)
+            .width(min: 120, ideal: width > 1300 ? 240 : 185)
             TableColumn("Open matches", sortUsing: SourceOrder(.matches)) { source in
                 cell(source.openJobs.formatted(), source).frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 90, ideal: 100, max: 130)
+            .width(min: 114, ideal: 114, max: 130)
             TableColumn("") { buttons($0) }.width(210)
         }
         .tableStyle(.inset(alternatesRowBackgrounds: false))
@@ -127,7 +127,7 @@ struct SourcesPage: View {
     }
 
     private func cell(_ text: String, _ source: Source) -> some View {
-        Text(text).font(.mono(12)).lineLimit(1).opacity(source.enabled ? 1 : 0.5)
+        Text(text).font(.mono(12)).foregroundStyle(RowColor(.ink)).lineLimit(1).opacity(source.enabled ? 1 : 0.5)
     }
 
     private func buttons(_ source: Source) -> some View {
