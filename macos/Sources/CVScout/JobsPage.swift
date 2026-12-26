@@ -102,8 +102,9 @@ struct JobsPage: View {
         if width > (isInterested ? 1060 : 900) { columns.append(Column(id: .workplace, name: "Mode", width: 76)) }
         if width > 620 { columns.append(Column(id: .pay, name: "Pay", width: 104, isNumber: true)) }
         if width > (isInterested ? 960 : 700) { columns.append(Column(id: .posted, name: "Posted", width: 96, isNumber: true)) }
-        columns.append(Column(id: .fit, name: "Fit", width: 84))
-        if isInterested { columns.append(Column(id: .progress, name: "Progress", width: 120)) }
+        // The job next to the list shows the fit too.
+        if width > 620 || !isInterested { columns.append(Column(id: .fit, name: "Fit", width: 84)) }
+        if isInterested { columns.append(Column(id: .progress, name: "Progress", width: 108)) }
         return columns
     }
 

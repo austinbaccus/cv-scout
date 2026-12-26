@@ -114,7 +114,7 @@ struct SourcesPage: View {
             TableColumn("Open matches", sortUsing: SourceOrder(.matches)) { source in
                 cell(source.openJobs.formatted(), source).frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 90, ideal: 100, max: 130)
+            .width(min: 114, ideal: 114, max: 130)
             TableColumn("") { buttons($0) }.width(210)
         }
         .tableStyle(.inset(alternatesRowBackgrounds: false))

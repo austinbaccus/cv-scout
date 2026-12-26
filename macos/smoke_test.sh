@@ -104,7 +104,7 @@ escape() { ask "key code 53" >/dev/null; sleep 1; }
 look_closer() {
   go Applications
   press 500 240 2; picture dialog-questions; escape
-  press 500 335 2; picture dialog-approve; escape
+  press 500 335 2; picture dialog-approve; escape; picture applications-selected
   press 376 95 1; picture applications-active
   press 320 240 2; picture dialog-application; escape
   go Jobs
@@ -113,7 +113,11 @@ look_closer() {
   swift -e 'import CoreGraphics
 let modes = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as! [CGDisplayMode]
 let largest = modes.max { $0.width * $0.height < $1.width * $1.height }!
-print("The screen becomes", largest.width, "by", largest.height, CGDisplaySetDisplayMode(CGMainDisplayID(), largest, nil).rawValue)'
+// Only a change for the whole session stays when this program ends.
+var change: CGDisplayConfigRef?
+CGBeginDisplayConfiguration(&change)
+CGConfigureDisplayWithDisplayMode(change, CGMainDisplayID(), largest, nil)
+print("The screen becomes", largest.width, "by", largest.height, CGCompleteDisplayConfiguration(change, .forSession).rawValue)'
   sleep 3
   ask "set size of window 1 to {2200, 1250}" >/dev/null
   sleep 2
