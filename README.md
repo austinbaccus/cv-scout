@@ -70,6 +70,8 @@ Call get_instructions("rate-jobs") on the cv-scout MCP server and follow what it
 
 The website's **MCP** page has the prompt for every step, and shows how to connect Claude Code, Codex, Claude Desktop, Antigravity and local harnesses, with the browser that finding and applying need. Any other MCP client can connect to `http://localhost:8080/mcp`.
 
+In Claude Code you can also type each step as a slash command: `/cv-set-up`, `/cv-find-jobs`, `/cv-rate-jobs`, `/cv-make-resumes`, `/cv-prepare-applications` and `/cv-submit-applications`. The MCP page has the command that adds them. They only point to the instructions in the app, so they don't need to be added again after an update.
+
 The task has to run on this Mac, because cloud agents can't reach the core. With `HOST=0.0.0.0` it can also run on another computer in your network. In the Claude desktop app, that is a local scheduled task. It asks for a folder, and any folder will do. It only fires while the app is open and the computer is awake. Press **Run now** once after creating it and choose "always allow" for the tools it asks about, or later runs will stall ([guide](https://code.claude.com/docs/en/desktop-scheduled-tasks)).
 
 To change what an agent does in a step, edit its file in [`instructions/`](instructions) and build the app again.

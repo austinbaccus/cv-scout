@@ -91,8 +91,21 @@ def test_agents_get_every_command_from_the_server(client):
         # Every tool the instructions name has to exist.
         named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)\(?", text)) - NOT_TOOLS
         assert named <= tools, named - tools
-        assert name in prompts
-        assert rpc(client, "prompts/get", {"name": name})["messages"][0]["content"]["text"] == text
-    assert call(client, "get_instructions", command="/rate-jobs")[2].startswith(OLD_NAME + "# Rate")
+        assert f"cv-{name}" in prompts
+        assert rpc(client, "prompts/get", {"name": f"cv-{name}"})["messages"][0]["content"]["text"] == text
+    for name in ("/rate-jobs", "/cv-rate-jobs"):
+        assert call(client, "get_instructions", command=name)[2].startswith(OLD_NAME + "# Rate")
     _, error, text = call(client, "get_instructions", command="../README")
     assert error and "rate-jobs" in text
+
+
+def test_claude_code_gets_each_command_as_a_skill(client, monkeypatch):
+    for name in COMMANDS:
+        answer = client.get(f"/api/commands/cv-{name}.md")
+        assert answer.headers["content-type"].startswith("text/markdown")
+        assert answer.text.startswith(f'---\nname: cv-{name}\ndescription: "CV Scout: ')
+        assert f'get_instructions("{name}")' in answer.text
+    assert client.get("/api/commands/cv-nothing.md").status_code == 404
+    # It would show the prompts next to those, with the server's name in front.
+    monkeypatch.setitem(client.headers, "User-Agent", "claude-code/2.1.358 (cli)")
+    assert rpc(client, "prompts/list")["prompts"] == []

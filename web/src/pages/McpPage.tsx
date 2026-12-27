@@ -15,6 +15,10 @@ const BROWSER_SERVER = { command: "npx", args: BROWSER };
 const BROWSER_COMMAND = `npx ${BROWSER.join(" ")}`;
 const BROWSER_NOTE = "Add a browser too, for finding jobs and applying. It saves and uploads your resume without asking you where.";
 
+/** Saves each command as a skill, because Claude Code puts the server's name in front of a server's own commands. */
+const COMMANDS = ["set-up", "find-jobs", "rate-jobs", "make-resumes", "prepare-applications", "submit-applications"];
+const SLASH_COMMANDS = `curl -fsS --create-dirs -o "$HOME/.claude/skills/cv-#1/SKILL.md" "${location.origin}/api/commands/cv-{${COMMANDS.join(",")}}.md"`;
+
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 
 type Step = { text: ReactNode; code?: string; label?: string };
@@ -27,6 +31,7 @@ const HARNESSES: Harness[] = [
     steps: [
       { text: "Run this once in a terminal. It makes the server available in every folder.", code: `claude mcp add --transport http --scope user ${NAME} ${ADDRESS}`, label: "command" },
       { text: BROWSER_NOTE, code: `claude mcp add --scope user playwright -- ${BROWSER_COMMAND}`, label: "browser command" },
+      { text: <>Add the slash commands, such as <code>/cv-find-jobs</code>. Type <code>/cv</code> in Claude Code to see all six.</>, code: SLASH_COMMANDS, label: "slash commands" },
       { text: <>Check it with <code>/mcp</code> inside Claude Code.</> },
     ],
     guide: "https://code.claude.com/docs/en/mcp",

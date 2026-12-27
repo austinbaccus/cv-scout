@@ -27,7 +27,7 @@ struct MCPPage: View {
             part("Connect") {
                 Tabs("Which harness", $harness, Harness.allCases.map { ($0, $0.name) })
                 VStack(alignment: .leading, spacing: 16) {
-                    ForEach(Array(harness.steps(address).enumerated()), id: \.offset) { n, step in
+                    ForEach(Array(harness.steps(address, commands: commands.map(\.name)).enumerated()), id: \.offset) { n, step in
                         numbered(n + 1, step.text, code: step.code, label: step.label)
                     }
                 }
@@ -141,7 +141,7 @@ private enum Harness: CaseIterable {
         """
     }
 
-    func steps(_ address: String) -> [Step] {
+    func steps(_ address: String, commands: [String]) -> [Step] {
         switch self {
         case .claudeCode:
             [
@@ -149,6 +149,9 @@ private enum Harness: CaseIterable {
                     text: "Run this once in a terminal. It makes the server available in every folder.",
                     code: "claude mcp add --transport http --scope user cv-scout \(address)", label: "command"),
                 Step(text: Self.browserNote, code: "claude mcp add --scope user playwright -- \(Self.browser)", label: "browser command"),
+                Step(
+                    text: "Add the slash commands, such as /cv-find-jobs. Type /cv in Claude Code to see all six.",
+                    code: CommandSkill.installer(commands, server: String(address.dropLast("/mcp".count))), label: "slash commands"),
                 Step(text: "Check it with /mcp inside Claude Code."),
             ]
         case .codex:
