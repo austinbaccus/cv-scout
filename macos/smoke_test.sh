@@ -101,6 +101,49 @@ END
   sleep 1.5
 }
 escape() { ask "key code 53" >/dev/null; sleep 1; }
+echo "Q and E turn the page of the jobs, wherever the last click was"
+shown_page() { # Such as "page 2 of 5"
+  osascript <<END | tr 'A-Z' 'a-z'
+tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
+  repeat with part in (get entire contents)
+    try
+      if role of part is "AXStaticText" and value of part starts with "page " then return value of part
+    end try
+  end repeat
+end tell
+END
+}
+turns() { # <when> <key> <the page it should show>
+  ask "keystroke \"$2\"" >/dev/null
+  sleep 1.5
+  now="$(shown_page)"
+  echo "$1, $2: $now"
+  case "$now" in "page $3 of "*) ;; *) stuck=yes ;; esac
+}
+stuck=no
+go Stats
+# Little enough room for the list to take a few pages.
+ask "set size of window 1 to {1024, 480}" >/dev/null
+go Jobs
+turns "As the page opened" e 2
+ask "set size of window 1 to {1024, 683}" >/dev/null
+sleep 1
+press 352 91 1
+turns "After choosing a list" e 2
+press 280 250 1
+turns "After a click on a job" e 3
+press 850 660 1
+turns "After a click beside the job's description" q 2
+press 800 520 1
+turns "After a click on the job's description" q 1
+press 676 682 1
+turns "After a click on Next" e 3
+press 320 134 1
+turns "While typing in the search" e 1
+ask "key code 53" >/dev/null
+picture jobs-keys
+[ $stuck = no ] || { echo "The keys don't turn the page"; exit 1; }
+
 look_closer() {
   go Applications
   press 500 240 2; picture dialog-questions; escape

@@ -9,7 +9,6 @@ struct JobsPage: View {
     @State private var live = Live<JobPage>()
     @State private var work = Action()
     @State private var isAdding = false
-    @FocusState private var hasKeys: Bool
 
     var body: some View {
         GeometryReader { page in
@@ -25,6 +24,7 @@ struct JobsPage: View {
         }
         .task(id: browser.query) { [query = browser.query] in await live.follow(store) { db in try store.jobs(db, query) } }
         .onChange(of: live.value) { if let page = live.value { browser.show(page) } }
+        .onPageKey(press)
         .sheet(isPresented: $isAdding) { AddJob(store: store) { browser.open(.accepted) } }
     }
 
@@ -41,9 +41,6 @@ struct JobsPage: View {
                     // The header takes one row.
                     .onChange(of: area.size.height, initial: true) { browser.fit(rows: Int(area.size.height / Self.rowHeight) - 1) }
             }
-            .focusable().focusEffectDisabled().focused($hasKeys)
-            .onKeyPress(phases: [.down, .repeat]) { press($0) }
-            .onAppear { hasKeys = true }
             Rectangle().fill(Color.hairline).frame(height: 1)
             pager
         }
@@ -53,12 +50,12 @@ struct JobsPage: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Tabs(
-                    "Which jobs", Binding { browser.list } set: { browser.open($0); hasKeys = true },
+                    "Which jobs", Binding { browser.list } set: { browser.open($0); stopTyping() },
                     [(.new, "To review"), (.held, "Held"), (.accepted, "Interested"), (.rejected, "Not interested")])
                 Spacer(minLength: 0)
             }
             HStack(spacing: 8) {
-                SearchField(text: $browser.search).onSubmit { hasKeys = true }
+                SearchField(text: $browser.search).onSubmit { stopTyping() }
                 ScoutPicker("Remote", $browser.remote, [(nil, "Remote or not"), (true, "Remote: yes"), (false, "Remote: no")])
                 Button("Add a job") { isAdding = true }.buttonStyle(.scout).fixedSize()
             }
@@ -68,21 +65,20 @@ struct JobsPage: View {
     // MARK: - Keys
 
     /// Q and E turn the page. W, A, S, D and the arrow keys move between jobs.
-    private func press(_ press: KeyPress) -> KeyPress.Result {
-        guard press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
-        switch press.key {
+    private func press(_ event: NSEvent) -> Bool {
+        switch event.specialKey {
         case .upArrow, .leftArrow: browser.step(-1)
         case .downArrow, .rightArrow: browser.step(1)
         default:
-            switch press.characters.lowercased() {
+            switch event.charactersIgnoringModifiers?.lowercased() {
             case "q": browser.turnPage(-1)
             case "e": browser.turnPage(1)
             case "w", "a": browser.step(-1)
             case "s", "d": browser.step(1)
-            default: return .ignored
+            default: return false
             }
         }
-        return .handled
+        return true
     }
 
     // MARK: - The list
@@ -123,7 +119,7 @@ struct JobsPage: View {
                     ForEach(jobs) { job in
                         JobRow(
                             job: job, isCurrent: job.id == browser.current?.id, cells: columns.map { ($0.id, $0.width, $0.isNumber) },
-                            pick: { browser.pick(job.id); hasKeys = true }, decide: { decide(job, accept: $0) }, approve: { approve(job) }
+                            pick: { browser.pick(job.id); stopTyping() }, decide: { decide(job, accept: $0) }, approve: { approve(job) }
                         )
                         .frame(height: Self.rowHeight)
                     }
