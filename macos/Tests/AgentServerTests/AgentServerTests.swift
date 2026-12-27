@@ -150,7 +150,9 @@ private func store() throws -> (Store, job: Int64) {
 
     @Test func agentsWithAnyVersionOfTheProtocolCanConnect() async throws {
         let (store, job) = try AgentServerTests.store()
-        let server = try await AgentServer(store: store, catalog: repository.appending(path: "shared/mcp.json"), version: "1", settings: .init(port: 0))
+        let claude = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: claude) }
+        let server = try await AgentServer(store: store, catalog: repository.appending(path: "shared/mcp.json"), version: "1", settings: .init(port: 0), claude: claude)
         for version in ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"] {
             let hello = """
                 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"\(version)","capabilities":{},"clientInfo":{"name":"a","version":"1"}}}
@@ -166,7 +168,18 @@ private func store() throws -> (Store, job: Int64) {
 
         let list = #"{"jsonrpc":"2.0","id":4,"method":"prompts/list"}"#
         #expect(try await ask(server, "/mcp", list).text.contains(#""name":"cv-find-jobs""#))
-        #expect(try await !ask(server, "/mcp", list, ["User-Agent": "claude-code/2.1.358 (cli)"]).text.contains("cv-find-jobs"))
+        // Claude Code gets slash commands instead, if it has its folder here.
+        let claudeCode = ["User-Agent": "claude-code/2.1.358 (cli)"]
+        #expect(try await ask(server, "/mcp", list, claudeCode).text.contains("cv-find-jobs"))
+        #expect(!FileManager.default.fileExists(atPath: claude.path))
+        let own = claude.appending(path: "skills/cv-rate-jobs/SKILL.md")
+        try FileManager.default.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "My own".write(to: own, atomically: true, encoding: .utf8)
+        // Claude Desktop connects through mcp-remote, which calls itself this.
+        #expect(try await ask(server, "/mcp", list, ["User-Agent": "node"]).text.contains("cv-find-jobs"))
+        #expect(try await !ask(server, "/mcp", list, claudeCode).text.contains("cv-find-jobs"))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: claude.appending(path: "skills").path).count == 6)
+        #expect(try String(contentsOf: own, encoding: .utf8) == "My own")
         let skill = try await ask(server, "/api/commands/cv-submit-applications.md")
         #expect(skill.status == 200 && skill.text.hasPrefix("---\nname: cv-submit-applications\ndescription: \"CV Scout: "))
         #expect(skill.text.contains(#"get_instructions("submit-applications")"#) && !skill.text.contains("website"))

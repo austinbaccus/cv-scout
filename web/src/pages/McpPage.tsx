@@ -31,8 +31,8 @@ const HARNESSES: Harness[] = [
     steps: [
       { text: "Run this once in a terminal. It makes the server available in every folder.", code: `claude mcp add --transport http --scope user ${NAME} ${ADDRESS}`, label: "command" },
       { text: BROWSER_NOTE, code: `claude mcp add --scope user playwright -- ${BROWSER_COMMAND}`, label: "browser command" },
-      { text: <>Add the slash commands, such as <code>/cv-find-jobs</code>. Type <code>/cv</code> in Claude Code to see all six.</>, code: SLASH_COMMANDS, label: "slash commands" },
-      { text: <>Check it with <code>/mcp</code> inside Claude Code.</> },
+      { text: <>Start a new session and type <code>/cv</code>. It lists six commands, such as <code>/cv-find-jobs</code>, which CV Scout adds when Claude Code connects. If they aren't there, check the connection with <code>/mcp</code>.</> },
+      ...(LOCAL_ONLY ? [] : [{ text: "Only if Claude Code is on another computer than CV Scout: run this there too, because CV Scout can only add the commands on its own computer.", code: SLASH_COMMANDS, label: "slash commands" }]),
     ],
     guide: "https://code.claude.com/docs/en/mcp",
   },
@@ -54,7 +54,7 @@ const HARNESSES: Harness[] = [
     steps: [
       { text: <>Install <a href="https://nodejs.org" target="_blank" rel="noreferrer">Node.js</a> if you don't have it. Claude Desktop only starts local programs, so the small <code>mcp-remote</code> package passes messages on to this server.</> },
       { text: "Open Settings, Developer, Edit Config, and add this to the file. If it already has an mcpServers section, add only the two parts inside it. The second one is a browser, which finding jobs and applying need.", code: json({ mcpServers: { [NAME]: { command: "npx", args: ["-y", "mcp-remote", ADDRESS, "--allow-http"] }, playwright: BROWSER_SERVER } }), label: "config" },
-      { text: "Quit Claude Desktop completely and open it again." },
+      { text: <>Quit Claude Desktop completely and open it again. In its Code tab, type <code>/cv</code> to see six commands, such as <code>/cv-find-jobs</code>.</> },
     ],
     note: "Don't use “Add custom connector”. Those connect from Anthropic's cloud, which can't reach your network.",
     guide: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",

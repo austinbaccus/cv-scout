@@ -1,6 +1,7 @@
 """Everything that reads or writes the database. The HTTP API and the MCP server both sit on this."""
 
 import json
+import logging
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -840,6 +841,8 @@ def stats(tz: str = "UTC") -> dict:
 # ── Commands and resumes ─────────────────────────────────────────────────────
 
 
+log = logging.getLogger(__name__)
+
 # In front of a command's name where it's listed next to those of other programs.
 COMMAND_PREFIX = "cv-"
 
@@ -871,6 +874,22 @@ Call `get_instructions("{command["name"]}")` on the `cv-scout` MCP server and fo
 
 If you can't reach it, tell the user to open the CV Scout app and check the connection with `/mcp`, and stop.
 """
+
+
+def add_slash_commands() -> bool:
+    """Save every command for Claude Code on this computer, and whether they are there now. Files that exist stay as they are."""
+    if not config.CLAUDE_DIR or not config.CLAUDE_DIR.is_dir():
+        return False
+    try:
+        for command in list_instructions():
+            file = config.CLAUDE_DIR / "skills" / f"{COMMAND_PREFIX}{command['name']}" / "SKILL.md"
+            if not file.exists():
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(command_skill(command["name"]))
+    except OSError:
+        log.exception("The slash commands couldn't be added to Claude Code")
+        return False
+    return True
 
 
 def _find_instructions(name: str) -> dict:

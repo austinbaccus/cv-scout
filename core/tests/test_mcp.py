@@ -1,5 +1,6 @@
 import re
 
+from cv_scout import config
 from cv_scout.mcp_server import OLD_NAME
 
 # Fields, results and browser tools that the instructions mention.
@@ -99,13 +100,37 @@ def test_agents_get_every_command_from_the_server(client):
     assert error and "rate-jobs" in text
 
 
-def test_claude_code_gets_each_command_as_a_skill(client, monkeypatch):
+def test_claude_code_gets_each_command_as_a_skill(client):
     for name in COMMANDS:
         answer = client.get(f"/api/commands/cv-{name}.md")
         assert answer.headers["content-type"].startswith("text/markdown")
         assert answer.text.startswith(f'---\nname: cv-{name}\ndescription: "CV Scout: ')
         assert f'get_instructions("{name}")' in answer.text
     assert client.get("/api/commands/cv-nothing.md").status_code == 404
-    # It would show the prompts next to those, with the server's name in front.
-    monkeypatch.setitem(client.headers, "User-Agent", "claude-code/2.1.358 (cli)")
-    assert rpc(client, "prompts/list")["prompts"] == []
+
+
+def test_connecting_claude_code_adds_the_slash_commands(client, monkeypatch, tmp_path):
+    skills = tmp_path / "skills"
+
+    def prompts(agent="claude-code/2.1.358 (cli)", address="localhost"):
+        monkeypatch.setitem(client.headers, "User-Agent", agent)
+        monkeypatch.setattr(client._transport, "client", (address, 50000))
+        return len(rpc(client, "prompts/list")["prompts"])
+
+    # Nothing is written unless the app says where. The prompts stay, so there is always something in the menu.
+    monkeypatch.setattr(config, "CLAUDE_DIR", None)
+    assert prompts() == len(COMMANDS)
+    monkeypatch.setattr(config, "CLAUDE_DIR", tmp_path / "missing")
+    assert prompts() == len(COMMANDS) and not (tmp_path / "missing").exists()
+
+    monkeypatch.setattr(config, "CLAUDE_DIR", tmp_path)
+    assert prompts(address="192.168.1.30") == len(COMMANDS) and not skills.exists()
+    # Claude Desktop connects through mcp-remote, which calls itself this.
+    assert prompts("node") == len(COMMANDS) and skills.exists()
+    # They replace the prompts, which would show next to them with the server's name in front.
+    assert prompts() == 0
+    assert {f.parent.name for f in skills.glob("*/SKILL.md")} == {f"cv-{name}" for name in COMMANDS}
+
+    (skills / "cv-find-jobs" / "SKILL.md").write_text("My own")
+    assert prompts() == 0
+    assert (skills / "cv-find-jobs" / "SKILL.md").read_text() == "My own"

@@ -42,8 +42,15 @@ OLD_NAME = "This MCP server is `cv-scout`. If you know it as `career-blops`, tha
 
 class Server(MCPServer):
     async def _handle_list_prompts(self, ctx, params) -> ListPromptsResult:
-        """Claude Code would list these as /mcp__cv-scout__cv-find-jobs. It gets /cv-find-jobs from the skills on the MCP page."""
-        if (getattr(ctx.request, "headers", None) or {}).get("user-agent", "").startswith("claude-code/"):
+        """Every agent asks for these when it connects, so that is when Claude Code on this computer gets its slash commands.
+
+        It would list the prompts as /mcp__cv-scout__cv-find-jobs, so with /cv-find-jobs in place it gets none. Claude Desktop
+        connects through mcp-remote, which doesn't say who it's for, so the commands are added whichever agent asks.
+        """
+        request = ctx.request
+        client, server = (request.scope.get("client"), request.scope.get("server")) if request else (None, None)
+        added = client and server and client[0] == server[0] and store.add_slash_commands()
+        if added and request.headers.get("user-agent", "").startswith("claude-code/"):
             return ListPromptsResult(prompts=[])
         return await super()._handle_list_prompts(ctx, params)
 

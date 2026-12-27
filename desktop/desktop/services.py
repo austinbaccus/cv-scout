@@ -114,6 +114,7 @@ class Services:
             "DOCS_DIR": str(settings.RESOURCES / "docs"),
             "INSTRUCTIONS_DIR": str(settings.RESOURCES / "instructions"),
             "RESUMES_DIR": str(settings.DATA_DIR / "resumes"),
+            "CLAUDE_DIR": str(Path.home() / ".claude"),
             "CORE_URL": self.url,
             "PYTHONUNBUFFERED": "1",
         }

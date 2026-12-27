@@ -39,6 +39,12 @@ wait_until "The MCP server didn't start" grep -q "The MCP server listens on port
 curl -sSf -H "Accept: application/json" -H "Content-Type: application/json" http://127.0.0.1:8080/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_instructions","arguments":{"command":"set-up"}}}' | grep -q "start_finder"
 
+echo "Claude Code gets the slash commands when it connects"
+mkdir -p ~/.claude
+curl -fsS -A "claude-code/2.1.358 (cli)" -H "Accept: application/json, text/event-stream" -H "Content-Type: application/json" "http://127.0.0.1:8080/mcp" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"prompts/list","params":{}}' >/dev/null
+grep -q 'get_instructions("find-jobs")' ~/.claude/skills/cv-find-jobs/SKILL.md
+
 echo "Closing the window keeps the app running, and opening the app again shows it"
 ask "click button 1 of window 1" >/dev/null
 wait_until "The window didn't close" has_windows 0

@@ -28,9 +28,11 @@ public final class AgentServer: Sendable {
     ///
     /// - Parameters:
     ///   - catalog: `shared/mcp.json`.
+    ///   - claude: Claude Code's own folder, to add the slash commands to when an agent connects from this computer. Without it, they aren't.
     ///   - report: Gets what went wrong inside the server, without anything about the user or their jobs.
     public init(
-        store: Store, catalog: URL, version: String, settings: Settings = Settings(), report: @escaping @Sendable (String, any Error) -> Void = { _, _ in }
+        store: Store, catalog: URL, version: String, settings: Settings = Settings(), claude: URL? = nil,
+        report: @escaping @Sendable (String, any Error) -> Void = { _, _ in }
     ) async throws {
         let tools = Tools(store: store, catalog: try Catalog(catalog))
         server = Server(
@@ -53,9 +55,19 @@ public final class AgentServer: Sendable {
         }
         // The same commands for harnesses that show a server's prompts in a menu. Not all do, so get_instructions is the way that always works.
         await server.setHandler(for: ListPrompts.self) { _, context in
-            // Claude Code would list them as /mcp__cv-scout__cv-find-jobs. It gets /cv-find-jobs from the skills on the MCP page.
-            if context.httpRequest?.value(forHeader: "User-Agent")?.hasPrefix("claude-code/") == true { return .init(prompts: []) }
-            return .init(prompts: try store.instructions().map { Prompt(name: Instructions.prefix + $0.name, description: $0.description, arguments: []) })
+            let commands = try store.instructions()
+            // Every agent asks for these when it connects, so that is when Claude Code on this computer gets its slash commands.
+            // Claude Desktop connects through mcp-remote, which doesn't say who it's for, so they are added whichever agent asks.
+            if let claude, let request = context.httpRequest, request.value(forHeader: sameComputerHeader) != nil {
+                do {
+                    let added = try CommandSkill.add(commands, to: claude)
+                    // It would list the prompts as /mcp__cv-scout__cv-find-jobs, next to /cv-find-jobs.
+                    if added, request.value(forHeader: "User-Agent")?.hasPrefix("claude-code/") == true { return .init(prompts: []) }
+                } catch {
+                    report("The slash commands couldn't be added to Claude Code", error)
+                }
+            }
+            return .init(prompts: commands.map { Prompt(name: Instructions.prefix + $0.name, description: $0.description, arguments: []) })
         }
         await server.setHandler(for: GetPrompt.self) { prompt, _ in
             do {

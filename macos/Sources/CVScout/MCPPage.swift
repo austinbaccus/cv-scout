@@ -150,10 +150,14 @@ private enum Harness: CaseIterable {
                     code: "claude mcp add --transport http --scope user cv-scout \(address)", label: "command"),
                 Step(text: Self.browserNote, code: "claude mcp add --scope user playwright -- \(Self.browser)", label: "browser command"),
                 Step(
-                    text: "Add the slash commands, such as /cv-find-jobs. Type /cv in Claude Code to see all six.",
-                    code: CommandSkill.installer(commands, server: String(address.dropLast("/mcp".count))), label: "slash commands"),
-                Step(text: "Check it with /mcp inside Claude Code."),
+                    text: "Start a new session and type /cv. It lists six commands, such as /cv-find-jobs, which CV Scout adds when Claude Code connects. If they aren’t there, check the connection with /mcp."),
             ]
+                + (ServerSettings.current.isOpenToNetwork
+                    ? [
+                        Step(
+                            text: "Only if Claude Code is on another computer: run this there too, because CV Scout can only add the commands on this Mac.",
+                            code: CommandSkill.installer(commands, server: String(address.dropLast("/mcp".count))), label: "slash commands")
+                    ] : [])
         case .codex:
             [
                 Step(text: "Run this once in a terminal.", code: "codex mcp add cv-scout --url \(address)", label: "command"),
@@ -168,7 +172,7 @@ private enum Harness: CaseIterable {
                 Step(
                     text: "Open Settings, Developer, Edit Config, and add this to the file. If it already has an mcpServers section, add only the two parts inside it. The second one is a browser, which finding jobs and applying need.",
                     code: Self.config(#"{ "command": "npx", "args": ["-y", "mcp-remote", "\#(address)", "--allow-http"] }"#), label: "config"),
-                Step(text: "Quit Claude Desktop completely and open it again."),
+                Step(text: "Quit Claude Desktop completely and open it again. In its Code tab, type /cv to see six commands, such as /cv-find-jobs."),
             ]
         case .antigravity:
             [
