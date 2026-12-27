@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import BlobResourceContents, EmbeddedResource, ListPromptsResult, TextContent
+from mcp.types import BlobResourceContents, EmbeddedResource, ListPromptsResult, ListToolsResult, TextContent
 from pydantic import BaseModel, Field
 
 from . import documents, steps, store
@@ -41,18 +41,25 @@ OLD_NAME = "This MCP server is `cv-scout`. If you know it as `career-blops`, tha
 
 
 class Server(MCPServer):
-    async def _handle_list_prompts(self, ctx, params) -> ListPromptsResult:
-        """Every agent asks for these when it connects, so that is when Claude Code on this computer gets its slash commands.
+    """Adds the slash commands to Claude Code on this computer when an agent connects, which is when it asks for these lists.
 
-        It would list the prompts as /mcp__cv-scout__cv-find-jobs, so with /cv-find-jobs in place it gets none. Claude Desktop
-        connects through mcp-remote, which doesn't say who it's for, so the commands are added whichever agent asks.
-        """
-        request = ctx.request
-        client, server = (request.scope.get("client"), request.scope.get("server")) if request else (None, None)
-        added = client and server and client[0] == server[0] and store.add_slash_commands()
-        if added and request.headers.get("user-agent", "").startswith("claude-code/"):
+    Claude Desktop connects through mcp-remote, which doesn't say who it's for, so they are added whichever agent asks.
+    """
+
+    async def _handle_list_tools(self, ctx, params) -> ListToolsResult:
+        _add_slash_commands(ctx.request)
+        return await super()._handle_list_tools(ctx, params)
+
+    async def _handle_list_prompts(self, ctx, params) -> ListPromptsResult:
+        # Claude Code would list the prompts as /mcp__cv-scout__cv-find-jobs, next to /cv-find-jobs.
+        if _add_slash_commands(ctx.request) and ctx.request.headers.get("user-agent", "").startswith("claude-code/"):
             return ListPromptsResult(prompts=[])
         return await super()._handle_list_prompts(ctx, params)
+
+
+def _add_slash_commands(request) -> bool:
+    client, server = (request.scope.get("client"), request.scope.get("server")) if request else (None, None)
+    return bool(client and server and client[0] == server[0] and store.add_slash_commands())
 
 
 mcp = Server("cv-scout", instructions=INSTRUCTIONS)

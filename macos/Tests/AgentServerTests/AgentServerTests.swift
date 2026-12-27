@@ -175,6 +175,9 @@ private func store() throws -> (Store, job: Int64) {
         let own = claude.appending(path: "skills/cv-rate-jobs/SKILL.md")
         try FileManager.default.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
         try "My own".write(to: own, atomically: true, encoding: .utf8)
+        // Not every program asks for the prompts.
+        _ = try await ask(server, "/mcp", #"{"jsonrpc":"2.0","id":5,"method":"tools/list"}"#)
+        #expect(FileManager.default.fileExists(atPath: claude.appending(path: "skills/cv-find-jobs/SKILL.md").path))
         // Claude Desktop connects through mcp-remote, which calls itself this.
         #expect(try await ask(server, "/mcp", list, ["User-Agent": "node"]).text.contains("cv-find-jobs"))
         #expect(try await !ask(server, "/mcp", list, claudeCode).text.contains("cv-find-jobs"))

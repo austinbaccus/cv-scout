@@ -1,4 +1,5 @@
 import re
+import shutil
 
 from cv_scout import config
 from cv_scout.mcp_server import OLD_NAME
@@ -127,6 +128,10 @@ def test_connecting_claude_code_adds_the_slash_commands(client, monkeypatch, tmp
     assert prompts(address="192.168.1.30") == len(COMMANDS) and not skills.exists()
     # Claude Desktop connects through mcp-remote, which calls itself this.
     assert prompts("node") == len(COMMANDS) and skills.exists()
+    # Not every program asks for the prompts.
+    shutil.rmtree(skills)
+    rpc(client, "tools/list")
+    assert skills.exists()
     # They replace the prompts, which would show next to them with the server's name in front.
     assert prompts() == 0
     assert {f.parent.name for f in skills.glob("*/SKILL.md")} == {f"cv-{name}" for name in COMMANDS}
