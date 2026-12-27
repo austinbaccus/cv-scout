@@ -161,8 +161,16 @@ private func store() throws -> (Store, job: Int64) {
         let call = #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_job","arguments":{"job_id":\#(job)}}}"#
         #expect(try await ask(server, "/mcp", call).text.contains("Build things"))
         #expect(try await ask(server, "/mcp", call, ["Origin": "https://evil.com"]).status == 403)
-        let prompt = #"{"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"set-up"}}"#
+        let prompt = #"{"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"cv-set-up"}}"#
         #expect(try await ask(server, "/mcp", prompt).text.contains("start_finder"))
+
+        let list = #"{"jsonrpc":"2.0","id":4,"method":"prompts/list"}"#
+        #expect(try await ask(server, "/mcp", list).text.contains(#""name":"cv-find-jobs""#))
+        #expect(try await !ask(server, "/mcp", list, ["User-Agent": "claude-code/2.1.358 (cli)"]).text.contains("cv-find-jobs"))
+        let skill = try await ask(server, "/api/commands/cv-submit-applications.md")
+        #expect(skill.status == 200 && skill.text.hasPrefix("---\nname: cv-submit-applications\ndescription: \"CV Scout: "))
+        #expect(skill.text.contains(#"get_instructions("submit-applications")"#) && !skill.text.contains("website"))
+        #expect(try await ask(server, "/api/commands/cv-nothing.md").status == 404)
 
         let resume = try #require(try store.resume(forJob: job)?.file)
         let file = try await ask(server, "/api/resumes/\(resume)?download=true")

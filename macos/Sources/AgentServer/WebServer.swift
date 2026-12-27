@@ -84,7 +84,13 @@ struct Router: Sendable {
         guard ["GET", "HEAD"].contains(request.method) else { return .detail("Not Found", status: 404) }
         if path == "/api/health" { return .data(Data(#"{"ok":true}"#.utf8), headers: ["Content-Type": "application/json"]) }
         if path.hasPrefix(ResumeLink.path), let name = path.dropFirst(ResumeLink.path.count).removingPercentEncoding { return resume(name) }
+        if path.hasPrefix(CommandSkill.path), path.hasSuffix(".md") { return skill(String(path.dropFirst(CommandSkill.path.count).dropLast(3))) }
         return .detail("Not Found", status: 404)
+    }
+
+    private func skill(_ name: String) -> HTTPResponse {
+        guard let command = try? store.instructions(named: name) else { return .detail("No such command", status: 404) }
+        return .data(Data(CommandSkill.text(command).utf8), headers: ["Content-Type": "text/markdown; charset=utf-8"])
     }
 
     private func resume(_ name: String) -> HTTPResponse {

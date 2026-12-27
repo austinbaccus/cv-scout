@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import BlobResourceContents, EmbeddedResource, TextContent
+from mcp.types import BlobResourceContents, EmbeddedResource, ListPromptsResult, TextContent
 from pydantic import BaseModel, Field
 
 from . import documents, steps, store
@@ -39,7 +39,16 @@ Never sign in to LinkedIn with the user's account, and don't work around CAPTCHA
 # For agents that were connected before the app got its new name.
 OLD_NAME = "This MCP server is `cv-scout`. If you know it as `career-blops`, that is the same one under its old name.\n\n"
 
-mcp = MCPServer("cv-scout", instructions=INSTRUCTIONS)
+
+class Server(MCPServer):
+    async def _handle_list_prompts(self, ctx, params) -> ListPromptsResult:
+        """Claude Code would list these as /mcp__cv-scout__cv-find-jobs. It gets /cv-find-jobs from the skills on the MCP page."""
+        if (getattr(ctx.request, "headers", None) or {}).get("user-agent", "").startswith("claude-code/"):
+            return ListPromptsResult(prompts=[])
+        return await super()._handle_list_prompts(ctx, params)
+
+
+mcp = Server("cv-scout", instructions=INSTRUCTIONS)
 
 
 ShortText = Annotated[str, Field(max_length=100)]
@@ -107,7 +116,7 @@ def get_instructions(command: str) -> str:
 
 
 def _offer_as_prompt(name: str, description: str) -> None:
-    @mcp.prompt(name=name, description=description)
+    @mcp.prompt(name=store.COMMAND_PREFIX + name, description=description)
     def command() -> str:
         return OLD_NAME + store.read_instructions(name)
 

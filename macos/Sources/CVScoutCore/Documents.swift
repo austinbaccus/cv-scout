@@ -18,6 +18,9 @@ public struct DocumentVersion: StoredRow, Identifiable {
 
 /// What an agent has to do for one step.
 public struct Instructions: Sendable, Identifiable {
+    /// In front of a command's name where it's listed next to those of other programs.
+    public static let prefix = "cv-"
+
     public var id: String { name }
     public let name: String
     public let description: String
@@ -204,10 +207,11 @@ extension Store {
         }.sorted { ($0.order, $0.name) < ($1.order, $1.name) }
     }
 
-    /// "/rate-jobs" works like "rate-jobs".
+    /// "/cv-rate-jobs" works like "rate-jobs".
     public func instructions(named name: String) throws -> Instructions {
         let all = try instructions()
-        let name = String(name.trimmed.drop { $0 == "/" })
+        var name = String(name.trimmed.drop { $0 == "/" })
+        if name.hasPrefix(Instructions.prefix) { name.removeFirst(Instructions.prefix.count) }
         guard let found = all.first(where: { $0.name == name }) else {
             throw Problem.notFound("No such command. There are: \(all.map(\.name).joined(separator: ", "))")
         }

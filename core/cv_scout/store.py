@@ -1,5 +1,6 @@
 """Everything that reads or writes the database. The HTTP API and the MCP server both sit on this."""
 
+import json
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -839,6 +840,10 @@ def stats(tz: str = "UTC") -> dict:
 # ── Commands and resumes ─────────────────────────────────────────────────────
 
 
+# In front of a command's name where it's listed next to those of other programs.
+COMMAND_PREFIX = "cv-"
+
+
 def list_instructions() -> list[dict]:
     """The commands an agent can run, in the order they're meant to run."""
     commands = [_read_instructions(p) for p in config.INSTRUCTIONS_DIR.glob("*.md")]
@@ -846,12 +851,34 @@ def list_instructions() -> list[dict]:
 
 
 def read_instructions(name: str) -> str:
-    """What an agent has to do for one command. "/rate-jobs" works like "rate-jobs"."""
-    name = name.strip().lstrip("/")
+    """What an agent has to do for one command. "/cv-rate-jobs" works like "rate-jobs"."""
+    return _find_instructions(name)["text"]
+
+
+def command_skill(name: str) -> str:
+    """A command as a skill file for Claude Code, which makes it a slash command there, such as /cv-rate-jobs.
+
+    It only points to the instructions, so it stays right when they change.
+    """
+    command = _find_instructions(name)
+    return f"""\
+---
+name: {COMMAND_PREFIX}{command["name"]}
+description: {json.dumps("CV Scout: " + command["description"], ensure_ascii=False)}
+---
+
+Call `get_instructions("{command["name"]}")` on the `cv-scout` MCP server and follow what it returns. The server may be connected under its old name, `career-blops`.
+
+If you can't reach it, tell the user to open the CV Scout app and check the connection with `/mcp`, and stop.
+"""
+
+
+def _find_instructions(name: str) -> dict:
+    name = name.strip().lstrip("/").removeprefix(COMMAND_PREFIX)
     names = [c["name"] for c in list_instructions()]
     if name not in names:
         raise NotFound(f"No such command. There are: {', '.join(names)}")
-    return _read_instructions(config.INSTRUCTIONS_DIR / f"{name}.md")["text"]
+    return _read_instructions(config.INSTRUCTIONS_DIR / f"{name}.md")
 
 
 def _read_instructions(path) -> dict:

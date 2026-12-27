@@ -586,6 +586,12 @@ def get_commands():
     return store.list_instructions()
 
 
+@app.get("/api/commands/{name}.md")
+def get_command_skill(name: str):
+    """A command as a skill file, which the command on the website's MCP page saves for Claude Code."""
+    return Response(store.command_skill(name), media_type="text/markdown")
+
+
 # ── MCP and the website ──────────────────────────────────────────────────────
 
 

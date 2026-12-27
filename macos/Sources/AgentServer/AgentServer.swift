@@ -52,8 +52,10 @@ public final class AgentServer: Sendable {
             }
         }
         // The same commands for harnesses that show a server's prompts in a menu. Not all do, so get_instructions is the way that always works.
-        await server.setHandler(for: ListPrompts.self) { _, _ in
-            .init(prompts: try store.instructions().map { Prompt(name: $0.name, description: $0.description, arguments: []) })
+        await server.setHandler(for: ListPrompts.self) { _, context in
+            // Claude Code would list them as /mcp__cv-scout__cv-find-jobs. It gets /cv-find-jobs from the skills on the MCP page.
+            if context.httpRequest?.value(forHeader: "User-Agent")?.hasPrefix("claude-code/") == true { return .init(prompts: []) }
+            return .init(prompts: try store.instructions().map { Prompt(name: Instructions.prefix + $0.name, description: $0.description, arguments: []) })
         }
         await server.setHandler(for: GetPrompt.self) { prompt, _ in
             do {
