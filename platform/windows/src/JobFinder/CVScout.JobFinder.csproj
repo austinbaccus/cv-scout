@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CVScout.JobFinder</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/CVScout.Core.csproj" />
+    <Using Include="CVScout.Core" />
+  </ItemGroup>
+</Project>

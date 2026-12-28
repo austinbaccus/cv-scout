@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CVScout.Tests</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- Cancelling a test that takes a moment isn't worth a parameter in every call. -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="../src/AgentServer/CVScout.AgentServer.csproj" />
+    <ProjectReference Include="../src/Background/CVScout.Background.csproj" />
+    <ProjectReference Include="../src/Core/CVScout.Core.csproj" />
+    <ProjectReference Include="../src/JobFinder/CVScout.JobFinder.csproj" />
+    <ProjectReference Include="../src/ResumeMaker/CVScout.ResumeMaker.csproj" />
+    <ProjectReference Include="../src/Updater/CVScout.Updater.csproj" />
+    <Using Include="Xunit" />
+    <Using Include="CVScout.Core" />
+    <AssemblyMetadata Include="Repository" Value="$([System.IO.Path]::GetFullPath('$(Repository)'))" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" />
+  </ItemGroup>
+</Project>

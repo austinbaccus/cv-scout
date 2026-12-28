@@ -1,0 +1,2 @@
+# The same on Windows, whose Git would otherwise change the ends of lines, also in what the apps ship with.
+* text=auto eol=lf

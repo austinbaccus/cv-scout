@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CVScout.Background</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AgentServer/CVScout.AgentServer.csproj" />
+    <ProjectReference Include="../Core/CVScout.Core.csproj" />
+    <ProjectReference Include="../JobFinder/CVScout.JobFinder.csproj" />
+    <ProjectReference Include="../ResumeMaker/CVScout.ResumeMaker.csproj" />
+    <ProjectReference Include="../Updater/CVScout.Updater.csproj" />
+    <Using Include="CVScout.AgentServer" />
+    <Using Include="CVScout.Core" />
+  </ItemGroup>
+</Project>

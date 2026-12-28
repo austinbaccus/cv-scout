@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- The last number is the version of Windows it's built for. TargetPlatformMinVersion is the oldest that can run it: Windows 10, 2004. -->
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RootNamespace>CVScout.Desktop</RootNamespace>
+    <AssemblyName>CV Scout</AssemblyName>
+    <Product>CV Scout</Product>
+    <AssemblyTitle>CV Scout</AssemblyTitle>
+    <Company>CV Scout</Company>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Nothing has to be installed first: .NET and WinUI come with the app. -->
+    <SelfContained>true</SelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
+    <!-- There is no XAML file, so Program.cs starts the app itself. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+  </PropertyGroup>
+  <!-- Elsewhere the app can be compiled, to find mistakes, but not built to run. -->
+  <PropertyGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))">
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <!-- Any text here turns off the check for a package that only matters when it runs. -->
+    <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
+    <MicrosoftWindowsAppSDKPackageDir>none</MicrosoftWindowsAppSDKPackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+    <ProjectReference Include="../Background/CVScout.Background.csproj" />
+    <Using Include="CVScout.Background" />
+    <Using Include="CVScout.Core" />
+    <Using Include="Microsoft.UI.Xaml" />
+    <Using Include="Microsoft.UI.Xaml.Controls" />
+    <Using Include="Microsoft.UI.Xaml.Media" />
+    <!-- Both have this name. In the app it's the one that was sent to a company. -->
+    <Using Include="CVScout.Core.Application" Alias="Application" />
+    <Using Include="Microsoft.UI.Xaml.Application" Alias="WindowsApp" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- In the same folders as in the repository. -->
+    <Content Include="icon.ico;logo.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(Repository)instructions/*.md" LinkBase="instructions" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(Repository)docs/*.md" LinkBase="docs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(FontsFolder)*" LinkBase="shared/fonts" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(SharedFolder)mcp.json;$(CompaniesFile)" LinkBase="shared" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

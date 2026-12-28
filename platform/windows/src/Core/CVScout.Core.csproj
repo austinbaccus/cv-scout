@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CVScout.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="PdfPig" />
+    <EmbeddedResource Include="Migrations/*.sql" LogicalName="%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="CVScout.JobFinder" />
+    <InternalsVisibleTo Include="CVScout.ResumeMaker" />
+    <InternalsVisibleTo Include="CVScout.AgentServer" />
+  </ItemGroup>
+</Project>

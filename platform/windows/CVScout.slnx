@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="src/Core/CVScout.Core.csproj" />
+  <Project Path="src/JobFinder/CVScout.JobFinder.csproj" />
+  <Project Path="src/ResumeMaker/CVScout.ResumeMaker.csproj" />
+  <Project Path="src/AgentServer/CVScout.AgentServer.csproj" />
+  <Project Path="src/Updater/CVScout.Updater.csproj" />
+  <Project Path="src/Background/CVScout.Background.csproj" />
+  <Project Path="src/App/CVScout.App.csproj" />
+  <Project Path="src/ScoutTool/CVScout.ScoutTool.csproj" />
+  <Project Path="tests/CVScout.Tests.csproj" />
+</Solution>
