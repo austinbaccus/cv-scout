@@ -1,6 +1,6 @@
 # The file of Export everything
 
-One file with a whole installation: all records and the finished resumes. Every version of CV Scout reads and writes the same file, so data can move between them in both directions. `cases/portable.cvscout` and `cases/mac.cvscout` are examples with made-up data, and each version's tests import them.
+One file with a whole installation: all records and the finished resumes. Every version of CV Scout reads and writes the same file, so data can move between them in both directions. `cases/portable.cvscout`, `cases/mac.cvscout` and `cases/windows.cvscout` are examples with made-up data, which the tests import.
 
 It's a zip file with the ending `.cvscout`:
 
@@ -21,7 +21,7 @@ It's a zip file with the ending `.cvscout`:
 | `tables` | The columns of each table, in the order they're written |
 | `applications`, `jobs`, `sources`, `resumes` | How many there are |
 
-The tables and columns are those of the portable version, in [`platform/web/core/cv_scout/migrations`](../platform/web/core/cv_scout/migrations). [`DataFile.swift`](../platform/macos/Sources/CVScoutCore/DataFile.swift) lists them with their types.
+The tables and columns are those of the portable version, in [`platform/web/core/cv_scout/migrations`](../platform/web/core/cv_scout/migrations). [`DataFile.swift`](../platform/macos/Sources/CVScoutCore/DataFile.swift) and [`DataFile.cs`](../platform/windows/src/Core/DataFile.cs) list them with their types.
 
 ## Tables
 

@@ -54,9 +54,9 @@ def test_repositories():
         assert links.repos_in(case["text"]) == case["repositories"]
 
 
-@pytest.mark.parametrize("file", ["portable.cvscout", "mac.cvscout"])
-def test_a_file_from_either_app_can_be_imported(client, monkeypatch, tmp_path, file):
-    """portable.cvscout was exported from here. mac.cvscout is what the Mac app exported after importing it."""
+@pytest.mark.parametrize("file", ["portable.cvscout", "mac.cvscout", "windows.cvscout"])
+def test_a_file_from_every_app_can_be_imported(client, monkeypatch, tmp_path, file):
+    """portable.cvscout was exported from here. The others are what the native apps exported after importing it."""
     monkeypatch.setattr(config, "RESUMES_DIR", tmp_path)
     assert client.post("/api/data-file", content=io.BytesIO((CASES / file).read_bytes())).status_code == 204
     job = next(j for j in store.list_jobs("all")["items"] if j["url"].endswith("/1"))

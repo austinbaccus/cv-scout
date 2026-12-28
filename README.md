@@ -1,6 +1,6 @@
 # CV Scout
 
-A Mac app that helps you get a job. It finds relevant jobs, makes a one-page resume for each one, and prepares and submits the application, with as little manual work as possible. Nothing is sent until you approve it.
+An app for Mac and Windows that helps you get a job. It finds relevant jobs, makes a one-page resume for each one, and prepares and submits the application, with as little manual work as possible. Nothing is sent until you approve it.
 
 1. **Find** jobs that match what you told it you want.
 2. **Make a resume** for each job from a master document of your experience.
@@ -10,7 +10,7 @@ Steps 2 and 3 are new and haven't been tried on many real job sites yet, so star
 
 ## Run it
 
-You need a Mac with an Apple chip and macOS 15 or newer, and an AI agent such as Claude Code, Claude Desktop or Codex.
+You need an AI agent such as Claude Code, Claude Desktop or Codex, and a Mac with an Apple chip and macOS 15 or newer. There is also a version [for Windows](#on-windows).
 
 1. Download `CV-Scout-….dmg` from the newest [Mac release](https://github.com/austinbaccus/cv-scout/releases?q=mac-v&expanded=true), open it, and drag CV Scout to Applications.
 2. Open it. The app isn't signed with an Apple developer account, so macOS blocks it the first time. Go to System Settings, Privacy & Security, and press **Open Anyway**.
@@ -23,6 +23,17 @@ Closing the window keeps the app running in the Dock, so the finder and your age
 Everything is saved in `~/Library/Application Support/CV Scout for Mac`, which **Go > Show Data Folder** opens.
 
 **If you had CV Scout Preview**, which is what this app was called up to version 0.3, update it the same way. It takes the new name and keeps your data. If you download CV Scout yourself instead, quit the Preview first. CV Scout finds your data, and puts a Preview in the same folder in the Trash.
+
+### On Windows
+
+You need Windows 11, or Windows 10 version 2004 or newer, on a PC with an Intel or AMD chip.
+
+1. Download `CV-Scout-Setup.exe` from the newest [Windows release](https://github.com/austinbaccus/cv-scout/releases?q=windows-v&expanded=true) and open it. It isn't signed, so Windows may warn you. Press **More info** and **Run anyway**.
+2. Set it up for yourself, as [below](#set-it-up).
+
+Closing the window keeps the app running, with its icon in the corner of the taskbar. Right click that icon to quit. Updating works as on the Mac, and **Check for updates** is on the Settings page.
+
+Everything is saved in `%LOCALAPPDATA%\CV Scout`, which **Show data folder** on the Settings page opens. Uninstalling the app leaves that folder.
 
 ### The portable version
 
@@ -140,6 +151,7 @@ Code that belongs to one platform is in `platform/`, and what every platform use
 |---|---|
 | [`platform/web/`](platform/web) | The portable app: Python programs and a website, in a window of its own. This is the app described above |
 | [`platform/macos/`](platform/macos) | The [native Mac app](#the-native-mac-app), in Swift |
+| [`platform/windows/`](platform/windows) | The [native Windows app](#the-native-windows-app), in C# |
 | [`instructions/`](instructions) | What agents are told to do in each step |
 | [`docs/`](docs) | How it works, and the templates of your documents, which the apps include |
 | [`shared/`](shared) | The company list, the icon, the fonts of the native apps, what agents are told about each tool, and examples that all platforms must agree on |
@@ -170,6 +182,14 @@ Every merge into `main` that changes the app builds it, opens it to check that i
 - What agents are told about each tool is in `shared/mcp.json`. It's made from the current app's server, and that server's tests say so when it has to be made again.
 - `platform/macos/build.sh 0.4.0` builds the app on a Mac with Xcode 26.2 or newer. [This workflow](.github/workflows/mac-native.yml) builds and opens it for every pull request that changes it, and publishes it when that is merged into `main`.
 - [`shared/cases`](shared/cases) has examples that both apps must agree on, and [`shared/data-file.md`](shared/data-file.md) describes the file that moves everything between them.
+
+### The native Windows app
+
+[`platform/windows/`](platform/windows) is CV Scout in C# and WinUI 3, also without Python, PostgreSQL or a web page. Its releases have tags that start with `windows-v`, and it updates itself from those only.
+
+- `src/Core` has the records and rules, `src/JobFinder` reads the job sites, `src/ResumeMaker` makes the PDFs, `src/AgentServer` is the MCP server, `src/Updater` installs new versions, `src/Background` runs all of that, and `src/App` is the window. `dotnet test --project tests` tests all but the window, on Windows, a Mac or Linux.
+- `platform/windows/build.ps1 0.3.0` builds the app on Windows with the .NET 10 SDK, and its installer if [Inno Setup 6](https://jrsoftware.org/isinfo.php) is there. [This workflow](.github/workflows/windows-native.yml) builds and opens it for every pull request that changes it, and publishes it when that is merged into `main`.
+- The window has no XAML files. Its pages are written in C#, so `dotnet build src/App -t:Compile` finds mistakes in them on every system.
 
 ## Rules
 

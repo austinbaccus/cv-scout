@@ -42,8 +42,9 @@ function Wait-Until([string]$Problem, [scriptblock]$Test) {
 }
 # A window that was closed isn't found any more, because it's hidden.
 function Find-Window {
-    $all = $automation::RootElement.FindAll('Children', (New-Is Name 'CV Scout'))
-    $all | Where-Object { -not $_.Current.IsOffscreen -and $_.Current.ClassName -like 'WinUIDesktop*' } | Select-Object -First 1
+    # While a window opens or closes, Windows can't always say what is in it.
+    try { $all = $automation::RootElement.FindAll('Children', (New-Is Name 'CV Scout')) } catch { return }
+    $all | Where-Object { try { -not $_.Current.IsOffscreen -and $_.Current.ClassName -like 'WinUIDesktop*' } catch { $false } } | Select-Object -First 1
 }
 function Save-Picture([string]$Name) {
     $window = Find-Window
@@ -54,6 +55,15 @@ function Save-Picture([string]$Name) {
     $canvas.CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size)
     $picture.Save("$PWD\dist\pictures\$Name.png")
     $canvas.Dispose(); $picture.Dispose()
+    # What a screen reader would say, with the places on the screen.
+    if ($window) {
+        $(foreach ($part in $window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
+            try {
+                $what = $part.Current
+                if ($what.Name -and -not $what.IsOffscreen) { "$($what.ControlType.ProgrammaticName -replace 'ControlType.')`t$($what.BoundingRectangle)`t$($what.Name -replace '\s+', ' ')" }
+            } catch { }
+        }) | Set-Content "$PWD\dist\pictures\$Name.txt"
+    }
 }
 function Start-App {
     $env:CV_SCOUT_DATA = $data
@@ -160,6 +170,35 @@ try {
     Send-Keys '^4'; Press 'Edit'; Save-Picture other-dialog; Send-Keys '{ESC}'
     Assert-Well
     $app1 | Stop-Process -Force
+
+    Write-Host 'The installer installs it, and it updates itself'
+    $installed = "$env:LOCALAPPDATA\Programs\CV Scout"
+    function Get-Installed { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'CV Scout*' }
+    if (Test-Path $installed) { throw "$installed is there already" }
+    Start-Process dist\CV-Scout-Setup.exe '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+    # The same app under a later version, which is enough to see whether it's installed.
+    New-Item dist\release -ItemType Directory -Force | Out-Null
+    & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /DVersion=99.0.0 /Odist\release installer.iss
+    $sum = (Get-FileHash dist\release\CV-Scout-Setup.exe -Algorithm SHA256).Hash
+    ConvertTo-Json -Depth 5 -AsArray @{ tag_name = 'windows-v99.0.0'; html_url = 'https://example.com'; draft = $false
+        assets = @(@{ name = 'CV-Scout-Setup.exe'; browser_download_url = 'http://127.0.0.1:8090/CV-Scout-Setup.exe'; digest = "sha256:$sum" }) } | Set-Content dist\release\list
+    $server = Start-Process python '-m', 'http.server', '8090', '--bind', '127.0.0.1', '--directory', 'dist\release' -PassThru
+    $env:CV_SCOUT_RELEASES = 'http://127.0.0.1:8090/list'
+    Remove-Item "$data\logs" -Recurse
+    $app = "$installed\CV Scout.exe"
+    $old = Start-App
+    Save-Picture update
+    Press 'Update'
+    Wait-Until "The old app didn't quit" { $old.HasExited }
+    Wait-Until "The new version wasn't installed" { (Get-Installed).DisplayVersion -eq '99.0.0' }
+    Wait-Until "The new app didn't open" { Get-Process 'CV Scout' -ErrorAction Ignore }
+    Wait-Until "The new app's window didn't open" { Find-Window }
+    Assert-Well
+    Get-Process 'CV Scout' | Stop-Process -Force
+    $server | Stop-Process -Force
+    Start-Process "$installed\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+    Wait-Until 'Uninstalling left the app' { -not (Test-Path "$installed\CV Scout.exe") }
+    if (-not (Test-Path "$data\cv-scout.sqlite")) { throw 'Uninstalling took the data' }
     Write-Host 'All good'
 } catch {
     Save-Picture problem

@@ -41,6 +41,7 @@ public sealed class FileTests : IDisposable
     [Theory]
     [InlineData("portable.cvscout")]
     [InlineData("mac.cvscout")]
+    [InlineData("windows.cvscout")]
     public void AFileFromAnotherVersionBringsEverythingOver(string name)
     {
         var file = Expect.CaseFile(name);

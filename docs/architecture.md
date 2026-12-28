@@ -10,7 +10,7 @@ The pipeline has three steps: find jobs, make a resume, apply. Each step is sepa
               finder       resume maker      applier
 ```
 
-`core/`, `website/`, `finder/` and `resume-maker/` below are in `platform/web/`. The native Mac app in `platform/macos/` has the same parts as modules of one program. The instructions are the same for every platform.
+`core/`, `website/`, `finder/` and `resume-maker/` below are in `platform/web/`. The native apps, for the Mac in `platform/macos/` and for Windows in `platform/windows/`, have the same parts as modules of one program. The instructions are the same for every platform.
 
 | Part | Folder | Its only job | Takes from the core | Hands to the core |
 |---|---|---|---|---|

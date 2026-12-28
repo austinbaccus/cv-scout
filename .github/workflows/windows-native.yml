@@ -21,6 +21,15 @@ env:
   TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
 
 jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test everything but the window
+        working-directory: platform/windows
+        run: dotnet test --project tests
+
   build:
     runs-on: windows-2025
     timeout-minutes: 30
@@ -32,8 +41,10 @@ jobs:
       VERSION: 0.3.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
-      - name: Test everything but the window
-        run: dotnet test --project tests
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: windows-packages-${{ hashFiles('platform/windows/Directory.Packages.props') }}
       - name: Build the app and its installer
         run: ./build.ps1 $env:VERSION
       - name: Open the app and check that it works
@@ -48,12 +59,12 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: windows-pictures
-          path: platform/windows/dist/pictures/*.png
+          path: platform/windows/dist/pictures/*
           retention-days: 7
 
   release:
     if: github.event_name == 'push'
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
