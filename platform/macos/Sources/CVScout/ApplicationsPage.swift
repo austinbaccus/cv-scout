@@ -267,7 +267,7 @@ private struct ApplicationDetails: View {
         .confirmationDialog("Remove this application?", isPresented: $isRemoving) {
             Button("Remove Application", role: .destructive) { finish { [application] in try $0.removeApplication(application.id) } }
         } message: {
-            Text("This deletes the application with its history and notes. The job goes back to “Interested”.")
+            Text("This deletes the application with its history and notes. The job goes back to where it was before.")
         }
         .task { resumes = await Task.detached { [store] in store.resumeFiles().map(\.name) }.value }
     }

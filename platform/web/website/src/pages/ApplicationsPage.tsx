@@ -316,7 +316,7 @@ function Details({ application: a, onClose, reload }: { application: Application
           )}
           <button className="btn-primary" disabled={busy}>Save</button>
         </div>
-        {removing && <p className="note">This deletes the application with its history and notes. The job goes back to “Interested”.</p>}
+        {removing && <p className="note">This deletes the application with its history and notes. The job goes back to where it was before.</p>}
       </form>
     </Dialog>
   );

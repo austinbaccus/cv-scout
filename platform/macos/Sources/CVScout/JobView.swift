@@ -95,7 +95,7 @@ struct JobView: View {
     }
 }
 
-/// A job's fit and, once the user is interested, how far its resume and application are.
+/// A job's fit and, unless it was turned down, how far its resume and application are.
 private struct Steps: View {
     let store: Store
     let job: Job
@@ -120,7 +120,7 @@ private struct Steps: View {
                     let reason = job.fitBy == .user ? "Rated by you" : job.fitReason
                     if let reason { Text(reason).note() }
                 }
-                if job.status == .accepted, job.applicationId == nil {
+                if job.status != .rejected, job.applicationId == nil {
                     Divider()
                     step("Resume") {
                         resumeState

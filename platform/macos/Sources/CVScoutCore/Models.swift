@@ -83,7 +83,7 @@ public struct FinderProgress: Sendable {
 
 public enum JobStatus: String, Codable, Sendable { case new, accepted, rejected }
 
-/// The lists on the Jobs page, and `all`. `accepted` is the "Interested" list: jobs still to apply to.
+/// The lists on the Jobs page, and `all`. `accepted` has the jobs still to apply to that someone picked or that have a resume.
 public enum JobList: String, Codable, Sendable, CaseIterable { case new, held, accepted, rejected, all }
 
 /// The circles on the Jobs page, in the order it happens. Every job is in exactly one of them.
@@ -112,11 +112,11 @@ public enum JobStage: String, Codable, Sendable, CaseIterable {
     /// Whether the user can still be deciding about these jobs, so they can be to review, held or interesting.
     public var isBeforeResume: Bool { [.found, .rated, .badFit].contains(self) }
 
-    /// Whether these jobs are still on their way to being sent.
-    public var isUnderway: Bool { isBeforeResume || [.resumeMade, .resumeNeedsWork, .screened, .toApprove, .needsAttention, .approved].contains(self) }
+    /// Whether these jobs have a resume and are still on their way to being sent.
+    public var isUnderway: Bool { [.resumeMade, .resumeNeedsWork, .screened, .toApprove, .needsAttention, .approved].contains(self) }
 }
 
-/// Where an interesting job stands on its way to being sent, in the order it happens.
+/// Where a job that wasn't turned down stands on its way to being sent, in the order it happens.
 public enum JobProgress: String, Codable, Sendable, CaseIterable {
     case needsResume = "needs_resume"
     case makingResume = "making_resume"

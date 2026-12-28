@@ -1,6 +1,6 @@
 # How good a fit a job is
 
-Every job to review, and every job the user is interested in, gets a fit from 1 (a long shot) to 5 (easy to get). A job keeps its fit when it moves to another list. It says how likely they are to get the job. It is separate from the rank in the document `relevant-jobs`, which says how well the job fits what they want.
+Every job to review, and every job that was picked, gets a fit from 1 (a long shot) to 5 (easy to get). A job keeps its fit when it moves to another list. It says how likely they are to get the job, and resumes are made for the highest fit first. A 1 or 2 only gets one when the user picks the job or asks for it. It is separate from the rank in the document `relevant-jobs`, which says how well the job fits what they want.
 
 An agent sets it by comparing the posting with the document `experience`. The user can change it on the Jobs page, and agents never overwrite their rating.
 

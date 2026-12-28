@@ -191,7 +191,7 @@ private struct StageJobs: View {
             if width > 600 || !hasProgress { TableColumn("Fit", sortUsing: JobOrder(.fit, .reverse)) { FitTrack(fit: $0.fit, reason: $0.fitReason) }.width(min: 64, ideal: 68, max: 90) }
             if hasProgress {
                 TableColumn("Progress", sortUsing: JobOrder(.progress)) { job in
-                    if let progress = job.progress { ProgressLabel(progress: progress) } else { Text("Undecided").foregroundStyle(.secondary) }
+                    if let progress = job.progress { ProgressLabel(progress: progress) }
                 }
                 .width(min: 90, ideal: 116)
             }
@@ -210,7 +210,9 @@ private struct StageJobs: View {
         HStack(spacing: 8) {
             if job.applicationId == nil {
                 if job.status != .accepted {
-                    IconButton("hand.thumbsup", "I’m interested", "Interested in \(job.title)") { decide(job, accept: true) }
+                    IconButton("hand.thumbsup", "I’m interested: make its resume sooner", "Interested in \(job.title)") { decide(job, accept: true) }
+                } else if stage.isBeforeResume {
+                    IconButton("hand.thumbsup.fill", "Picked, so its resume is made sooner", "\(job.title) is picked") {}.disabled(true)
                 } else {
                     IconButton(
                         job.progress == .approved ? "checkmark.circle.fill" : "checkmark.circle", approvalHelp(job),
@@ -233,7 +235,7 @@ private struct StageJobs: View {
             Divider()
             if job.status != .accepted {
                 Button("Interested") { decide(job, accept: true) }
-            } else {
+            } else if !stage.isBeforeResume {
                 Button(job.progress == .approved ? "Take Back Approval" : "Approve Application") { approve(job) }.disabled(!canApprove(job))
             }
             if job.status != .rejected { Button("Not Interested") { decide(job, accept: false) } }
