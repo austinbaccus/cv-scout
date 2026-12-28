@@ -164,7 +164,7 @@ circle found
 turns "After opening the list again" e 2
 press 280 441 1
 turns "After a click on a job" e 3
-press 850 684 1
+press 850 696 1
 turns "After a click beside the job's description" q 2
 # Text that can be selected, as the description is, which is further down.
 press_part 'value of part contains "   From "'
@@ -186,8 +186,6 @@ look_closer() {
   press 320 240 2; picture dialog-application; escape
   go Jobs
   circle to_approve; picture jobs-to-approve
-  circle resume_needs_work; picture jobs-resume-needs-work
-  press_part 'name of part is "Show the details"'; picture jobs-screening-details
   # A window can't be larger than the screen, so the screen takes its largest size first.
   swift -e 'import CoreGraphics
 let modes = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as! [CGDisplayMode]
@@ -213,6 +211,9 @@ END
   go Jobs
   circle rated
   picture wide-jobs-open
+  circle resume_needs_work
+  press_part 'value of attribute "AXIdentifier" of part is "screening-details"'
+  picture wide-jobs-screening
 }
 look_closer || echo "Some pictures are missing"
 go Stats
