@@ -46,6 +46,20 @@ function Find-Window {
     try { $all = $automation::RootElement.FindAll('Children', (New-Is Name 'CV Scout')) } catch { return }
     $all | Where-Object { try { -not $_.Current.IsOffscreen -and $_.Current.ClassName -like 'WinUIDesktop*' } catch { $false } } | Select-Object -First 1
 }
+# Everything in the window, one step at a time, so that a part that can't be read is named.
+function Get-Parts($Part) {
+    $Part
+    $walker = [Windows.Automation.TreeWalker]::RawViewWalker
+    $last = 'its first part'
+    try {
+        for ($next = $walker.GetFirstChild($Part); $next; $next = $walker.GetNextSibling($next)) {
+            Get-Parts $next
+            $last = "what follows $($next.Current.ControlType.ProgrammaticName) `"$($next.Current.Name)`" $($next.Current.ClassName)"
+        }
+    } catch {
+        Write-Host "::warning::A screen reader can't read $last in $($Part.Current.ControlType.ProgrammaticName) `"$($Part.Current.Name)`" $($Part.Current.ClassName): $($_.Exception.InnerException.Message)"
+    }
+}
 function Save-Picture([string]$Name) {
     $window = Find-Window
     $area = if ($window) { [Drawing.Rectangle]::Truncate([Drawing.RectangleF]::new($window.Current.BoundingRectangle.X, $window.Current.BoundingRectangle.Y, $window.Current.BoundingRectangle.Width, $window.Current.BoundingRectangle.Height)) }
@@ -57,12 +71,12 @@ function Save-Picture([string]$Name) {
     $canvas.Dispose(); $picture.Dispose()
     # What a screen reader would say, with the places on the screen.
     if ($window) {
-        $(foreach ($part in $window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
+        Get-Parts $window | ForEach-Object {
             try {
-                $what = $part.Current
+                $what = $_.Current
                 if ($what.Name -and -not $what.IsOffscreen) { "$($what.ControlType.ProgrammaticName -replace 'ControlType.')`t$($what.BoundingRectangle)`t$($what.Name -replace '\s+', ' ')" }
             } catch { }
-        }) | Set-Content "$PWD\dist\pictures\$Name.txt"
+        } | Set-Content "$PWD\dist\pictures\$Name.txt"
     }
 }
 function Start-App {
@@ -75,7 +89,7 @@ function Start-App {
 }
 function Send-Keys([string]$Keys, [int]$Pause = 1000) { [Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds $Pause }
 function Find-Named([string]$Pattern) {
-    foreach ($part in (Find-Window).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
+    foreach ($part in (Get-Parts (Find-Window))) {
         try { if ($part.Current.Name -like $Pattern) { return $part } } catch { }
     }
 }
