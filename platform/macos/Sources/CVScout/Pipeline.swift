@@ -19,27 +19,28 @@ struct Pipeline: View {
     /// Where the middle of each circle is: its column, and how far down it is. The jobs that nobody has found yet are in column 0.
     private var places: [(stage: JobStage, column: CGFloat, y: CGFloat)] {
         // The jobs that the user withdrew get a column of their own, once there are any.
-        let interview: CGFloat = hasWithdrawn ? 9 : 8
+        let interview: CGFloat = hasWithdrawn ? 8 : 7
         var places: [(stage: JobStage, column: CGFloat, y: CGFloat)] = [
             (.found, 1, Self.progress), (.notInterested, 2, Self.deadEnd), (.rated, 2, Self.progress), (.badFit, 3, Self.deadEnd),
-            (.resumeMade, 3, Self.progress), (.prepared, 4, Self.progress), (.needsAttention, 5, Self.needsUser),
-            (.toApprove, 5, Self.progress), (.approved, 6, Self.progress), (.applied, 7, Self.progress), (.noInterview, 8, Self.deadEnd),
+            (.resumeMade, 3, Self.progress), (.toApprove, 4, Self.progress), (.needsAttention, 5, Self.needsUser),
+            (.approved, 5, Self.progress), (.applied, 6, Self.progress), (.noInterview, 7, Self.deadEnd),
             (.interview, interview, Self.progress), (.noOffer, interview + 1, Self.deadEnd), (.offer, interview + 1, Self.progress),
         ]
-        if hasWithdrawn { places.append((.withdrawn, 9, Self.deadEnd)) }
+        if hasWithdrawn { places.append((.withdrawn, 8, Self.deadEnd)) }
         return places
     }
-    private var lastColumn: CGFloat { hasWithdrawn ? 10 : 9 }
+    private var lastColumn: CGFloat { hasWithdrawn ? 9 : 8 }
     private var hasWithdrawn: Bool { open == .withdrawn || (counts?[.withdrawn] ?? 0) > 0 }
 
     private static let lines: [(from: JobStage, to: JobStage)] = [
-        (.found, .rated), (.found, .notInterested), (.rated, .resumeMade), (.rated, .badFit), (.resumeMade, .prepared),
-        (.prepared, .toApprove), (.prepared, .needsAttention), (.toApprove, .approved), (.approved, .applied), (.applied, .interview),
+        (.found, .rated), (.found, .notInterested), (.rated, .resumeMade), (.rated, .badFit), (.resumeMade, .toApprove),
+        (.toApprove, .approved), (.toApprove, .needsAttention), (.approved, .applied), (.applied, .interview),
         (.applied, .noInterview), (.applied, .withdrawn), (.interview, .offer), (.interview, .noOffer),
     ]
-    /// The height of a name on two lines.
-    private static let nameHeight: CGFloat = 26
-    private static let commandHeight: CGFloat = 26
+    /// What fits between two circles: a name on three lines, or one on a line with a command on two. The names that are longer than
+    /// that with their command have no circle below them.
+    private static let nameHeight: CGFloat = 40
+    private static let longestLabel: CGFloat = 54
     private static let gap: CGFloat = 5
     private static let margin: CGFloat = 10
 
@@ -93,8 +94,7 @@ struct Pipeline: View {
     private func label(_ lines: [String], command: String?, isOpen: Bool, width: CGFloat) -> some View {
         VStack(spacing: 3) {
             Text(lines.joined(separator: "\n")).tracking(0.5).textCase(.uppercase).foregroundStyle(isOpen ? Color.ink : .muted)
-                // In a small window a line can pass right behind a name.
-                .background(Color.page).accessibilityHidden(true)
+                .accessibilityHidden(true)
             if let command {
                 // On two lines where one would run into the next column.
                 ViewThatFits(in: .horizontal) {
@@ -105,12 +105,13 @@ struct Pipeline: View {
                 .help("Type \(command) in Claude to move these jobs on")
             }
         }
-        .font(.mono(10)).multilineTextAlignment(.center).fixedSize()
-        .frame(height: Self.nameHeight + Self.commandHeight, alignment: .top)
+        // In a small window a line can pass right behind it.
+        .font(.mono(10)).multilineTextAlignment(.center).fixedSize().background(Color.page)
+        .frame(height: Self.longestLabel, alignment: .top)
     }
 
     private func labelPlace(under middle: CGPoint, circle: CGFloat) -> CGPoint {
-        CGPoint(x: middle.x, y: middle.y + circle / 2 + Self.gap + (Self.nameHeight + Self.commandHeight) / 2)
+        CGPoint(x: middle.x, y: middle.y + circle / 2 + Self.gap + Self.longestLabel / 2)
     }
 
     /// The last word of a command on a line of its own.

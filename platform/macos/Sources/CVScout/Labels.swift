@@ -32,7 +32,7 @@ extension Outcome {
 extension JobStage {
     var name: String { lines.joined(separator: " ") }
 
-    /// The name on two short lines at most, to fit under a circle.
+    /// The name on short lines, to fit under a circle.
     var lines: [String] {
         switch self {
         case .found: ["Found"]
@@ -40,9 +40,8 @@ extension JobStage {
         case .rated: ["Rated"]
         case .badFit: ["Bad fit"]
         case .resumeMade: ["Resume", "made"]
-        case .prepared: ["Application", "prepared"]
         case .needsAttention: ["Needs", "attention"]
-        case .toApprove: ["Ready to", "approve"]
+        case .toApprove: ["Applications", "ready for", "approval"]
         case .approved: ["Approved"]
         case .applied: ["Applied"]
         case .noInterview: ["No", "interview"]
@@ -71,7 +70,6 @@ extension JobStage {
         case .rated: "A fit of 3 or higher, and no finished resume yet"
         case .badFit: "A fit of 1 or 2, and no finished resume"
         case .resumeMade: "Has a resume, and no application yet"
-        case .prepared: "Every application that is written and not sent yet"
         case .needsAttention: "The application waits for an answer or a check from you"
         case .toApprove: "The application waits for your approval"
         case .approved: "You approved the application, and it isn’t sent yet"
@@ -91,7 +89,6 @@ extension JobStage {
         case .rated: "No job with a fit of 3 or higher is waiting for a resume."
         case .badFit: "No job has a fit of 1 or 2."
         case .resumeMade: "No job with a resume is waiting for its application to be prepared."
-        case .prepared: "No application is waiting to be sent."
         case .needsAttention: "No application needs anything from you."
         case .toApprove: "No application is waiting for your approval."
         case .approved: "No approved application is waiting to be sent."

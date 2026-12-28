@@ -163,13 +163,13 @@ struct JobTests {
 
     @Test func everyJobIsInOneStage() async throws {
         func stages(of n: Int) throws -> [JobStage] {
-            try JobStage.allCases.filter { $0.parts == [$0] }.filter { stage in
+            try JobStage.allCases.filter { stage in
                 var query = JobQuery(.all)
                 query.stage = stage
                 return try app.queue(query).contains(n)
             }
         }
-        func counts() throws -> [JobStage: Int] { try store.jobsPerStage().filter { $0.value > 0 } }
+        func counts() throws -> [JobStage: Int] { try store.jobsPerStage() }
         let source = try store.addSource(url: "https://jobs.lever.co/acme").id
         try store.savePostings([posting(1), posting(2, rejection: "Outside the US"), posting(3), posting(4)], source: source, complete: true)
         #expect(try stages(of: 1) == [.found] && stages(of: 2) == [.notInterested])
@@ -192,9 +192,9 @@ struct JobTests {
         #expect(try stages(of: 1) == [.toApprove])
         try store.approve([.init(draft)])
         #expect(try stages(of: 1) == [.approved])
-        #expect(try counts() == [.found: 2, .notInterested: 1, .prepared: 1, .approved: 1])
+        #expect(try counts() == [.found: 2, .notInterested: 1, .approved: 1])
         var query = JobQuery(.all)
-        query.stage = .prepared
+        query.stage = .approved
         #expect(try app.queue(query) == [1])
         // Sending it stopped halfway, so the user has to check.
         try app.sql("UPDATE drafts SET state = 'sending', started_at = ?", [store.now.micros])

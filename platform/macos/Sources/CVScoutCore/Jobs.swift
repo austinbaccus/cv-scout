@@ -22,7 +22,7 @@ enum JobSQL {
     /// The highest fit that still counts as bad: see docs/job-fit.md.
     static let badFit = 2
 
-    /// The stage that a job is in, never one with parts. Until a resume is good enough, the job stays where its fit puts it.
+    /// The stage that a job is in. Until a resume is good enough, the job stays where its fit puts it.
     static let stage = """
         CASE
           WHEN a.outcome IN ('offer', 'no_offer', 'no_interview', 'withdrawn') THEN a.outcome
@@ -128,7 +128,8 @@ extension Store {
             arguments += ["progress": progress.rawValue]
         }
         if let stage = query.stage {
-            filters.append("\(JobSQL.stage) IN (\(stage.parts.map { "'\($0.rawValue)'" }.joined(separator: ", ")))")
+            filters.append("\(JobSQL.stage) = :stage")
+            arguments += ["stage": stage.rawValue]
         }
         for (i, word) in query.search.lowercased().split(whereSeparator: \.isWhitespace).enumerated() {
             filters.append("instr(fold(concat_ws(' ', j.company, j.title, j.location)), :word\(i)) > 0")
@@ -153,8 +154,7 @@ extension Store {
         struct Counted: StoredRow { let stage: JobStage, n: Int }
         let counted = try Counted.fetchAll(
             db, sql: "SELECT \(JobSQL.stage) AS stage, count(*) AS n \(JobSQL.from) GROUP BY 1", arguments: moments)
-        let counts = Dictionary(uniqueKeysWithValues: counted.map { ($0.stage, $0.n) })
-        return Dictionary(uniqueKeysWithValues: JobStage.allCases.map { stage in (stage, stage.parts.reduce(0) { $0 + (counts[$1] ?? 0) }) })
+        return Dictionary(uniqueKeysWithValues: counted.map { ($0.stage, $0.n) })
     }
 
     public func job(_ id: Int64) throws -> Job { try database.read { try self.job($0, id) } }

@@ -171,7 +171,7 @@ press_part 'value of part contains "   From "'
 turns "After a click on the job's text" q 1
 press 676 682 1
 turns "After a click on Next" e 3
-press 300 318 1
+press 300 346 1
 turns "While typing in the search" e 1
 ask "key code 53" >/dev/null
 picture jobs-keys
