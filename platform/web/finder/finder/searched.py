@@ -89,7 +89,7 @@ class Workday:
 
     PAGE = 20  # Asking for more returns an empty list.
     MAX_PAGES = 5
-    MAX_OPENED = 10  # Per read. Workday is slow, and only two jobs of a company are up for review at a time.
+    MAX_OPENED = 10  # Per read. Workday is slow, and only five jobs of a company are up for review at a time.
     paces: dict[str, Pace] = defaultdict(lambda: Pace(12.0))
 
     def __init__(self, board: str, client: httpx.Client) -> None:

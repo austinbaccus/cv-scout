@@ -64,11 +64,11 @@ A source the finder added itself is `imported`. The core keeps only its recent m
 
 ## The review queue
 
-"To review" holds at most two jobs per company, counting those already accepted or applied to in the last 30 days. The core works this out each time the list is read, so nothing has to move a job along. The order is the finder's score for the title, plus points for a preferred place, a new posting and an industry you asked for.
+"To review" holds at most five jobs per company, counting those already accepted or applied to in the last 30 days. The core works this out each time the list is read, so nothing has to move a job along. The order is the finder's score for the title, plus points for a preferred place, a new posting and an industry you asked for.
 
 ## From found to applied
 
-A job needs no decision and no rating to get a resume. The resume agent's list has what was started, what you picked, and the jobs with a fit of 3 or higher, best first. Those without a rating come last, at most two per company. Bad fits only get one when you pick them or ask for it. Saving a resume makes a new job `accepted`, with nobody in `decided_by`, so it leaves the review queue and counts toward its company's two jobs.
+A job needs no decision and no rating to get a resume. The resume agent's list has what was started, what you picked, and the jobs with a fit of 3 or higher, best first. Those without a rating come last, at most five per company. Bad fits only get one when you pick them or ask for it. Saving a resume makes a new job `accepted`, with nobody in `decided_by`, so it leaves the review queue and counts toward its company's five jobs.
 
 `list_jobs_needing(step)` gives an agent the jobs that are ready for its step. The core works out each job's progress from its records, and the Jobs page shows it:
 

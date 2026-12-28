@@ -107,20 +107,20 @@ struct JobTests {
         #expect(try store.knownURLs(["https://x.com/1?utm_source=a", "https://x.com/9", "nonsense"]) == ["https://x.com/1?utm_source=a"])
     }
 
-    @Test func onlyTwoJobsPerCompanyAreInPlay() throws {
-        try store.savePostings((1...5).map { posting($0, company: $0 == 1 ? "ACME" : "Acme", score: $0) } + [posting(9, company: "Zeta", score: 0)])
-        #expect(try app.queue() == [5, 4, 9] && app.queue(.held) == [3, 2, 1])
+    @Test func onlyFiveJobsPerCompanyAreInPlay() throws {
+        try store.savePostings((1...8).map { posting($0, company: $0 == 1 ? "ACME" : "Acme", score: $0) } + [posting(9, company: "Zeta", score: 0)])
+        #expect(try app.queue() == [8, 7, 6, 5, 4, 9] && app.queue(.held) == [3, 2, 1])
         let jobs = try store.stats().jobs
-        #expect(jobs.toApply == 0 && jobs.toReview == 3 && jobs.held == 3 && jobs.foundThisWeek == 6)
+        #expect(jobs.toApply == 0 && jobs.toReview == 6 && jobs.held == 3 && jobs.foundThisWeek == 9)
         // A rejected job makes room, and an accepted one keeps its place, also after applying.
-        try store.judge(app.id(5), accept: false, by: .agent, reason: "No")
-        #expect(try app.queue() == [4, 3, 9])
-        try store.judge(app.id(4), accept: true, by: .agent, reason: "Yes", rank: 1)
-        #expect(try app.queue() == [3, 9])
-        let application = try store.addApplication(job: app.id(4))
-        #expect(try app.queue() == [3, 9])
+        try store.judge(app.id(8), accept: false, by: .agent, reason: "No")
+        #expect(try app.queue() == [7, 6, 5, 4, 3, 9])
+        try store.judge(app.id(7), accept: true, by: .agent, reason: "Yes", rank: 1)
+        #expect(try app.queue() == [6, 5, 4, 3, 9])
+        let application = try store.addApplication(job: app.id(7))
+        #expect(try app.queue() == [6, 5, 4, 3, 9])
         try store.changeApplication(application.id, appliedAt: date("2026-01-01"))
-        #expect(try app.queue() == [3, 2, 9])
+        #expect(try app.queue() == [6, 5, 4, 3, 2, 9])
     }
 
     @Test func theQueueWeighsScorePlaceAndAge() throws {

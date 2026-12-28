@@ -299,20 +299,20 @@ def queue(client, status="new"):
     return [int(j["url"].rsplit("/", 1)[1]) for j in client.get("/api/jobs", params={"status": status}).json()["items"]]
 
 
-def test_only_two_jobs_per_company_are_in_play(client):
-    store.save_postings([posting(n, score=n) for n in range(1, 6)] + [posting(9, company="Zeta", score=0)], None)
-    assert (queue(client), queue(client, "held")) == ([5, 4, 9], [3, 2, 1])
-    assert client.get("/api/stats").json()["jobs"] | {"read": 0} == {"to_apply": 0, "to_review": 3, "held": 3, "found_this_week": 6, "read": 0}
+def test_only_five_jobs_per_company_are_in_play(client):
+    store.save_postings([posting(n, score=n) for n in range(1, 9)] + [posting(9, company="Zeta", score=0)], None)
+    assert (queue(client), queue(client, "held")) == ([8, 7, 6, 5, 4, 9], [3, 2, 1])
+    assert client.get("/api/stats").json()["jobs"] | {"read": 0} == {"to_apply": 0, "to_review": 6, "held": 3, "found_this_week": 9, "read": 0}
     ids = {int(j["url"].rsplit("/", 1)[1]): j["id"] for j in client.get("/api/jobs?status=all").json()["items"]}
     # A rejected job makes room, and an accepted one keeps its place, also after applying.
-    store.judge_job(ids[5], False, "agent", "No")
-    assert queue(client) == [4, 3, 9]
-    store.judge_job(ids[4], True, "agent", "Yes", 1)
-    assert queue(client) == [3, 9]
-    application = client.post("/api/applications", json={"job_id": ids[4]}).json()
-    assert queue(client) == [3, 9]
+    store.judge_job(ids[8], False, "agent", "No")
+    assert queue(client) == [7, 6, 5, 4, 3, 9]
+    store.judge_job(ids[7], True, "agent", "Yes", 1)
+    assert queue(client) == [6, 5, 4, 3, 9]
+    application = client.post("/api/applications", json={"job_id": ids[7]}).json()
+    assert queue(client) == [6, 5, 4, 3, 9]
     client.patch(f"/api/applications/{application['id']}", json={"applied_at": "2026-01-01T00:00:00Z"})
-    assert queue(client) == [3, 2, 9]
+    assert queue(client) == [6, 5, 4, 3, 2, 9]
 
 
 def test_the_queue_weighs_score_place_and_age(client):

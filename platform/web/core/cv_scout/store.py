@@ -325,7 +325,7 @@ _BEST_FIRST = f"j.rank NULLS LAST, {_SCORE} DESC, j.posted_at DESC NULLS LAST, j
 
 # Employers cap how many applications they take from one person, and a few post hundreds of jobs. So only this many jobs of
 # a company are in play at a time. The rest are held, and move up by themselves when one is rejected or a month has passed.
-PER_COMPANY = 2
+PER_COMPANY = 5
 _TO_REVIEW = "j.status = 'new' AND j.closed_at IS NULL AND a.id IS NULL"
 _IN_TURN = f"""j.id IN (
   SELECT t.id FROM (
