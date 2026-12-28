@@ -15,11 +15,9 @@ public sealed class Finder
     private static readonly TimeSpan oldest = TimeSpan.FromDays(30);
     private static readonly TimeSpan searchInterval = TimeSpan.FromDays(30);
 
-    /// <summary>How often a site is read.</summary>
-    public static readonly TimeSpan Interval = TimeSpan.FromHours(6);
-
     private readonly Store store;
     private readonly string? companies;
+    private readonly TimeSpan interval;
     private readonly Web web;
     private readonly Action<string> report;
     private readonly Clock clock;
@@ -33,12 +31,13 @@ public sealed class Finder
     private readonly ConcurrentDictionary<long, int> refusals = new();
 
     /// <param name="companies">The table of company boards that comes with the app.</param>
+    /// <param name="interval">How long after a site was read it's read again.</param>
     /// <param name="report">What it did, for the log. Never the names of sites or jobs, because those say something about the user.</param>
-    public Finder(Store store, string? companies, Action<string> report) : this(store, companies, Web.Live(), report, Clock.Real) { }
+    public Finder(Store store, string? companies, TimeSpan interval, Action<string> report) : this(store, companies, interval, Web.Live(), report, Clock.Real) { }
 
-    internal Finder(Store store, string? companies, Web web, Action<string> report, Clock clock)
+    internal Finder(Store store, string? companies, TimeSpan interval, Web web, Action<string> report, Clock clock)
     {
-        (this.store, this.companies, this.web, this.report, this.clock) = (store, companies, web, report, clock);
+        (this.store, this.companies, this.interval, this.web, this.report, this.clock) = (store, companies, interval, web, report, clock);
         paces = new(clock);
     }
 
@@ -83,7 +82,7 @@ public sealed class Finder
     /// <summary>Reads some of the sources that are due, those the user chose first. Returns how many.</summary>
     internal async Task<int> ReadSources(Kind kind, CancellationToken stop = default)
     {
-        var work = store.DueSources(SourceReader.Finder, Interval);
+        var work = store.DueSources(SourceReader.Finder, interval);
         var due = work.Items.Where(source => Feeds.Slow.Contains(source.Feed) == (kind == Kind.Slow)).Take(kind.Helping).ToList();
         if (due.Count == 0) return 0;
         var filter = new Filter(store.Profile());

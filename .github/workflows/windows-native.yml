@@ -1,0 +1,70 @@
+# Builds and tests the native Windows app in platform/windows/, and publishes it as a release each time a change to it is merged into main.
+# The portable version stays the latest release on GitHub, because that is where it looks for its updates.
+name: Native Windows app
+
+on:
+  push:
+    branches: [main]
+    paths: ["platform/windows/**", "shared/mcp.json", "shared/companies.csv", "shared/icon.png", "shared/fonts/**", "docs/**", "instructions/**"]
+  pull_request:
+    paths: ["platform/windows/**", "shared/**", "docs/**", "instructions/**", ".github/workflows/windows-native.yml"]
+
+concurrency:
+  group: windows-native-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: platform/windows
+    env:
+      VERSION: 0.3.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test everything but the window
+        run: dotnet test --project tests
+      - name: Build the app and its installer
+        run: ./build.ps1 $env:VERSION
+      - name: Open the app and check that it works
+        run: ./smoke_test.ps1
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: native-windows-app
+          path: platform/windows/dist/CV-Scout-Setup.exe
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-pictures
+          path: platform/windows/dist/pictures/*.png
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: 0.3.${{ github.run_number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-windows-app
+      - name: Publish
+        run: >
+          gh release create "windows-v$VERSION" CV-Scout-Setup.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "CV Scout $VERSION for Windows" --latest=false --prerelease --generate-notes

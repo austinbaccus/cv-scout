@@ -214,7 +214,7 @@ public sealed partial class Store
     }
 
     /// <summary>Writes next to the place first, so that a file is never there half finished.</summary>
-    internal static void WriteWhole(string path, Action<FileStream> write)
+    public static void WriteWhole(string path, Action<FileStream> write)
     {
         var part = $"{path}.{Guid.NewGuid():N}.part";
         try

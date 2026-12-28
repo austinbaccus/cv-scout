@@ -22,7 +22,7 @@ public class FinderTests
             string? table = null;
             if (companies is not null) File.WriteAllText(table = Path.Combine(Folder, "companies.csv"), $"feed,board,name,industry\n{companies}");
             Web = new(answer);
-            Finder = new(Store, table, Web.Web, Log.Enqueue, new PretendClock().Clock);
+            Finder = new(Store, table, TimeSpan.FromHours(6), Web.Web, Log.Enqueue, new PretendClock().Clock);
         }
 
         public Store Store => installation.Store;

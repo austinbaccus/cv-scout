@@ -3,3 +3,5 @@ obj/
 dist/
 .vs/
 *.user
+# What building on Linux leaves behind.
+.mono/
