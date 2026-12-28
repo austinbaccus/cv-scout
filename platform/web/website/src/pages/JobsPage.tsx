@@ -38,7 +38,7 @@ const TABS: { id: JobList; label: string }[] = [
 
 const EMPTY: Record<JobList, string> = {
   new: "Every job found so far has been reviewed.",
-  held: "Nothing is held back. “To review” shows five jobs per company, and any others wait here until it’s their turn.",
+  held: "Nothing is held back. “To review” shows twelve jobs per company, and any others wait here until it’s their turn.",
   accepted: "Nothing here yet. Jobs that you or an agent pick, and jobs with a resume, wait here until you apply.",
   rejected: "No jobs here.",
 };

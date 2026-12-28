@@ -107,20 +107,20 @@ struct JobTests {
         #expect(try store.knownURLs(["https://x.com/1?utm_source=a", "https://x.com/9", "nonsense"]) == ["https://x.com/1?utm_source=a"])
     }
 
-    @Test func onlyFiveJobsPerCompanyAreInPlay() throws {
-        try store.savePostings((1...8).map { posting($0, company: $0 == 1 ? "ACME" : "Acme", score: $0) } + [posting(9, company: "Zeta", score: 0)])
-        #expect(try app.queue() == [8, 7, 6, 5, 4, 9] && app.queue(.held) == [3, 2, 1])
+    @Test func onlyTwelveJobsPerCompanyAreInPlay() throws {
+        try store.savePostings((1...15).map { posting($0, company: $0 == 1 ? "ACME" : "Acme", score: $0) } + [posting(99, company: "Zeta", score: 0)])
+        #expect(try app.queue() == Array((4...15).reversed()) + [99] && app.queue(.held) == [3, 2, 1])
         let jobs = try store.stats().jobs
-        #expect(jobs.toApply == 0 && jobs.toReview == 6 && jobs.held == 3 && jobs.foundThisWeek == 9)
+        #expect(jobs.toApply == 0 && jobs.toReview == 13 && jobs.held == 3 && jobs.foundThisWeek == 16)
         // A rejected job makes room, and an accepted one keeps its place, also after applying.
-        try store.judge(app.id(8), accept: false, by: .agent, reason: "No")
-        #expect(try app.queue() == [7, 6, 5, 4, 3, 9])
-        try store.judge(app.id(7), accept: true, by: .agent, reason: "Yes", rank: 1)
-        #expect(try app.queue() == [6, 5, 4, 3, 9])
-        let application = try store.addApplication(job: app.id(7))
-        #expect(try app.queue() == [6, 5, 4, 3, 9])
+        try store.judge(app.id(15), accept: false, by: .agent, reason: "No")
+        #expect(try app.queue() == Array((3...14).reversed()) + [99])
+        try store.judge(app.id(14), accept: true, by: .agent, reason: "Yes", rank: 1)
+        #expect(try app.queue() == Array((3...13).reversed()) + [99])
+        let application = try store.addApplication(job: app.id(14))
+        #expect(try app.queue() == Array((3...13).reversed()) + [99])
         try store.changeApplication(application.id, appliedAt: date("2026-01-01"))
-        #expect(try app.queue() == [6, 5, 4, 3, 2, 9])
+        #expect(try app.queue() == Array((2...13).reversed()) + [99])
     }
 
     @Test func theQueueWeighsScorePlaceAndAge() throws {

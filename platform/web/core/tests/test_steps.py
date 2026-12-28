@@ -196,14 +196,14 @@ def test_a_job_needs_no_decision_or_rating_to_be_sent(client):
 
 
 def test_resumes_are_made_for_the_best_fit_first(client):
-    store.save_postings([posting(n, company=f"Company {n}") for n in range(1, 9)] + [posting(n, company="Big") for n in range(11, 17)], None)
+    store.save_postings([posting(n, company=f"Company {n}") for n in range(1, 9)] + [posting(n, company="Big") for n in range(11, 24)], None)
     ids = {int(j["url"].split("/")[-1]): j["id"] for j in store.list_jobs("all")["items"]}
     for n, fit in ((1, 3), (2, 5), (3, 2), (4, 4), (5, 1), (6, 5), (7, 4)):
         store.rate_job(ids[n], fit, "agent", "x")
     store.judge_job(ids[5], True, "user")
     store.judge_job(ids[2], True, "agent", "Fits", 4)
     store.judge_job(ids[6], False, "user")
-    assert needing(client, "resume") == [ids[n] for n in (5, 2, 7, 4, 1, 16, 15, 14, 13, 12, 8)]
+    assert needing(client, "resume") == [ids[n] for n in (5, 2, 7, 4, 1, *range(23, 11, -1), 8)]
     assert call(client, "save_resume", job_id=ids[6], resume=RESUME)[1]
     call(client, "save_resume", job_id=ids[3], resume=RESUME)
     [request] = client.get("/api/resume-requests").json()

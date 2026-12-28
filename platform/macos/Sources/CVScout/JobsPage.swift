@@ -254,7 +254,7 @@ private struct StageJobs: View {
         if !browser.search.isEmpty || browser.remote != nil { return "No job matches that search and filter." }
         return switch browser.list {
         case .new: "Nothing to review here."
-        case .held: "Nothing is held back here. “To review” shows five jobs per company, and any others are held until it’s their turn."
+        case .held: "Nothing is held back here. “To review” shows twelve jobs per company, and any others are held until it’s their turn."
         case .accepted: "None of the jobs here have been picked yet."
         case .rejected, .all: stage.whenEmpty
         }
