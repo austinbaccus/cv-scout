@@ -58,7 +58,11 @@ public sealed class Installation : TimeProvider, IDisposable
     public void Dispose()
     {
         Store.Dispose();
-        Directory.Delete(Folder, recursive: true);
+        // On Windows a virus scanner can still be looking at a file that was just written.
+        for (var tries = 1; Directory.Exists(Folder); tries++)
+        {
+            try { Directory.Delete(Folder, recursive: true); } catch (IOException) when (tries < 20) { Thread.Sleep(100); }
+        }
     }
 
     public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + ahead;
