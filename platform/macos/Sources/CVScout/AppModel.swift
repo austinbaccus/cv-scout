@@ -42,7 +42,7 @@ enum DataFolder {
 
     static let fonts: URL = {
         let built = shipped.appending(path: "Fonts")
-        return FileManager.default.fileExists(atPath: built.path) ? built : shipped.appending(path: "platform/macos/Fonts")
+        return FileManager.default.fileExists(atPath: built.path) ? built : shipped.appending(path: "shared/fonts")
     }()
 
     /// What agents are told about each tool.

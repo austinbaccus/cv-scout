@@ -10,7 +10,8 @@ rm -rf dist
 app="dist/CV Scout Preview.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/docs"
 cp "$(swift build -c release --arch arm64 --show-bin-path)/CVScout" "$app/Contents/MacOS/CVScout"
-cp -R Fonts ../../instructions "$app/Contents/Resources/"
+cp -R ../../instructions "$app/Contents/Resources/"
+cp -R ../../shared/fonts "$app/Contents/Resources/Fonts"
 cp ../../shared/companies.csv ../../shared/mcp.json "$app/Contents/Resources/"
 cp ../../docs/*.md "$app/Contents/Resources/docs/"
 

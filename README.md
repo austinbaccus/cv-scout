@@ -128,7 +128,7 @@ Code that belongs to one platform is in `platform/`, and what every platform use
 | [`platform/macos/`](platform/macos) | The [native Mac app](#the-native-mac-app), in Swift |
 | [`instructions/`](instructions) | What agents are told to do in each step |
 | [`docs/`](docs) | How it works, and the templates of your documents, which the apps include |
-| [`shared/`](shared) | The company list, the icon, what agents are told about each tool, and examples that all platforms must agree on |
+| [`shared/`](shared) | The company list, the icon, the fonts of the native apps, what agents are told about each tool, and examples that all platforms must agree on |
 
 A new platform gets its own folder in `platform/`. It takes what it needs from the last three, never from another platform.
 

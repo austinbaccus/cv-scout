@@ -134,7 +134,7 @@ struct ResumeTests {
         let job = try store.judge(try store.jobs(JobQuery(.new)).items[0].id, accept: true, by: .user)
         try store.saveResume(job: job.id, content: content)
         #if canImport(CoreText)
-        let maker = try ResumeMaker(store: store, fonts: repository.appending(path: "platform/macos/Fonts"))
+        let maker = try ResumeMaker(store: store, fonts: repository.appending(path: "shared/fonts"))
         #else
         let maker = ResumeMaker(store: store, typesetter: PretendTypesetter()) { layout, _ in
             Data("%PDF \(layout.texts.flatMap(\.runs).map(\.text).joined(separator: "\n"))".utf8)
@@ -198,7 +198,7 @@ struct ResumeTests {
 
     #if canImport(CoreText)
     @Test func aMacDrawsWhatThePortableVersionDraws() throws {
-        let printer = try Printer(fonts: repository.appending(path: "platform/macos/Fonts"))
+        let printer = try Printer(fonts: repository.appending(path: "shared/fonts"))
         for item in cases.pages {
             let layout = Layout(item.page, printer)
             #expect(layout.fill == item.fill, "\(item.name)")
@@ -214,7 +214,7 @@ struct ResumeTests {
     }
 
     @Test func thePDFHasATitleAnAuthorAndLinks() throws {
-        let printer = try Printer(fonts: repository.appending(path: "platform/macos/Fonts"))
+        let printer = try Printer(fonts: repository.appending(path: "shared/fonts"))
         let page = cases.pages[3].page
         let pdf = try printer.pdf(Layout(page, printer), page)
         if let folder = ProcessInfo.processInfo.environment["PICTURES"] {

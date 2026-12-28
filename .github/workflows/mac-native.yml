@@ -5,7 +5,7 @@ name: Native Mac app
 on:
   push:
     branches: [main]
-    paths: ["platform/macos/**", "shared/mcp.json", "shared/companies.csv", "shared/icon.png", "docs/**", "instructions/**"]
+    paths: ["platform/macos/**", "shared/mcp.json", "shared/companies.csv", "shared/icon.png", "shared/fonts/**", "docs/**", "instructions/**"]
   pull_request:
     paths: ["platform/macos/**", "shared/**", "docs/**", "instructions/**", ".github/workflows/mac-native.yml"]
 
