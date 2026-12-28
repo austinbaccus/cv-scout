@@ -6,7 +6,6 @@ struct JobsPage: View {
     let store: Store
     @State private var browser = JobBrowser()
     @State private var counts = Live<[JobStage: Int]>()
-    @State private var isAdding = false
 
     var body: some View {
         GeometryReader { page in
@@ -19,7 +18,6 @@ struct JobsPage: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: browser.stage == nil ? .infinity : min(max(240, page.size.height * 0.36), 340))
-                .overlay(alignment: .topLeading) { addButton.padding(12) }
                 if let stage = browser.stage {
                     Rectangle().fill(Color.hairline).frame(height: 1)
                     StageJobs(store: store, stage: stage, browser: $browser).frame(maxHeight: .infinity)
@@ -27,17 +25,6 @@ struct JobsPage: View {
             }
         }
         .task { await counts.follow(store) { db in try store.jobsPerStage(db) } }
-        // Nobody has rated a job that was just added.
-        .sheet(isPresented: $isAdding) { AddJob(store: store) { browser.open(.found) } }
-    }
-
-    /// Above an open list, the circles leave room for little more than an icon.
-    @ViewBuilder private var addButton: some View {
-        if browser.stage == nil {
-            Button("Add a job") { isAdding = true }.buttonStyle(.scout)
-        } else {
-            IconButton("plus", "Add a job", "Add a job") { isAdding = true }
-        }
     }
 }
 
@@ -50,12 +37,13 @@ private struct StageJobs: View {
     @Binding var browser: JobBrowser
     @State private var live = Live<JobPage>()
     @State private var work = Action()
+    @State private var isAdding = false
 
     var body: some View {
         GeometryReader { page in
             let width = max(520, page.size.width * 0.62)
             HStack(spacing: 0) {
-                list.frame(width: width)
+                list(width).frame(width: width)
                 Rectangle().fill(Color.hairline).frame(width: 1)
                 Group {
                     if let job = browser.current { JobView(store: store, id: job.id, isNarrow: page.size.width - width < 480) { browser.leave(job.id) }.id(job.id) }
@@ -66,12 +54,13 @@ private struct StageJobs: View {
         .task(id: browser.query) { [query = browser.query] in await live.follow(store) { db in try store.jobs(db, query) } }
         .onChange(of: live.value) { if let page = live.value { browser.show(page) } }
         .onPageKey(press)
+        .sheet(isPresented: $isAdding) { AddJob(store: store) { browser.open(.found) } }
     }
 
-    private var list: some View {
+    private func list(_ width: CGFloat) -> some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                toolbar
+                toolbar(width)
                 if let problem = work.problem ?? live.problem { ProblemText(text: problem) }
             }
             .padding(.horizontal, 20).padding(.vertical, 12)
@@ -86,7 +75,7 @@ private struct StageJobs: View {
         }
     }
 
-    private var toolbar: some View {
+    private func toolbar(_ width: CGFloat) -> some View {
         HStack(spacing: 8) {
             SearchField(text: $browser.search).onSubmit { stopTyping() }
             if stage.isBeforeResume {
@@ -95,6 +84,14 @@ private struct StageJobs: View {
                     [(.all, "All"), (.new, "To review"), (.held, "Held"), (.accepted, "Interested")])
             }
             ScoutPicker("Remote", $browser.remote, [(nil, "Remote or not"), (true, "Remote: yes"), (false, "Remote: no")])
+            // Nobody has rated a job that was just added, so that's where it shows up.
+            if stage == .found {
+                if width > 640 {
+                    Button("Add a job") { isAdding = true }.buttonStyle(.scout).fixedSize()
+                } else {
+                    IconButton("plus", "Add a job", "Add a job") { isAdding = true }
+                }
+            }
             IconButton("xmark", "Close the list", "Close the list") { close() }
         }
     }
