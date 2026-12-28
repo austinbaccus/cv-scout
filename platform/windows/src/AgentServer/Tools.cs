@@ -21,7 +21,8 @@ internal sealed class Tools
     private static readonly string[] textFiles = [".md", ".txt", ".typ", ".json", ".html"];
 
     /// <param name="Host">How the agent reached this server, for links that work from where it is.</param>
-    private sealed record Request(Arguments Given, string Host)
+    /// <param name="IsHere">Whether the agent runs on this computer.</param>
+    private sealed record Request(Arguments Given, string Host, bool IsHere)
     {
         public long Job => Given.Get<long>("job_id");
         public string? Text(string name) => Given.Find<string>(name);
@@ -29,12 +30,15 @@ internal sealed class Tools
 
     private readonly Dictionary<string, Func<Request, JsonNode?>> answers;
 
-    public Tools(Store store, Catalog catalog)
+    private readonly EmailGuard? emailGuard;
+
+    /// <param name="emailGuard">For Claude Code on this computer.</param>
+    public Tools(Store store, Catalog catalog, EmailGuard? emailGuard = null)
     {
-        (Store, Catalog) = (store, catalog);
+        (Store, Catalog, this.emailGuard) = (store, catalog, emailGuard);
         answers = new()
         {
-            ["get_instructions"] = request => Instructions(request.Given.Get<string>("command")),
+            ["get_instructions"] = request => Instructions(request.Given.Get<string>("command"), request.IsHere),
 
             // Finding jobs
             ["list_sources"] = request => Counted(store.SearchSources(request.Given.Get<string>("query"), request.Given.Get<int>("limit"))),
@@ -139,10 +143,10 @@ internal sealed class Tools
     public Store Store { get; }
     public Catalog Catalog { get; }
 
-    public async Task<CallToolResult> Call(string name, IEnumerable<KeyValuePair<string, JsonElement>>? given, string host)
+    public async Task<CallToolResult> Call(string name, IEnumerable<KeyValuePair<string, JsonElement>>? given, string host, bool isHere = false)
     {
         var tool = Catalog.Tools.FirstOrDefault(tool => tool.Name == name) ?? throw new McpProtocolException("There is no tool with that name", McpErrorCode.InvalidParams);
-        var request = new Request(new(given, tool), host);
+        var request = new Request(new(given, tool), host, isHere);
         return name switch
         {
             ResumeFile => ResumeOf(request.Job),
@@ -151,7 +155,33 @@ internal sealed class Tools
         };
     }
 
-    public string Instructions(string command) => OldName + Catalog.Wording(Store.Instructions(command).Text);
+    public string Instructions(string name, bool isHere)
+    {
+        var command = Store.Instructions(name);
+        return OldName + Catalog.Wording(command.Text) + (command.Name == "check-email" && isHere && NeedsEmailWarning() ? EmailWarning : "");
+    }
+
+    /// <summary>For when nothing but the instructions keeps agents from sending email.</summary>
+    private const string EmailWarning = """
+
+
+        ## The email guardrail is off
+
+        If you are Claude Code: its settings on this computer don't block sending email. End your report with that, also when there was no news, and say that the switch
+        "Never let agents send email" in CV Scout's settings blocks it. Don't change those settings yourself.
+        """;
+
+    private bool NeedsEmailWarning()
+    {
+        try
+        {
+            return emailGuard is { IsPossible: true, IsOn: false };
+        }
+        catch (Exception error) when (error is Problem or IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
 
     private async Task<JsonNode> Prepare(Request request) => Record(await Store.SaveDraft(
         request.Job, request.Given.Get<string>("form_url"), request.Given.Get<Items<FormAnswer>>("answers"), request.Given.Get<Items<MissingAnswer>>("missing"),

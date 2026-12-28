@@ -35,6 +35,7 @@ struct MCPPage: View {
                 if let note = harness.note { Banner(note) }
                 if let guide = harness.guide { OutsideButton("Official Guide", guide) }
             }
+            part("Email") { EmailSwitch(store: store) }
             part("Set Up") {
                 Text(
                     missing.value?.isEmpty == true

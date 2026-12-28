@@ -34,7 +34,7 @@ public final class AgentServer: Sendable {
         store: Store, catalog: URL, version: String, settings: Settings = Settings(), claude: URL? = nil,
         report: @escaping @Sendable (String, any Error) -> Void = { _, _ in }
     ) async throws {
-        let tools = Tools(store: store, catalog: try Catalog(catalog))
+        let tools = Tools(store: store, catalog: try Catalog(catalog), emailGuard: try claude.map { try EmailGuard(store: store, claude: $0) })
         server = Server(
             name: "cv-scout", version: version, instructions: tools.catalog.instructions, capabilities: .init(prompts: .init(), tools: .init()))
         // The web server checks Host and Origin, for every address.
@@ -45,7 +45,7 @@ public final class AgentServer: Sendable {
         let addCommands: @Sendable (HTTPRequest?) -> Bool = { request in
             guard let claude, request?.value(forHeader: sameComputerHeader) != nil else { return false }
             do {
-                return try CommandSkill.add(try store.instructions(), to: claude)
+                return try CommandSkill.add(try store.instructions(), blocked: try store.blockedEmailTools(), to: claude)
             } catch {
                 report("The slash commands couldn't be added to Claude Code", error)
                 return false
@@ -57,7 +57,8 @@ public final class AgentServer: Sendable {
         }
         await server.setHandler(for: CallTool.self) { call, context in
             do {
-                return try await tools.call(call.name, call.arguments, host: context.httpRequest?.value(forHeader: "Host") ?? "localhost:8080")
+                return try await tools.call(call.name, call.arguments, host: context.httpRequest?.value(forHeader: "Host") ?? "localhost:8080",
+                    isHere: context.httpRequest?.value(forHeader: sameComputerHeader) != nil)
             } catch let problem as Problem {
                 return .error(problem.localizedDescription)
             } catch let error as MCPError {
@@ -76,9 +77,10 @@ public final class AgentServer: Sendable {
             }
             return .init(prompts: commands.map { Prompt(name: Instructions.prefix + $0.name, description: $0.description, arguments: []) })
         }
-        await server.setHandler(for: GetPrompt.self) { prompt, _ in
+        await server.setHandler(for: GetPrompt.self) { prompt, context in
             do {
-                return .init(messages: [.user(.text(try tools.instructions(prompt.name)))], description: try store.instructions(named: prompt.name).description)
+                let text = try tools.instructions(prompt.name, isHere: context.httpRequest?.value(forHeader: sameComputerHeader) != nil)
+                return .init(messages: [.user(.text(text))], description: try store.instructions(named: prompt.name).description)
             } catch let problem as Problem {
                 throw MCPError.invalidParams(problem.localizedDescription)
             }

@@ -11,6 +11,9 @@ public sealed record AppFolders(string Data, string Shipped)
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CV Scout"),
         AppContext.BaseDirectory);
 
+    /// <summary>Claude Code's own folder, for its slash commands and settings.</summary>
+    public static string Claude { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+
     public string Settings => Path.Combine(Data, "settings.json");
     public string Log => Path.Combine(Data, "logs", "app.log");
     public string Update => Path.Combine(Data, "update");

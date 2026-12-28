@@ -94,6 +94,8 @@ The core enforces these, whatever an agent does through MCP:
 - A verdict covers one version of a resume. One that was prepared before there was a screening goes on without it.
 - An approved application is handed out once. If its result is unknown, or the agent stopped for 30 minutes, it isn't handed out again until you have checked.
 
+Email is the other thing agents must not send. [`instructions/blocked-email-tools.txt`](../instructions/blocked-email-tools.txt) lists the tools to block as Claude Code's permission rules, one on each line. They go into each `/cv-…` command as `disallowed-tools`, and into `permissions.deny` of Claude Code's settings when the user turns on "Never let agents send email" (`EmailGuard` in the native apps). The Gmail connector is called `claude_ai_Gmail` in a terminal, but [an id such as `00f86eb0-3a3c-…`](https://github.com/anthropics/claude-code/issues/92787) in Claude Desktop, so there are rules for both. An id doesn't say which connector it is, so those rules name exact tools, and also block a tool called `send_message` or `reply` of another connector there. Add new tools of the Gmail connector to the list.
+
 The portable version has no screening: a finished resume is ready there. [`shared/cases/screenings.json`](../shared/cases/screenings.json) has the examples that the native apps must agree on.
 
 There is no login, so a program on the network that calls the website's API directly could still approve something. The instructions forbid that.

@@ -92,8 +92,8 @@ struct Router: Sendable {
     }
 
     private func skill(_ name: String) -> HTTPResponse {
-        guard let command = try? store.instructions(named: name) else { return .detail("No such command", status: 404) }
-        return .data(Data(CommandSkill.text(command).utf8), headers: ["Content-Type": "text/markdown; charset=utf-8"])
+        guard let command = try? store.instructions(named: name), let blocked = try? store.blockedEmailTools() else { return .detail("No such command", status: 404) }
+        return .data(Data(CommandSkill.text(command, blocked: blocked).utf8), headers: ["Content-Type": "text/markdown; charset=utf-8"])
     }
 
     private func resume(_ name: String) -> HTTPResponse {

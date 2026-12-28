@@ -1,4 +1,5 @@
 using System.Globalization;
+using CVScout.AgentServer;
 using Windows.System;
 
 namespace CVScout.Desktop;
@@ -12,7 +13,7 @@ internal sealed partial class SettingsPage : Grid
     public SettingsPage(AppModel app)
     {
         (this.app, reading) = (app, new(app));
-        var page = Ui.Column(24, new AllData(app, Read), reading.Problem, storage, new AgentsAndFinder(app), About()).Inset(24);
+        var page = Ui.Column(24, new AllData(app, Read), reading.Problem, storage, new AgentsAndFinder(app), new EmailPanel(app), About()).Inset(24);
         page.MaxWidth = 1440;
         Children.Add(Ui.Scrolling(page));
         Read();
@@ -66,6 +67,35 @@ internal sealed partial class AgentsAndFinder : Grid
             Ui.Row(16, Fields.Labeled("Port", port, text => port = text).Wide(110), extraNames,
                 Fields.Labeled("Read each site again after", new Picker<int>("Read each site again after", hours, AppSettings.Intervals.Select(value => (value, value.Of("hour"))), value => hours = value))),
             problem, Ui.Across(8, ("auto", Ui.Button("Save", Save)), ("*", state)))));
+    }
+}
+
+/// <summary>Keeps Claude Code from sending email, for as long as the user wants.</summary>
+internal sealed partial class EmailPanel : Grid
+{
+    public EmailPanel(AppModel app)
+    {
+        var work = new Work(app);
+        var place = new Grid();
+        var note = Ui.Note("");
+
+        async void Show(bool? turned)
+        {
+            var (isRead, state) = await work.Run(store =>
+            {
+                var guard = new EmailGuard(store, AppFolders.Claude);
+                if (turned is { } on) guard.Turn(on);
+                return (guard.IsPossible, IsOn: guard.IsPossible && guard.IsOn);
+            });
+            // After a problem, the box goes back to how it was.
+            var isOn = isRead ? state.IsOn : turned == false;
+            place.Only(Fields.Check("Never let agents send email", isOn, value => Show(value)).Enabled(!isRead || state.IsPossible));
+            note.Text = isRead && !state.IsPossible
+                ? "Claude Code hasn’t been used on this computer yet."
+                : @"Takes away the Gmail tools that send, reply, forward, write drafts, delete or sort email. Agents can still read it. This adds rules to .claude\settings.json in your user folder, so it covers everything you do in Claude Code, also in the Code tab of Claude Desktop. It doesn’t cover Cowork, chats or other harnesses. Turn it off to take the rules out again.";
+        }
+        Children.Add(Ui.Panel(Ui.Column(20, Ui.Heading("Email"), work.Guard(place), note, work.Problem)));
+        Loaded += (_, _) => Show(null);
     }
 }
 

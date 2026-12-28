@@ -207,6 +207,11 @@ extension Store {
         }.sorted { ($0.order, $0.name) < ($1.order, $1.name) }
     }
 
+    /// Claude Code's names for the tools that send or change email, with * for any text.
+    public func blockedEmailTools() throws -> [String] {
+        try String(contentsOf: folders.shared.appending(path: "instructions/blocked-email-tools.txt"), encoding: .utf8).split(whereSeparator: \.isNewline).map(String.init)
+    }
+
     /// "/cv-rate-jobs" works like "rate-jobs".
     public func instructions(named name: String) throws -> Instructions {
         let all = try instructions()

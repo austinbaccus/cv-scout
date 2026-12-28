@@ -874,10 +874,13 @@ def command_skill(name: str) -> str:
     It only points to the instructions, so it stays right when they change.
     """
     command = _find_instructions(name)
+    # Claude Code takes these away while the command runs, so an agent can read email but not send any.
+    blocked = ", ".join((config.INSTRUCTIONS_DIR / "blocked-email-tools.txt").read_text().split())
     return f"""\
 ---
 name: {COMMAND_PREFIX}{command["name"]}
 description: {json.dumps("CV Scout: " + command["description"], ensure_ascii=False)}
+disallowed-tools: "{blocked}"
 ---
 
 Call `get_instructions("{command["name"]}")` on the `cv-scout` MCP server and follow what it returns. The server may be connected under its old name, `career-blops`.
@@ -887,19 +890,26 @@ If you can't reach it, tell the user to open the CV Scout app and check the conn
 
 
 def add_slash_commands() -> bool:
-    """Save every command for Claude Code on this computer, and whether they are there now. Files that exist stay as they are."""
+    """Save every command for Claude Code on this computer, and whether they are there now. Files that the user changed stay as they are."""
     if not config.CLAUDE_DIR or not config.CLAUDE_DIR.is_dir():
         return False
     try:
         for command in list_instructions():
             file = config.CLAUDE_DIR / "skills" / f"{COMMAND_PREFIX}{command['name']}" / "SKILL.md"
-            if not file.exists():
+            text = command_skill(command["name"])
+            old = file.read_text() if file.exists() else None
+            if old is None or (old != text and _unchanging(old) == _unchanging(text)):
                 file.parent.mkdir(parents=True, exist_ok=True)
-                file.write_text(command_skill(command["name"]))
+                file.write_text(text)
     except OSError:
         log.exception("The slash commands couldn't be added to Claude Code")
         return False
     return True
+
+
+def _unchanging(skill: str) -> list[str]:
+    """The lines that are the same in every version of CV Scout. A file where they differ is the user's own."""
+    return [line for line in skill.split("\n") if not line.startswith(('description: "CV Scout: ', 'disallowed-tools: "mcp__'))]
 
 
 def _find_instructions(name: str) -> dict:

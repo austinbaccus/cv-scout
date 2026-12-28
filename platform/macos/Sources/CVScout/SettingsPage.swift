@@ -1,3 +1,4 @@
+import AgentServer
 import CVScoutCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -9,7 +10,7 @@ struct SettingsWindow: View {
     var body: some View {
         if case .ready(let store) = model.state {
             TabView(selection: $pane) {
-                Tab("General", systemImage: "gearshape", value: "general") { GeneralSettings() }
+                Tab("General", systemImage: "gearshape", value: "general") { GeneralSettings(store: store) }
                 Tab("Data", systemImage: "externaldrive", value: "data") { DataSettings(store: store) }
             }
             .frame(width: 580)
@@ -41,6 +42,7 @@ private struct DataSettings: View {
 
 /// Who can connect, and how often the finder looks.
 private struct GeneralSettings: View {
+    let store: Store
     @Environment(AppModel.self) private var model
     @State private var port = String(ServerSettings.current.port)
     @State private var isOpenToNetwork = ServerSettings.current.isOpenToNetwork
@@ -73,6 +75,7 @@ private struct GeneralSettings: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
+            Section("Email") { EmailSwitch(store: store) }
             Section { LabeledContent("Version", value: AppVersion.current) }
         }
         .formStyle(.grouped).fixedSize(horizontal: false, vertical: true)
@@ -102,6 +105,53 @@ private struct GeneralSettings: View {
         ServerSettings.save(.init(port: port, isOpenToNetwork: isOpenToNetwork, allowedHosts: Set(names)))
         FinderSettings.hours = hours
         model.applySettings()
+    }
+}
+
+/// Keeps Claude Code from sending email, for as long as the user wants.
+struct EmailSwitch: View {
+    private struct Status: Sendable { let isPossible, isOn: Bool }
+
+    let store: Store
+    @State private var status: Status?
+    @State private var work = Action()
+
+    var body: some View {
+        Toggle(isOn: Binding { status?.isOn == true } set: { turn(on: $0) }) {
+            Text("Never let agents send email")
+            Text(
+                status?.isPossible == false
+                    ? "Claude Code hasn’t been used on this Mac yet."
+                    : """
+                    Takes away the Gmail tools that send, reply, forward, write drafts, delete or sort email. Agents can still read it. This adds \
+                    rules to ~/.claude/settings.json, so it covers everything you do in Claude Code, also in the Code tab of Claude Desktop. It \
+                    doesn’t cover Cowork, chats or other harnesses. Turn it off to take the rules out again.
+                    """)
+        }
+        .disabled(status?.isPossible != true || work.isBusy)
+        .task { await read() }
+        // The file may have been changed elsewhere, also from the other place with this switch.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in Task { await read() } }
+        if let problem = work.problem { ProblemText(text: problem) }
+    }
+
+    private func read() async {
+        if let new = await work.run({ [store] in try Self.look(EmailGuard(store: store, claude: DataFolder.claude)) }) { status = new }
+    }
+
+    private func turn(on: Bool) {
+        Task {
+            let new = await work.run { [store] in
+                let guardrail = try EmailGuard(store: store, claude: DataFolder.claude)
+                try guardrail.turn(on: on)
+                return try Self.look(guardrail)
+            }
+            if let new { status = new }
+        }
+    }
+
+    nonisolated private static func look(_ guardrail: EmailGuard) throws -> Status {
+        Status(isPossible: guardrail.isPossible, isOn: guardrail.isPossible ? try guardrail.isOn() : false)
     }
 }
 

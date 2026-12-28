@@ -158,3 +158,9 @@ def test_connecting_claude_code_adds_the_slash_commands(client, monkeypatch, tmp
     (skills / "cv-find-jobs" / "SKILL.md").write_text("My own")
     assert prompts() == 0
     assert (skills / "cv-find-jobs" / "SKILL.md").read_text() == "My own"
+    # One from before email was blocked is brought up to date.
+    file = skills / "cv-check-email" / "SKILL.md"
+    new = file.read_text()
+    assert '\ndisallowed-tools: "mcp__*mail*__*send*, ' in new
+    file.write_text("".join(line for line in new.splitlines(True) if not line.startswith("disallowed-tools")))
+    assert prompts() == 0 and file.read_text() == new
