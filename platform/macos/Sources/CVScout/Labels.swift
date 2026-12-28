@@ -37,7 +37,6 @@ extension JobStage {
         switch self {
         case .found: ["Found"]
         case .notInterested: ["Not", "interested"]
-        case .closed: ["Posting", "closed"]
         case .rated: ["Rated"]
         case .badFit: ["Bad fit"]
         case .resumeMade: ["Resume", "made"]
@@ -46,7 +45,6 @@ extension JobStage {
         case .toApprove: ["Ready to", "approve"]
         case .approved: ["Approved"]
         case .applied: ["Applied"]
-        case .waiting: ["Waiting to", "hear back"]
         case .noInterview: ["No", "interview"]
         case .interview: ["Interview"]
         case .offer: ["Offer"]
@@ -69,8 +67,7 @@ extension JobStage {
     var meaning: String {
         switch self {
         case .found: "Not rated yet"
-        case .notInterested: "Turned down by the filter, an agent or you"
-        case .closed: "Taken down before you applied"
+        case .notInterested: "Turned down by the filter, an agent or you, or taken down before you applied"
         case .rated: "A fit of 3 or higher, and no finished resume yet"
         case .badFit: "A fit of 1 or 2, and no finished resume"
         case .resumeMade: "Has a resume, and no application yet"
@@ -78,8 +75,7 @@ extension JobStage {
         case .needsAttention: "The application waits for an answer or a check from you"
         case .toApprove: "The application waits for your approval"
         case .approved: "You approved the application, and it isn’t sent yet"
-        case .applied: "Every application that was sent, whatever came of it"
-        case .waiting: "Sent, and no answer yet"
+        case .applied: "Sent, and no answer yet"
         case .noInterview: "Turned down without an interview"
         case .interview: "Invited to an interview, and no decision yet"
         case .offer: "You got an offer"
@@ -92,7 +88,6 @@ extension JobStage {
         switch self {
         case .found: "Every job found so far has been rated."
         case .notInterested: "No job has been turned down."
-        case .closed: "No posting was taken down before you applied."
         case .rated: "No job with a fit of 3 or higher is waiting for a resume."
         case .badFit: "No job has a fit of 1 or 2."
         case .resumeMade: "No job with a resume is waiting for its application to be prepared."
@@ -100,8 +95,7 @@ extension JobStage {
         case .needsAttention: "No application needs anything from you."
         case .toApprove: "No application is waiting for your approval."
         case .approved: "No approved application is waiting to be sent."
-        case .applied: "No applications yet."
-        case .waiting: "No application is waiting for an answer."
+        case .applied: "No application is waiting for an answer."
         case .noInterview: "No application was turned down without an interview."
         case .interview: "No interviews at the moment."
         case .offer: "No offers yet."

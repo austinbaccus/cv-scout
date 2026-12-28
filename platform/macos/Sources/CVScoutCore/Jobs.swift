@@ -27,10 +27,10 @@ enum JobSQL {
         CASE
           WHEN a.outcome IN ('offer', 'no_offer', 'no_interview', 'withdrawn') THEN a.outcome
           WHEN a.outcome = 'interviewing' OR a.stage <> 'applied' THEN 'interview'
-          WHEN a.id IS NOT NULL THEN 'waiting'
+          WHEN a.id IS NOT NULL THEN 'applied'
           WHEN j.status = 'rejected' THEN 'not_interested'
           WHEN \(progress) = 'check_sent' THEN 'needs_attention'
-          WHEN j.closed_at IS NOT NULL THEN 'closed'
+          WHEN j.closed_at IS NOT NULL THEN 'not_interested'
           WHEN \(progress) = 'needs_you' THEN 'needs_attention'
           WHEN \(progress) = 'to_approve' THEN 'to_approve'
           WHEN \(progress) IN ('approved', 'sending') THEN 'approved'

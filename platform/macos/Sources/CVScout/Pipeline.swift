@@ -1,28 +1,41 @@
 import CVScoutCore
 import SwiftUI
 
-/// The way of a job from being found to being hired: a circle for each stage, with how many jobs are there now, and lines to the
-/// stages that can come after it.
+/// The way of a job from being found to getting an offer: a circle for each stage, with how many jobs are there now, and lines to the
+/// stages that can come after it. A straight line is progress, one that goes up ends there, and one that goes down needs the user.
 struct Pipeline: View {
     /// nil until they're counted.
     let counts: [JobStage: Int]?
     let open: JobStage?
     let pick: (JobStage) -> Void
 
-    /// Where the middle of each circle is: its column, and how far down it is. The ones that have a command under them have nothing
-    /// else below.
-    private static let places: [(stage: JobStage, column: CGFloat, y: CGFloat)] = [
-        (.found, 1, 0.5), (.notInterested, 2, 0), (.closed, 2, 0.5), (.rated, 2, 1), (.badFit, 3, 0.5), (.resumeMade, 3, 1),
-        (.prepared, 4, 1), (.needsAttention, 5, 0.5), (.toApprove, 5, 1), (.approved, 6, 1), (.applied, 7, 0.5), (.waiting, 8, 0),
-        (.interview, 8, 0.5), (.noInterview, 8, 1), (.withdrawn, 9, 0), (.offer, 9, 0.5), (.noOffer, 9, 1),
-    ]
-    private static let lastColumn: CGFloat = 9
+    /// How far down each circle is: progress is in the middle, dead ends above it, and what needs the user below it.
+    private static let progress: CGFloat = 0.5
+    private static let deadEnd: CGFloat = 0
+    private static let needsUser: CGFloat = 1
     /// How far two circles of a column are from each other.
     private static let apart: CGFloat = 0.5
+
+    /// Where the middle of each circle is: its column, and how far down it is. The jobs that nobody has found yet are in column 0.
+    private var places: [(stage: JobStage, column: CGFloat, y: CGFloat)] {
+        // The jobs that the user withdrew get a column of their own, once there are any.
+        let interview: CGFloat = hasWithdrawn ? 9 : 8
+        var places: [(stage: JobStage, column: CGFloat, y: CGFloat)] = [
+            (.found, 1, Self.progress), (.notInterested, 2, Self.deadEnd), (.rated, 2, Self.progress), (.badFit, 3, Self.deadEnd),
+            (.resumeMade, 3, Self.progress), (.prepared, 4, Self.progress), (.needsAttention, 5, Self.needsUser),
+            (.toApprove, 5, Self.progress), (.approved, 6, Self.progress), (.applied, 7, Self.progress), (.noInterview, 8, Self.deadEnd),
+            (.interview, interview, Self.progress), (.noOffer, interview + 1, Self.deadEnd), (.offer, interview + 1, Self.progress),
+        ]
+        if hasWithdrawn { places.append((.withdrawn, 9, Self.deadEnd)) }
+        return places
+    }
+    private var lastColumn: CGFloat { hasWithdrawn ? 10 : 9 }
+    private var hasWithdrawn: Bool { open == .withdrawn || (counts?[.withdrawn] ?? 0) > 0 }
+
     private static let lines: [(from: JobStage, to: JobStage)] = [
-        (.found, .notInterested), (.found, .closed), (.found, .rated), (.rated, .badFit), (.rated, .resumeMade), (.resumeMade, .prepared),
-        (.prepared, .needsAttention), (.prepared, .toApprove), (.toApprove, .approved), (.approved, .applied), (.applied, .waiting),
-        (.applied, .interview), (.applied, .noInterview), (.waiting, .withdrawn), (.interview, .offer), (.interview, .noOffer),
+        (.found, .rated), (.found, .notInterested), (.rated, .resumeMade), (.rated, .badFit), (.resumeMade, .prepared),
+        (.prepared, .toApprove), (.prepared, .needsAttention), (.toApprove, .approved), (.approved, .applied), (.applied, .interview),
+        (.applied, .noInterview), (.applied, .withdrawn), (.interview, .offer), (.interview, .noOffer),
     ]
     /// The height of a name on two lines.
     private static let nameHeight: CGFloat = 26
@@ -35,7 +48,7 @@ struct Pipeline: View {
             let width = min(area.size.width - 2 * (Self.margin + 46), 1400)
             let circle = circle(width: width, height: min(area.size.height, 620))
             let middles = middles(in: area.size, width: width, circle: circle)
-            let column = width / Self.lastColumn
+            let column = width / lastColumn
             // The jobs that nobody has found yet come before the first circle.
             let unfound = middles[.found].map { CGPoint(x: $0.x - column, y: $0.y) }
             let ends: [(CGPoint?, CGPoint?)] = [(unfound, middles[.found])] + Self.lines.map { (middles[$0.from], middles[$0.to]) }
@@ -45,8 +58,11 @@ struct Pipeline: View {
                         guard let from, let to else { continue }
                         let start = CGPoint(x: from.x + circle / 2, y: from.y)
                         let end = CGPoint(x: to.x - circle / 2, y: to.y)
-                        let halfway = (start.x + end.x) / 2
+                        // A line that passes a column stays level until it's past the circle there.
+                        let bend = max(start.x, to.x - column + circle / 2)
+                        let halfway = (bend + end.x) / 2
                         path.move(to: start)
+                        path.addLine(to: CGPoint(x: bend, y: start.y))
                         path.addCurve(to: end, control1: CGPoint(x: halfway, y: start.y), control2: CGPoint(x: halfway, y: end.y))
                     }
                 }
@@ -77,7 +93,8 @@ struct Pipeline: View {
     private func label(_ lines: [String], command: String?, isOpen: Bool, width: CGFloat) -> some View {
         VStack(spacing: 3) {
             Text(lines.joined(separator: "\n")).tracking(0.5).textCase(.uppercase).foregroundStyle(isOpen ? Color.ink : .muted)
-                .accessibilityHidden(true)
+                // In a small window a line can pass right behind a name.
+                .background(Color.page).accessibilityHidden(true)
             if let command {
                 // On two lines where one would run into the next column.
                 ViewThatFits(in: .horizontal) {
@@ -102,25 +119,22 @@ struct Pipeline: View {
         return "\(command[...dash])\n\(command[command.index(after: dash)...])"
     }
 
-    /// Withdrawn only shows up once there is one.
-    private func isShown(_ stage: JobStage) -> Bool { stage != .withdrawn || stage == open || (counts?[stage] ?? 0) > 0 }
-
     /// The largest that leaves room for the name between two circles of a column, and for a line between two columns.
     private func circle(width: CGFloat, height: CGFloat) -> CGFloat {
         let name = Self.gap + Self.nameHeight
-        let room = Self.apart * (height - name - Self.commandHeight - 2 * Self.margin) - name - 2
-        return min(max(30, room / (1 + Self.apart)), 96, width / Self.lastColumn * 0.62)
+        let room = Self.apart * (height - name - 2 * Self.margin) - name - 2
+        return min(max(30, room / (1 + Self.apart)), 96, width / lastColumn * 0.62)
     }
 
     /// In a very large window the circles stay close enough to be seen as one picture.
     private func middles(in area: CGSize, width: CGFloat, circle: CGFloat) -> [JobStage: CGPoint] {
-        let label = Self.gap + Self.nameHeight + Self.commandHeight
+        let label = Self.gap + Self.nameHeight
         let height = min(area.height, 620) - circle - label - 2 * Self.margin
         let left = (area.width - width) / 2
         let top = (area.height - height - label) / 2
         return Dictionary(
-            uniqueKeysWithValues: Self.places.filter { isShown($0.stage) }.map {
-                ($0.stage, CGPoint(x: left + $0.column / Self.lastColumn * width, y: top + $0.y * height))
+            uniqueKeysWithValues: places.map {
+                ($0.stage, CGPoint(x: left + $0.column / lastColumn * width, y: top + $0.y * height))
             })
     }
 }

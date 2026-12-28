@@ -86,13 +86,12 @@ public enum JobStatus: String, Codable, Sendable { case new, accepted, rejected 
 /// The lists on the Jobs page, and `all`. `accepted` is the "Interested" list: jobs still to apply to.
 public enum JobList: String, Codable, Sendable, CaseIterable { case new, held, accepted, rejected, all }
 
-/// The circles on the Jobs page, in the order it happens. Every job is in exactly one of them, and those that are `prepared` or
-/// `applied` are in there too.
+/// The circles on the Jobs page, in the order it happens. Every job is in exactly one of them, and those with an
+/// application that isn't sent are in `prepared` too.
 public enum JobStage: String, Codable, Sendable, CaseIterable {
     case found
+    /// Also those that were taken down before the user applied.
     case notInterested = "not_interested"
-    /// Taken down before the user applied or decided against it.
-    case closed
     case rated
     case badFit = "bad_fit"
     case resumeMade = "resume_made"
@@ -100,8 +99,8 @@ public enum JobStage: String, Codable, Sendable, CaseIterable {
     case needsAttention = "needs_attention"
     case toApprove = "to_approve"
     case approved
+    /// Sent, and no answer yet.
     case applied
-    case waiting
     case noInterview = "no_interview"
     case interview
     case offer
@@ -110,11 +109,7 @@ public enum JobStage: String, Codable, Sendable, CaseIterable {
 
     /// The stages that make up this one.
     public var parts: [JobStage] {
-        switch self {
-        case .prepared: [.needsAttention, .toApprove, .approved]
-        case .applied: [.waiting, .noInterview, .interview, .offer, .noOffer, .withdrawn]
-        default: [self]
-        }
+        self == .prepared ? [.needsAttention, .toApprove, .approved] : [self]
     }
 
     /// Whether the user can still be deciding about these jobs, so they can be to review, held or interesting.

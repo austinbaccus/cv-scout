@@ -193,6 +193,9 @@ struct JobTests {
         try store.approve([.init(draft)])
         #expect(try stages(of: 1) == [.approved])
         #expect(try counts() == [.found: 2, .notInterested: 1, .prepared: 1, .approved: 1])
+        var query = JobQuery(.all)
+        query.stage = .prepared
+        #expect(try app.queue(query) == [1])
         // Sending it stopped halfway, so the user has to check.
         try app.sql("UPDATE drafts SET state = 'sending', started_at = ?", [store.now.micros])
         #expect(try stages(of: 1) == [.approved])
@@ -200,7 +203,7 @@ struct JobTests {
         #expect(try stages(of: 1) == [.needsAttention])
 
         let application = try store.addApplication(job: job).id
-        #expect(try stages(of: 1) == [.waiting])
+        #expect(try stages(of: 1) == [.applied])
         try store.changeApplication(application, outcome: .withdrawn)
         #expect(try stages(of: 1) == [.withdrawn])
         try store.changeApplication(application, outcome: .noInterview)
@@ -213,11 +216,8 @@ struct JobTests {
         }
         // Taken down before anything was decided. An application stays.
         try store.savePostings([posting(4)], source: source, complete: true)
-        #expect(try stages(of: 3) == [.closed])
-        #expect(try counts() == [.found: 1, .notInterested: 1, .closed: 1, .applied: 1, .noOffer: 1])
-        var query = JobQuery(.all)
-        query.stage = .applied
-        #expect(try app.queue(query) == [1])
+        #expect(try stages(of: 3) == [.notInterested])
+        #expect(try counts() == [.found: 1, .notInterested: 2, .noOffer: 1])
     }
 
     @Test func itStaysFastWithManyJobs() throws {
