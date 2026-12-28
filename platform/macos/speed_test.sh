@@ -79,7 +79,10 @@ held() { # <what was done> <limit> <command> the times that the window was held 
   what="$1"; limit="$2"; shift 2
   before="$(wc -l < "$log")"
   "$@"
-  sleep 2
+  sleep 0.5
+  # The app can only answer this once it's done.
+  ask "count windows" >/dev/null
+  sleep 1
   times="$(tail -n "+$((before + 1))" "$log" | sed -n 's/.*held up for \([0-9]*\) ms/\1/p' | sort -rn)"
   longest="$(echo "$times" | head -1)"
   echo "$what: longest ${longest:-0} ms, $(echo "$times" | awk '{ sum += $1 } END { print sum + 0 }') ms in all ($(echo "$times" | head -8 | tr '\n' ' '))"
@@ -104,18 +107,24 @@ click $all
 sleep 2
 held "Scrolling all applications" "$scroll_limit" scroll 3
 held "Scrolling them fast" "$scroll_limit" scroll 12
+
+# Where the time goes. The profiler slows the app down, so nothing is measured meanwhile.
+profile() { # <name> <command>
+  name="$1"; shift
+  sample "$(pgrep -f "CV Scout.app/Contents/MacOS")" 12 -mayDie -file "dist/$name.txt" >/dev/null 2>&1 &
+  profiler=$!
+  while kill -0 $profiler 2>/dev/null; do "$@"; done
+  echo "== $name"
+  python3 profile_summary.py "dist/$name.txt" 60
+}
+switch_tabs() { click $active; sleep 1; click $all; sleep 1; click $to_send; sleep 1; }
+profile switching switch_tabs
+click $all
+sleep 2
+profile scrolling scroll 3
 mkdir -p dist/pictures
 screencapture -x dist/pictures/many-applications.png
 for page in Sources Stats Jobs Applications; do held "Opening $page" "$click_limit" go "$page"; done
-if [ -n "${PROFILE:-}" ]; then
-  sample "$(pgrep -f "CV Scout.app/Contents/MacOS")" 8 -mayDie -file dist/switching.txt >/dev/null &
-  for n in 1 2 3; do click $active; sleep 1; click $all; sleep 1; done
-  wait
-  click $all; sleep 1
-  sample "$(pgrep -f "CV Scout.app/Contents/MacOS")" 5 -mayDie -file dist/scrolling.txt >/dev/null &
-  scroll 3; scroll 3
-  wait
-fi
 osascript -e "tell application id \"$id\" to quit"
 sleep 2
 [ $slow = no ] || { echo "The window is held up for too long"; exit 1; }
