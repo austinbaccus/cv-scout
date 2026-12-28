@@ -849,7 +849,7 @@ COMMAND_PREFIX = "cv-"
 
 def list_instructions() -> list[dict]:
     """The commands an agent can run, in the order they're meant to run."""
-    commands = [_read_instructions(p) for p in config.INSTRUCTIONS_DIR.glob("*.md")]
+    commands = [c for p in config.INSTRUCTIONS_DIR.glob("*.md") if not (c := _read_instructions(p))["is_native"]]
     return [{"name": c["name"], "description": c["description"]} for c in sorted(commands, key=lambda c: (c["order"], c["name"]))]
 
 
@@ -903,7 +903,14 @@ def _find_instructions(name: str) -> dict:
 def _read_instructions(path) -> dict:
     _, head, text = path.read_text().split("---\n", 2)
     fields = dict(line.split(": ", 1) for line in head.strip().splitlines())
-    return {"name": path.stem, "description": fields["description"], "order": int(fields["order"]), "text": text.strip()}
+    return {
+        "name": path.stem,
+        "description": fields["description"],
+        "order": int(fields["order"]),
+        # A step that only the native apps have.
+        "is_native": fields.get("apps") == "native",
+        "text": text.strip(),
+    }
 
 
 def list_resumes() -> list[dict]:

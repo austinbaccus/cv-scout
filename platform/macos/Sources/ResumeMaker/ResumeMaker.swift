@@ -69,7 +69,7 @@ public final class ResumeMaker: Sendable {
             let layout = Layout(page, typesetter)
             let pdf = try draw(layout, page)
             problems += Self.problems(layout, hasMoreToTell: checks.hasMoreToTell(than: content))
-            if layout.fill <= 100, let part = try Self.unreadablePart(of: pdf, page) {
+            if layout.fill <= 100, let part = Self.unreadablePart(of: pdf, page) {
                 problems.append("The PDF's text can't be read back at \"\(part.prefix(60))\". Try plainer characters there")
             }
             return problems.isEmpty ? .pdf(pdf, pageFill: layout.fill) : .problems(problems)
@@ -114,8 +114,8 @@ public final class ResumeMaker: Sendable {
     // MARK: - Reading it back
 
     /// The first part that hiring software wouldn't get out of the PDF, or not in its place.
-    private static func unreadablePart(of pdf: Data, _ page: ResumePage) throws -> String? {
-        guard let text = try textOfOnlyPage(pdf) else { return page.contact["Name"] ?? "" }
+    private static func unreadablePart(of pdf: Data, _ page: ResumePage) -> String? {
+        guard let text = ResumeText.ofOnlyPage(pdf) else { return page.contact["Name"] ?? "" }
         return unreadablePart(of: text, page)
     }
 

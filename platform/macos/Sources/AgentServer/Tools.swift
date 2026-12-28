@@ -7,6 +7,8 @@ import MCP
 struct Tools: Sendable {
     let store: Store
     let catalog: Catalog
+    /// How the text of a PDF is read.
+    var readPDF: @Sendable (Data) -> String? = ResumeText.ofOnlyPage
 
     /// How long an agent leaves a site alone after browsing it.
     private static let browseAgain: TimeInterval = 24 * 3600
@@ -64,8 +66,11 @@ struct Tools: Sendable {
 
         // The steps after a job is accepted
         case .listJobsNeeding:
-            let found = try store.jobsNeeding(given.get("step"), limit: given.get("limit"))
-            return ["total": .int(found.total), "items": .array(found.items.map(ready))]
+            let step = try given.get("step", as: AgentStep.self)
+            let found = try store.jobsNeeding(step, limit: given.get("limit"))
+            // Whoever screens a resume knows no more than an employer would.
+            let items = found.items.map { step == .screen ? ready($0).only("id", "company", "title") : ready($0) }
+            return ["total": .int(found.total), "items": .array(items)]
         case .rateJob:
             let job = try store.rate(given.get("job_id"), fit: given.get("fit"), by: .agent, reason: given.get("reason"))
             return record(job).only("id", "company", "title", "fit", "fit_reason")
@@ -75,6 +80,12 @@ struct Tools: Sendable {
             let content = try JSONDecoder().decode(Value.self, from: Data(resume.content.utf8))
             return status(resume, host).with(["content": content])
         case .getResumeFile: throw Problem.invalid("This tool answers with a file")
+        case .getResumeToScreen: return try resumeToScreen(job: given.get("job_id"))
+        case .saveScreening:
+            let screening = try store.saveScreening(
+                job: given.get("job_id"), resume: given.get("resume_id"), given.get("verdict"), reasons: given.get("reasons"),
+                changes: given.get("changes"), requirements: given.get("requirements"))
+            return record(screening).only("resume_id", "verdict")
         case .getSavedAnswers: return record(try store.savedAnswers())
         case .savePreparedApplication:
             return record(
@@ -135,6 +146,7 @@ struct Tools: Sendable {
         record(item.job).without("description").with([
             "resume_problems": record(item.resumeProblems), "resume_feedback": record(item.resumeFeedback as Any),
             "others_at_company": .int(item.othersAtCompany),
+            "screening": item.screening.map { record($0).only("verdict", "reasons", "changes", "requirements") } ?? .null,
         ])
     }
 
@@ -172,6 +184,15 @@ struct Tools: Sendable {
             .text("Name: \(path.lastPathComponent)\nBytes: \(pdf.count)\nSHA-256: \(hash)"),
             .resource(Resource.Content(uri: "resume://\(file)", body: .blob(pdf), mimeType: "application/pdf")),
         ])
+    }
+
+    private func resumeToScreen(job: Int64) throws -> Value {
+        let (job, resume) = try store.resumeToScreen(job: job)
+        guard let file = resume.file, let text = readPDF(try Data(contentsOf: store.resumeFile(file)))?.orNil else {
+            throw Problem.invalid("The text of this resume can't be read. Skip it, and tell the user to ask for another one in CV Scout")
+        }
+        return record(job).only("company", "title", "location", "workplace", "url", "description")
+            .with(["job_id": record(job.id), "resume_id": record(resume.id), "resume": .string(text)])
     }
 
     private func resumeText(_ name: String, _ host: String) throws -> String {

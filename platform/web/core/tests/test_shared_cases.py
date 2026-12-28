@@ -3,7 +3,6 @@
 import asyncio
 import io
 import json
-import os
 
 import pytest
 
@@ -74,11 +73,14 @@ def test_a_file_from_every_app_can_be_imported(client, monkeypatch, tmp_path, fi
     assert client.post("/api/sources", json={"url": "https://new.example.com"}).status_code == 201
 
 
-def test_the_mac_app_tells_agents_the_same():
-    """After changing a tool, write the file again with UPDATE_SHARED=1 pytest tests/test_shared_cases.py."""
-    tools = [tool.model_dump(mode="json", by_alias=True, exclude_none=True) for tool in asyncio.run(mcp.list_tools())]
-    current = {"instructions": mcp.instructions, "tools": tools}
-    file = CASES.parent / "mcp.json"
-    if os.getenv("UPDATE_SHARED"):
-        file.write_text(json.dumps(current, indent=1, ensure_ascii=False) + "\n")
-    assert json.loads(file.read_text()) == current
+# The native apps also screen resumes, so they have more tools, and say more about these.
+DIFFERENT = {"get_instructions", "list_jobs_needing"}
+
+
+def test_the_native_apps_tell_agents_the_same():
+    """After changing a tool here, change it in shared/mcp.json too."""
+    there = {tool["name"]: tool for tool in json.loads((CASES.parent / "mcp.json").read_text())["tools"]}
+    here = {tool.name: tool.model_dump(mode="json", by_alias=True, exclude_none=True) for tool in asyncio.run(mcp.list_tools())}
+    assert there.keys() - here.keys() == {"get_resume_to_screen", "save_screening"}
+    for name, tool in here.items():
+        assert there[name] == tool or name in DIFFERENT

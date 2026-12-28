@@ -21,6 +21,7 @@ The pipeline has three steps: find jobs, make a resume, apply. Each step is sepa
 | Rating agent | `instructions/rate-jobs.md` | Judge how likely you are to get each job | Jobs to review and accepted jobs, the experience document | A fit from 1 (long shot) to 5 (easy to get) |
 | Resume agent | `instructions/make-resumes.md` | Pick and word the lines of a resume | Accepted jobs, the experience document | The lines, each with its source |
 | Resume maker | `resume-maker/` | Check those lines against the experience document and make a one-page PDF | The lines, the experience document | A PDF, or what to fix |
+| Screening agent | `instructions/screen-resumes.md` | Judge a resume as the employer's software would. Only in the native apps | The posting and the resume's text, nothing else | Whether it would get an interview, and why |
 | Applier, preparing | `instructions/prepare-applications.md` | Read each form and write its answers | Jobs with a resume, your answers | A prepared application |
 | Applier, sending | `instructions/submit-applications.md` | Send what you approved | Approved applications | What came of each one |
 
@@ -73,6 +74,9 @@ A source the finder added itself is `imported`. The core keeps only its recent m
 |---|---|
 | Needs resume, Resume problem | The resume agent writes one with `save_resume` |
 | Making resume | The resume maker reads `GET /api/resume-requests` and answers with `POST /api/resume-requests/{id}/result` |
+| To screen | The screening agent reads it with `get_resume_to_screen` and answers with `save_screening` |
+| Needs rewrite | It didn't pass. The resume agent writes another one, with the reasons in `screening`, at most twice |
+| Your call | It didn't pass, and another version wouldn't help or two didn't. You use it anyway, ask for changes, or drop the job |
 | Resume ready | The applier reads the form and calls `save_prepared_application` |
 | Needs you | You answer what the documents don't cover, or send it by hand if an agent can't |
 | To approve | You approve the batch on the Applications page, or one job in the "Interested" list |
@@ -83,7 +87,11 @@ The core enforces these, whatever an agent does through MCP:
 
 - No MCP tool can approve an application. Only the website's API does that.
 - An approval covers one version. It ends when the answers or the resume change.
+- An application can only be prepared with a resume that passed the screening, or that you chose to use anyway. No MCP tool can overrule a verdict.
+- A verdict covers one version of a resume. One that was prepared before there was a screening goes on without it.
 - An approved application is handed out once. If its result is unknown, or the agent stopped for 30 minutes, it isn't handed out again until you have checked.
+
+The portable version has no screening: a finished resume is ready there. [`shared/cases/screenings.json`](../shared/cases/screenings.json) has the examples that the native apps must agree on.
 
 There is no login, so a program on the network that calls the website's API directly could still approve something. The instructions forbid that.
 

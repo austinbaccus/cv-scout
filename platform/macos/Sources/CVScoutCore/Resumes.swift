@@ -14,14 +14,15 @@ extension Store {
         let ready =
             switch step {
             case .rate: "j.fit = 0 AND a.id IS NULL AND (j.status = 'accepted' OR (j.status = 'new' AND \(JobSQL.inTurn)))"
-            case .resume: "\(JobSQL.progress) IN ('needs_resume', 'resume_problem')"
+            case .resume: "\(JobSQL.progress) IN ('needs_resume', 'resume_problem', 'needs_rewrite')"
+            case .screen: "\(JobSQL.progress) = 'to_screen'"
             case .prepare: "\(JobSQL.progress) = 'resume_ready'"
             case .submit: "\(JobSQL.progress) = 'approved'"
             }
         let whole = "\(JobSQL.from) WHERE (\(ready)) AND j.closed_at IS NULL"
         return try database.read { db in
             let total = try Int.fetchOne(db, sql: "SELECT count(*) \(whole)", arguments: self.moments)!
-            let items = try ReadyJob.fetchAll(
+            var items = try ReadyJob.fetchAll(
                 db,
                 sql: """
                     SELECT \(JobSQL.columns), r.problems AS resume_problems, r.feedback AS resume_feedback,
@@ -31,6 +32,7 @@ extension Store {
                         AS others_at_company
                     \(whole) ORDER BY j.status = 'accepted' DESC, \(JobSQL.bestFirst) LIMIT :limit
                     """, arguments: self.moments &+ ["limit": max(1, min(limit, 100))])
+            if step == .resume { for i in items.indices { items[i].screening = try self.lastRejection(db, job: items[i].job.id) } }
             return (total, items)
         }
     }
@@ -56,6 +58,9 @@ extension Store {
         }
         return try database.write { db in
             try self.openJob(db, jobID)
+            if let old = try self.resume(db, forJob: jobID), old.state == .ready, try self.screening(db, ofResume: old.id)?.overruledAt != nil {
+                throw Problem.invalid("The user chose to use this job's resume as it is. If they want another one, they can ask for changes in CV Scout")
+            }
             // Feedback stays visible until a version is good enough to replace the one it was about.
             try db.execute(
                 sql: """

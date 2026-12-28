@@ -12,7 +12,7 @@ import FoundationNetworking
 private let repository = URL(filePath: #filePath).appending(path: "../../../../..").standardizedFileURL
 
 /// A store with one accepted job, whose resume is ready.
-private func store() throws -> (Store, job: Int64) {
+private func store(isScreened: Bool = true) throws -> (Store, job: Int64) {
     let folder = FileManager.default.temporaryDirectory.appending(path: "cv-scout-agents-\(UUID().uuidString)")
     let store = try Store(
         .init(database: folder.appending(path: "data.sqlite"), resumes: folder.appending(path: "resumes"), shared: repository),
@@ -25,6 +25,7 @@ private func store() throws -> (Store, job: Int64) {
     let job = try store.judge(try store.jobs(JobQuery(.new)).items[0].id, accept: true, by: .user, reason: "Fits", rank: 1).id
     let resume = try store.saveResume(job: job, content: #"{"skills":[]}"#)
     try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 97))
+    if isScreened { try store.saveScreening(job: job, resume: resume.id, .interview, reasons: ["Fits"]) }
     return (store, job)
 }
 
@@ -69,6 +70,30 @@ private func store() throws -> (Store, job: Int64) {
         #expect(sent.objectValue?["progress"] == "applied")
         let application = try await call(.listApplications).objectValue?["result"]?.arrayValue?.first?.objectValue
         #expect(application?["events"]?.arrayValue?.first?.objectValue?.keys.sorted() == ["at", "outcome", "stage"])
+    }
+
+    @Test func aResumeIsScreenedWithOnlyWhatAnEmployerHas() async throws {
+        let (store, job) = try AgentServerTests.store(isScreened: false)
+        var tools = Tools(store: store, catalog: self.tools.catalog)
+        tools.readPDF = { String(decoding: $0, as: UTF8.self) }
+        try store.rate(job, fit: 2, by: .agent, reason: "Hard to get")
+        func call(_ tool: ToolName, _ arguments: [String: Value]) async throws -> [String: Value] {
+            try await tools.call(tool.rawValue, arguments, host: "").structuredContent?.objectValue ?? [:]
+        }
+        #expect(try await call(.listJobsNeeding, ["step": "screen"])["items"] == [["id": .int(Int(job)), "company": "Acme", "title": "Engineer"]])
+        let given = try await call(.getResumeToScreen, ["job_id": .int(Int(job))])
+        #expect(given.keys.sorted() == ["company", "description", "job_id", "location", "resume", "resume_id", "title", "url", "workplace"])
+        #expect(given["resume"] == "%PDF-1.7 made up" && given["description"] == "Build things")
+
+        let verdict: [String: Value] = [
+            "job_id": .int(Int(job)), "resume_id": given["resume_id"]!, "verdict": "improve", "reasons": ["No Go"], "changes": ["Show Go"],
+            "requirements": [["requirement": "Go", "shown": "no"]],
+        ]
+        #expect(try await call(.saveScreening, verdict)["verdict"] == "improve")
+        let waiting = try await call(.listJobsNeeding, ["step": "resume"])["items"]?.arrayValue?.first?.objectValue?["screening"]?.objectValue
+        #expect(waiting?["reasons"] == ["No Go"] && waiting?["changes"] == ["Show Go"])
+        #expect(waiting?["requirements"] == [["requirement": "Go", "required": true, "shown": "no", "line": .null]])
+        await #expect(throws: Problem.self) { _ = try await call(.saveScreening, verdict) }
     }
 
     @Test func aResumeComesAsAFile() async throws {
@@ -181,7 +206,7 @@ private func store() throws -> (Store, job: Int64) {
         // Claude Desktop connects through mcp-remote, which calls itself this.
         #expect(try await ask(server, "/mcp", list, ["User-Agent": "node"]).text.contains("cv-find-jobs"))
         #expect(try await !ask(server, "/mcp", list, claudeCode).text.contains("cv-find-jobs"))
-        #expect(try FileManager.default.contentsOfDirectory(atPath: claude.appending(path: "skills").path).count == 6)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: claude.appending(path: "skills").path).count == 7)
         #expect(try String(contentsOf: own, encoding: .utf8) == "My own")
         let skill = try await ask(server, "/api/commands/cv-submit-applications.md")
         #expect(skill.status == 200 && skill.text.hasPrefix("---\nname: cv-submit-applications\ndescription: \"CV Scout: "))

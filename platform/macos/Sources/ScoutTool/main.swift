@@ -61,6 +61,10 @@ for (n, job) in jobs.prefix(46).enumerated() {
     if n % 8 == 0 { try store.changeApplication(application.id, outcome: n == 24 ? .offer : .noOffer) }
     if n % 4 == 1 { try store.changeApplication(application.id, outcome: .noInterview) }
 }
+for (n, job) in jobs.dropFirst(46).prefix(20).enumerated() {
+    if n < 6 { try store.judge(job.id, accept: false, by: .agent, reason: "Asks for ten years of experience") }
+    else { try store.rate(job.id, fit: 1 + n % 5, by: .agent, reason: "Misses one requirement") }
+}
 for job in jobs.suffix(12) { try store.judge(job.id, accept: true, by: .agent, reason: "Fits", rank: 2) }
 // Prepared applications in each state, so every page has something to show.
 try store.saveDocument(
@@ -96,12 +100,28 @@ let answers = [
     FormAnswer(question: "Are you allowed to work in the U.S.?", answer: "Yes", source: .applicationAnswers),
     FormAnswer(question: "Why do you want to work here?", answer: "I like building tools that people use every day.", source: .written),
 ]
+let shown = [
+    Requirement("Builds tools that people use every day", shown: .yes, line: "Built a parts catalog that 20 people use each day"),
+    Requirement("Data pipelines", required: false, shown: .weakly, line: "Cut the time of the nightly import from 3 hours to 10 minutes"),
+]
+// Two resumes that didn't pass: an agent improves the first one, and the user decides about the second.
+for (n, job) in jobs.suffix(12).prefix(2).enumerated() {
+    try store.saveResume(job: job.id, content: "{}")
+    guard let resume = try store.resume(forJob: job.id) else { continue }
+    try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 96))
+    try store.saveScreening(
+        job: job.id, resume: resume.id, n == 0 ? .improve : .unqualified,
+        reasons: ["The posting requires \(n == 0 ? "Kubernetes" : "a security clearance"), and the resume doesn't mention it."],
+        changes: n == 0 ? ["Show work with Kubernetes in a job"] : [],
+        requirements: shown + [Requirement(n == 0 ? "Kubernetes" : "An active security clearance", shown: .no)])
+}
 for (n, job) in jobs.suffix(8).enumerated() {
     try store.rate(job.id, fit: 1 + n % 5, by: .agent, reason: "Asks for three years of experience")
     try store.saveResume(job: job.id, content: "{}")
     guard n < 6, let resume = try store.resume(forJob: job.id) else { continue }
     try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 92))
     guard n < 5 else { continue }
+    try store.saveScreening(job: job.id, resume: resume.id, .interview, reasons: ["It shows everything the posting asks for."], requirements: shown)
     let missing = n == 0 ? [MissingAnswer(question: "When can you start?", options: ["Now", "In two weeks"], why: "Only you know this")] : []
     let draft = try await store.saveDraft(
         job: job.id, formURL: "\(job.url)/apply", answers: answers, missing: missing, blocker: n == 1 ? "The form has a captcha." : nil)

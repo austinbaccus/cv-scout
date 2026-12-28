@@ -95,10 +95,19 @@ final class Installation: Sendable {
 
     func progress(_ job: Int64) throws -> JobProgress? { try store.job(job).progress }
 
-    func makeResume(_ job: Int64) throws {
+    /// - Parameter verdict: What the screening says. nil leaves the resume unscreened.
+    func makeResume(_ job: Int64, _ verdict: Verdict? = .interview) throws {
         try store.saveResume(job: job, content: #"{"experience": []}"#)
         let request = try #require(try store.resumesToMake().items.first { $0.jobId == job })
         try store.finishResume(request.id, .pdf(pdf, pageFill: 90))
+        if let verdict, try progress(job) == .toScreen { try screen(job, verdict) }
+    }
+
+    @discardableResult
+    func screen(_ job: Int64, _ verdict: Verdict) throws -> Screening {
+        try store.saveScreening(
+            job: job, resume: #require(try store.resume(forJob: job)).id, verdict, reasons: ["Because"], changes: ["Show Go"],
+            requirements: [Requirement("Go", shown: .no)])
     }
 
     @discardableResult

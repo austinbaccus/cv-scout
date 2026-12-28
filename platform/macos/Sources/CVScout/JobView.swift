@@ -6,6 +6,7 @@ struct JobView: View {
     private struct Shown: Sendable {
         let job: Job
         let resume: Resume?
+        let screening: Screening?
     }
 
     let store: Store
@@ -26,7 +27,7 @@ struct JobView: View {
                     head(shown.job)
                     if let problem = work.problem { ProblemText(text: problem) }
                     notes(shown.job)
-                    Steps(store: store, job: shown.job, resume: shown.resume, isNarrow: isNarrow)
+                    Steps(store: store, job: shown.job, resume: shown.resume, screening: shown.screening, isNarrow: isNarrow)
                     Rectangle().fill(Color.hairline).frame(height: 1)
                     Text(shown.job.description ?? missing(shown.job)).font(.mono()).lineSpacing(5).textSelection(.enabled)
                         .frame(maxWidth: 900, alignment: .leading)
@@ -35,7 +36,10 @@ struct JobView: View {
             .padding(24).frame(maxWidth: .infinity, alignment: .leading)
         }
         .task {
-            await live.follow(store) { [id] db in Shown(job: try store.job(db, id), resume: try store.resume(db, forJob: id)) }
+            await live.follow(store) { [id] db in
+                let resume = try store.resume(db, forJob: id)
+                return Shown(job: try store.job(db, id), resume: resume, screening: try resume.flatMap { try store.screening(db, ofResume: $0.id) })
+            }
         }
     }
 
@@ -94,10 +98,12 @@ private struct Steps: View {
     let store: Store
     let job: Job
     let resume: Resume?
+    let screening: Screening?
     let isNarrow: Bool
     @State private var work = Action()
     @State private var isAsking = false
     @State private var feedback = ""
+    @State private var showsRequirements = false
     @State private var opened: Draft?
 
     var body: some View {
@@ -115,6 +121,7 @@ private struct Steps: View {
                     resumeState
                     if isAsking { request }
                 }
+                if resume?.state == .ready { step("Screening") { screeningState } }
                 step("Application") {
                     if let progress = job.progress, [.needsYou, .toApprove, .approved, .sending, .checkSent].contains(progress) {
                         HStack(spacing: 12) {
@@ -159,6 +166,66 @@ private struct Steps: View {
         case .sentBack: Text("An agent will change it. You asked: \(resume?.feedback ?? "")").note()
         case nil: Text("Not made yet").note()
         }
+    }
+
+    /// What an agent said that the employer's software would.
+    @ViewBuilder private var screeningState: some View {
+        if let resume, let screening {
+            Text(verdict(screening)).font(.mono(12)).foregroundStyle(job.progress == .decideResume ? Color.brandInk : .ink)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(screening.reasons, id: \.self) { Text($0).note().textSelection(.enabled) }
+            HStack(spacing: 8) {
+                if job.progress == .needsRewrite || job.progress == .decideResume {
+                    Button("Use it anyway") { overrule(resume) }.buttonStyle(.small).help("Go on to the application with this resume")
+                }
+                if !screening.requirements.isEmpty {
+                    Button(showsRequirements ? "Hide the details" : "Show the details") { showsRequirements.toggle() }.buttonStyle(.small)
+                }
+            }
+            if showsRequirements { details(screening) }
+        } else {
+            Text(job.progress == .toScreen ? "Not screened yet" : "Not screened").note()
+        }
+    }
+
+    private func verdict(_ screening: Screening) -> String {
+        if screening.overruledAt != nil { return "It didn’t pass, and you’re using it anyway." }
+        return switch screening.verdict {
+        case .interview: "An employer’s AI would probably pick it for an interview."
+        case .improve where job.progress == .needsRewrite: "It probably wouldn’t get an interview yet. An agent will improve it."
+        case .improve: "It probably wouldn’t get an interview, also after \(Store.rewrites) rewrites. Use it anyway, ask for changes, or drop the job."
+        case .unqualified: "It probably wouldn’t get an interview, because the job requires something it doesn’t show. Use it anyway, ask for changes, or drop the job."
+        }
+    }
+
+    private func details(_ screening: Screening) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(screening.requirements.enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    let (icon, name) = switch item.shown {
+                    case .yes: ("checkmark", "Shown")
+                    case .weakly: ("minus", "Shown weakly")
+                    case .no: ("xmark", "Not shown")
+                    }
+                    Image(systemName: icon).font(.system(size: 10, weight: .bold)).frame(width: 12)
+                        .foregroundStyle(item.shown == .yes ? Color.muted : .brandInk).help(name).accessibilityLabel(name)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.requirement + (item.required ? "" : " (nice to have)")).font(.mono(12)).fixedSize(horizontal: false, vertical: true)
+                        if let line = item.line { Text("“\(line)”").note() }
+                    }
+                }
+            }
+            if !screening.changes.isEmpty {
+                Text("What would help").microLabel()
+                ForEach(screening.changes, id: \.self) { Text($0).note() }
+            }
+            Text("This is an agent’s estimate. Employers use different software.").note()
+        }
+        .textSelection(.enabled).frame(maxWidth: 620, alignment: .leading)
+    }
+
+    private func overrule(_ resume: Resume) {
+        Task { _ = await work.run { [store, job] in try store.overruleScreening(job: job.id, resume: resume.id) } }
     }
 
     private var request: some View {

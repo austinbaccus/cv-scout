@@ -75,6 +75,7 @@ The programs are in [`platform/web/`](platform/web), and the instructions for ag
 | [`find-jobs`](instructions/find-jobs.md) | Also step 1. An AI agent browses the other sites and decides which jobs are relevant |
 | [`resume-maker/`](platform/web/resume-maker) | Step 2. Checks every line of a resume against the experience document and makes a one-page PDF |
 | [`make-resumes`](instructions/make-resumes.md) | Also step 2. An AI agent picks and words the lines |
+| [`screen-resumes`](instructions/screen-resumes.md) | Also step 2, and only in CV Scout, not in the portable version. An AI agent judges each resume as the employer's software would, and only the ones that would get an interview go on |
 | [`rate-jobs`](instructions/rate-jobs.md) | An AI agent rates [how good a fit each job is](docs/job-fit.md), from 1 (a long shot) to 5 (easy to get) |
 | [`prepare-applications`](instructions/prepare-applications.md) | Step 3. An AI agent reads the forms and writes the answers |
 | [`submit-applications`](instructions/submit-applications.md) | Also step 3. An AI agent sends what you approved |
@@ -83,11 +84,13 @@ A job starts under "To review", which shows at most two jobs per company, best f
 
 For the jobs you're interested in, agents make the resume and prepare the application. The "Progress" column shows how far each one is, and orange means it waits for you. Prepared applications are listed on the Applications page under "To send". **Nothing is sent until you approve it there**, or with the check mark next to a job under "Interested". If an agent can't tell whether an application went through, it asks you to check and never sends it again by itself.
 
+**A resume has to pass a screening before its application is prepared.** An agent that only sees the posting and the resume plays the employer's AI and decides whether you'd get an interview. If a better resume could change a "no", it is written again, at most twice, and never with anything your experience document doesn't say. After that, or when the job requires something you don't have, you decide: the job's details have a button to use the resume anyway. The verdict is an estimate, because every employer's software is different.
+
 ### What runs by itself, and what needs a schedule
 
 The finder needs no agent. While the app runs, it reads every site with a public feed every 6 hours. Change that with `FINDER_INTERVAL_HOURS` in `settings.env`.
 
-Everything else needs an AI agent, started by a scheduled task. There are five steps, in this order: `find-jobs`, `rate-jobs`, `make-resumes`, `prepare-applications` and `submit-applications`. Give each its own task, a while apart. A step that finds nothing ready just ends. A step with work goes on until its list is empty, and never waits for an answer. If your AI plan's usage limit cuts it off, the next run carries on where it stopped.
+Everything else needs an AI agent, started by a scheduled task. There are six steps, in this order: `find-jobs`, `rate-jobs`, `make-resumes`, `screen-resumes`, `prepare-applications` and `submit-applications`. The portable version doesn't have `screen-resumes`. Give each its own task, a while apart. A step that finds nothing ready just ends. A step with work goes on until its list is empty, and never waits for an answer. If your AI plan's usage limit cuts it off, the next run carries on where it stopped.
 
 The core hands out the instructions for each step, so any harness connected to its MCP server can run them, without a copy of this repo. The task's prompt is:
 
@@ -97,7 +100,7 @@ Call get_instructions("rate-jobs") on the cv-scout MCP server and follow what it
 
 The website's **MCP** page has the prompt for every step, and shows how to connect Claude Code, Codex, Claude Desktop, Antigravity and local harnesses, with the browser that finding and applying need. Any other MCP client can connect to `http://localhost:8080/mcp`.
 
-In Claude Code you can also type each step as a slash command: `/cv-set-up`, `/cv-find-jobs`, `/cv-rate-jobs`, `/cv-make-resumes`, `/cv-prepare-applications` and `/cv-submit-applications`. CV Scout adds them to `~/.claude/skills` when an agent connects from the same Mac, if you have Claude Code there. For another computer, the MCP page has a command that does it. They only point to the instructions in the app, so they stay right after an update.
+In Claude Code you can also type each step as a slash command: `/cv-set-up`, `/cv-find-jobs`, `/cv-rate-jobs`, `/cv-make-resumes`, `/cv-screen-resumes`, `/cv-prepare-applications` and `/cv-submit-applications`. CV Scout adds them to `~/.claude/skills` when an agent connects from the same Mac, if you have Claude Code there. For another computer, the MCP page has a command that does it. They only point to the instructions in the app, so they stay right after an update.
 
 The task has to run on this Mac, because cloud agents can't reach the core. With `HOST=0.0.0.0` it can also run on another computer in your network. In the Claude desktop app, that is a local scheduled task. It asks for a folder, and any folder will do. It only fires while the app is open and the computer is awake. Press **Run now** once after creating it and choose "always allow" for the tools it asks about, or later runs will stall ([guide](https://code.claude.com/docs/en/desktop-scheduled-tasks)).
 
@@ -179,7 +182,7 @@ Every merge into `main` that changes the app builds it, opens it to check that i
 [`platform/macos/`](platform/macos) is CV Scout in Swift and SwiftUI, without Python, PostgreSQL or a web page. It keeps its data apart from the portable version's. Its releases have tags that start with `mac-v`, and it updates itself from those only.
 
 - `Sources/CVScoutCore` has the records and rules, `Sources/JobFinder` reads the job sites, `Sources/ResumeMaker` makes the PDFs, `Sources/AgentServer` is the MCP server, `Sources/Updater` installs new versions, and `Sources/CVScout` is the window. `swift test` tests all but the window, on a Mac or Linux.
-- What agents are told about each tool is in `shared/mcp.json`. It's made from the current app's server, and that server's tests say so when it has to be made again.
+- What agents are told about each tool is in `shared/mcp.json`. The tests of the portable version's server check that it says the same about the tools that both have.
 - `platform/macos/build.sh 0.4.0` builds the app on a Mac with Xcode 26.2 or newer. [This workflow](.github/workflows/mac-native.yml) builds and opens it for every pull request that changes it, and publishes it when that is merged into `main`.
 - [`shared/cases`](shared/cases) has examples that both apps must agree on, and [`shared/data-file.md`](shared/data-file.md) describes the file that moves everything between them.
 

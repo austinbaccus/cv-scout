@@ -44,6 +44,10 @@ the posting's term for the same thing. You may not add anything, make a number o
 more than they did apart. Don't copy whole phrases from the posting.
 
 If `resume_feedback` is set, the user sent the last one back. Read that version with `check_resume` and change what they asked for.
+If `screening` is set, an agent judged the last resume as the employer's software would, and it wouldn't get an interview. Look at that version with
+`check_resume`, and at the screening's `reasons`, `changes` and `requirements`. For each thing it missed, look in the experience document for something true that shows it, and put that
+where it can't be missed. The screener doesn't know the user, so some of it may be impossible: if the document has nothing for a point, leave that gap. **Never make up
+or stretch anything to pass.** What the user asks for in `resume_feedback` comes first.
 If `others_at_company` isn't 0, a recruiter may see both resumes, so they must not contradict each other.
 
 Before saving, read each line again and ask whether the user could defend it in an interview. If not, use the original wording.
@@ -60,6 +64,8 @@ the meantime.
 Then call the list again, and go on until it is empty or shows only jobs that failed three times in this run.
 
 ## 4. Report
+
+Don't judge in this conversation whether your resumes would get an interview. That is the next step, `screen-resumes`, and it needs fresh eyes.
 
 Say how many resumes were made, which jobs failed and why, and anything a posting wanted that the user may have but the experience
 document doesn't mention.

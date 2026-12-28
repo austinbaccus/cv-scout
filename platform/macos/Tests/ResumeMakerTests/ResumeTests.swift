@@ -144,7 +144,7 @@ struct ResumeTests {
         #expect(try await maker.makeWaiting() == 0)
         let resume = try #require(try store.resume(forJob: job.id))
         let file = resume.file.flatMap { try? Data(contentsOf: folder.appending(path: "resumes/\($0)")) }
-        return (resume, try file.flatMap(ResumeMaker.textOfOnlyPage) ?? "")
+        return (resume, file.flatMap(ResumeText.ofOnlyPage) ?? "")
     }
 
     private func content(lines: Int, group: String = "Languages") throws -> String {
@@ -204,7 +204,7 @@ struct ResumeTests {
             #expect(layout.fill == item.fill, "\(item.name)")
             let rows = Dictionary(grouping: layout.texts) { ($0.baseline * 100).rounded() / 100 }.sorted { $0.key < $1.key }
             #expect(rows.count == item.lines.count, "\(item.name)")
-            let text = try #require(try ResumeMaker.textOfOnlyPage(printer.pdf(layout, item.page)))
+            let text = try #require(try ResumeText.ofOnlyPage(printer.pdf(layout, item.page)))
             #expect(ResumeMaker.unreadablePart(of: text, item.page) == nil, "\(item.name) reads as:\n\(text)")
             for ((baseline, texts), line) in zip(rows, item.lines) {
                 let end = texts.map { $0.x + printer.width($0.runs, size: $0.size) }.max()!

@@ -58,8 +58,11 @@ extension Store {
         job jobID: Int64, formURL: String, answers: [FormAnswer], missing: [MissingAnswer] = [], blocker: String? = nil, note: String? = nil
     ) async throws -> Draft {
         @Sendable func checkReady(_ db: Database) throws {
-            if [.needsResume, .makingResume, .resumeProblem].contains(try self.openJob(db, jobID).progress) {
-                throw Problem.invalid("Make this job's resume first")
+            switch try self.openJob(db, jobID).progress {
+            case .needsResume, .makingResume, .resumeProblem: throw Problem.invalid("Make this job's resume first")
+            case .toScreen: throw Problem.invalid("This job's resume has to be screened first")
+            case .needsRewrite, .decideResume: throw Problem.invalid("This job's resume didn't pass the screening")
+            default: break
             }
         }
         try await database.read(checkReady)
