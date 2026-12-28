@@ -21,7 +21,7 @@ It's a zip file with the ending `.cvscout`:
 | `tables` | The columns of each table, in the order they're written |
 | `applications`, `jobs`, `sources`, `resumes` | How many there are |
 
-The tables and columns are those of the portable version, in [`core/cv_scout/migrations`](../core/cv_scout/migrations). [`DataFile.swift`](../macos/Sources/CVScoutCore/DataFile.swift) lists them with their types.
+The tables and columns are those of the portable version, in [`platform/web/core/cv_scout/migrations`](../platform/web/core/cv_scout/migrations). [`DataFile.swift`](../platform/macos/Sources/CVScoutCore/DataFile.swift) lists them with their types.
 
 ## Tables
 

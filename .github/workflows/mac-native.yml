@@ -1,13 +1,13 @@
-# Builds and tests the native Mac app in macos/, and publishes it as a release each time a change to it is merged into main.
-# Its releases are marked as previews, so the portable version stays the latest release, which is where that one looks for updates.
+# Builds and tests the native Mac app in platform/macos/, and publishes it as a release each time a change to it is merged into main.
+# The portable version stays the latest release on GitHub, because that is where it looks for its updates.
 name: Native Mac app
 
 on:
   push:
     branches: [main]
-    paths: ["macos/**", "shared/mcp.json", "finder/finder/companies.csv", "docs/**", "instructions/**"]
+    paths: ["platform/macos/**", "shared/mcp.json", "shared/companies.csv", "shared/icon.png", "shared/fonts/**", "docs/**", "instructions/**"]
   pull_request:
-    paths: ["macos/**", "shared/**", "finder/finder/companies.csv", "docs/**", "instructions/**", ".github/workflows/mac-native.yml"]
+    paths: ["platform/macos/**", "shared/**", "docs/**", "instructions/**", ".github/workflows/mac-native.yml"]
 
 concurrency:
   group: mac-native-${{ github.ref }}
@@ -21,38 +21,38 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     env:
-      VERSION: 0.3.${{ github.run_number }}
+      VERSION: 0.4.${{ github.run_number }}
       # The MCP SDK needs Swift 6.2.3, which is newer than what this runner uses by itself.
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
         with:
-          path: macos/.build
-          key: swift-26.3-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-${{ github.sha }}
-          restore-keys: swift-26.3-${{ runner.os }}-${{ hashFiles('macos/Package.resolved') }}-
+          path: platform/macos/.build
+          key: swift-26.3-${{ runner.os }}-${{ hashFiles('platform/macos/Package.resolved') }}-${{ github.sha }}
+          restore-keys: swift-26.3-${{ runner.os }}-${{ hashFiles('platform/macos/Package.resolved') }}-
       - name: Test everything but the window
-        working-directory: macos
+        working-directory: platform/macos
         env:
           # The resumes that the tests make, to look at.
           PICTURES: ${{ runner.temp }}
         run: swift test
       - name: Build the app
-        run: macos/build.sh "$VERSION"
+        run: platform/macos/build.sh "$VERSION"
       - name: Open the app and check that it works
-        run: macos/smoke_test.sh
+        run: platform/macos/smoke_test.sh
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: native-mac-app
-          path: macos/dist/CV-Scout-Preview-*.dmg
+          path: platform/macos/dist/CV-Scout-*.dmg
           retention-days: 7
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: pictures
           path: |
-            macos/dist/pictures/*.png
+            platform/macos/dist/pictures/*.png
             ${{ runner.temp }}/resume-*.pdf
           retention-days: 7
 
@@ -63,7 +63,7 @@ jobs:
     permissions:
       contents: write
     env:
-      VERSION: 0.3.${{ github.run_number }}
+      VERSION: 0.4.${{ github.run_number }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@v8
@@ -71,5 +71,5 @@ jobs:
           name: native-mac-app
       - name: Publish
         run: >
-          gh release create "mac-v$VERSION" CV-Scout-Preview-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "CV Scout Preview $VERSION" --prerelease --generate-notes
+          gh release create "mac-v$VERSION" CV-Scout-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "CV Scout $VERSION" --latest=false --generate-notes

@@ -10,19 +10,29 @@ Steps 2 and 3 are new and haven't been tried on many real job sites yet, so star
 
 ## Run it
 
-You need a Mac with an Apple chip and macOS 15 or newer, and an AI agent such as Claude Code, Claude Desktop or Codex. The database and all programs are inside the app.
+You need a Mac with an Apple chip and macOS 15 or newer, and an AI agent such as Claude Code, Claude Desktop or Codex.
 
-1. Download the `.dmg` of the [latest release](https://github.com/austinbaccus/cv-scout/releases/latest), open it, and drag CV Scout to Applications.
+1. Download `CV-Scout-….dmg` from the newest [Mac release](https://github.com/austinbaccus/cv-scout/releases?q=mac-v&expanded=true), open it, and drag CV Scout to Applications.
 2. Open it. The app isn't signed with an Apple developer account, so macOS blocks it the first time. Go to System Settings, Privacy & Security, and press **Open Anyway**.
 3. Set it up for yourself, as [below](#set-it-up).
 
 Closing the window keeps the app running in the Dock, so the finder and your agents go on working. Quitting stops everything.
 
-**If you had Career Blops**, which is what this app was called up to version 0.2.5, update it as below. It takes the new name and keeps your data, and agents that you connected as `career-blops` go on working. If you download CV Scout yourself instead, quit Career Blops first, and delete it afterwards.
+**To update**, press **Update** when the app says that a new version is available. It looks for one when it opens and every 6 hours, and **CV Scout > Check for Updates…** looks right away. The app downloads the release, restarts and keeps your data. If it can't replace itself, download the new release and replace the old app.
 
-**To update**, press **Update** when the app says that a new version is available. It looks for one when it opens and every 6 hours, and **CV Scout > Check for Updates…** looks right away. The app downloads the release, restarts and keeps your data. Agents that are working wait for it. If it can't replace itself, download the new release and replace the old app.
+Everything is saved in `~/Library/Application Support/CV Scout for Mac`, which **Go > Show Data Folder** opens.
 
-Everything is saved in `~/Library/Application Support/CV Scout`, which **Go > Show Data Folder** opens. It also has:
+**If you had CV Scout Preview**, which is what this app was called up to version 0.3, update it the same way. It takes the new name and keeps your data. If you download CV Scout yourself instead, quit the Preview first. CV Scout finds your data, and puts a Preview in the same folder in the Trash.
+
+### The portable version
+
+CV Scout Portable is the older version of the app, which shows a website in a window. It goes away once there are native apps for the Mac and Windows. It is the [latest release](https://github.com/austinbaccus/cv-scout/releases/latest) on GitHub, because that is where it looks for its updates.
+
+**To move to CV Scout**, update the portable version first. Up to version 0.2.24 it was also called CV Scout, and Applications can't hold two apps with one name. Then open CV Scout while the portable version is running, and press **Bring over from the portable version** on its Settings page. That copies everything and changes nothing in the old app. Then quit the old one, because agents reach both at the same address.
+
+**If you had Career Blops**, which is what it was called up to version 0.2.5, update that too. It takes the new name and keeps your data, and agents that you connected as `career-blops` go on working.
+
+It saves everything in `~/Library/Application Support/CV Scout`, which **Go > Show Data Folder** opens. That also has:
 
 - `resumes/`: the finished resumes.
 - `logs/`: what each program did.
@@ -30,23 +40,29 @@ Everything is saved in `~/Library/Application Support/CV Scout`, which **Go > Sh
 
 ### Set it up
 
-The app's window shows a website, which you can also open in a browser at `http://localhost:8080`. The pages are in the sidebar on the left, which the button at the top hides. Open the **MCP** page, connect your agent, and paste the prompt under "Set up". The agent asks for your resumes, your answers for application forms, the jobs you want and where to look for them, and writes everything down. The list of job sites starts empty, and nothing is searched until this is done. If that isn't done yet, every page says so.
+The pages are in the sidebar on the left, which the button at the top hides. Open the **MCP** page, connect your agent, and paste the prompt under "Set up". The agent asks for your resumes, your answers for application forms, the jobs you want and where to look for them, and writes everything down. The list of job sites starts empty, and nothing is searched until this is done. If that isn't done yet, every page says so.
 
-**There is no login.** If you set `HOST=0.0.0.0`, anyone on your network can open the site, so never forward its port to the internet.
+**There is no login.** By default, only programs on this Mac can connect. If you let other computers connect, in the settings of CV Scout or with `HOST=0.0.0.0` in the portable version, anyone on your network can, so never forward the port to the internet.
+
+The portable version shows the same pages as a website, which you can also open in a browser at `http://localhost:8080`.
 
 ## How it works
 
+This describes the portable version. CV Scout has the same parts in one program, as [below](#the-native-mac-app).
+
 Every step is a separate program that only talks to the core, so each can be stopped, changed or replaced by itself. [The architecture document](docs/architecture.md) has the rules.
+
+The programs are in [`platform/web/`](platform/web), and the instructions for agents in [`instructions/`](instructions).
 
 | Part | What it does |
 |---|---|
-| [`core/`](core) | Keeps the records in PostgreSQL. Serves the API, the MCP server and the website |
-| [`web/`](web) | The website: stats, jobs, applications, sources, your preferences, MCP setup and settings |
-| [`finder/`](finder) | Step 1. Reads sources on Greenhouse, Lever, Ashby, Workday and SmartRecruiters by itself, every 6 hours, and marks clear mismatches on title, location and pay. Also finds companies with matching jobs and adds them as sources |
-| [`desktop/`](desktop) | The app: starts the database and the programs, and shows the website in a window |
+| [`core/`](platform/web/core) | Keeps the records in PostgreSQL. Serves the API, the MCP server and the website |
+| [`website/`](platform/web/website) | The website: stats, jobs, applications, sources, your preferences, MCP setup and settings |
+| [`finder/`](platform/web/finder) | Step 1. Reads sources on Greenhouse, Lever, Ashby, Workday and SmartRecruiters by itself, every 6 hours, and marks clear mismatches on title, location and pay. Also finds companies with matching jobs and adds them as sources |
+| [`desktop/`](platform/web/desktop) | The portable app: starts the database and the programs, and shows the website in a window |
 | [`set-up`](instructions/set-up.md) | Once, before the rest. An AI agent asks about you, and writes your documents and preferences |
 | [`find-jobs`](instructions/find-jobs.md) | Also step 1. An AI agent browses the other sites and decides which jobs are relevant |
-| [`resume-maker/`](resume-maker) | Step 2. Checks every line of a resume against the experience document and makes a one-page PDF |
+| [`resume-maker/`](platform/web/resume-maker) | Step 2. Checks every line of a resume against the experience document and makes a one-page PDF |
 | [`make-resumes`](instructions/make-resumes.md) | Also step 2. An AI agent picks and words the lines |
 | [`rate-jobs`](instructions/rate-jobs.md) | An AI agent rates [how good a fit each job is](docs/job-fit.md), from 1 (a long shot) to 5 (easy to get) |
 | [`prepare-applications`](instructions/prepare-applications.md) | Step 3. An AI agent reads the forms and writes the answers |
@@ -88,7 +104,7 @@ To move your profile to another installation or keep a copy, press **Export** on
 
 ### Where the companies come from
 
-The finder knows about 15,000 company job boards. Some come with it, in [`companies.csv`](finder/finder/companies.csv), and once a month it looks for more in [Common Crawl](https://commoncrawl.org)'s public index of the web. It checks each board once a month, and adds the ones with a matching job from the last 30 days to your sources. The first round takes about an hour for most boards, and about a day for those on Workday, which refuses fast readers.
+The finder knows about 15,000 company job boards. Some come with it, in [`companies.csv`](shared/companies.csv), and once a month it looks for more in [Common Crawl](https://commoncrawl.org)'s public index of the web. It checks each board once a month, and adds the ones with a matching job from the last 30 days to your sources. The first round takes about an hour for most boards, and about a day for those on Workday, which refuses fast readers.
 
 - Companies in an industry you like, set on the **About me** page, are checked first and always added. Their jobs come up a little earlier. The list marks some boards as `defense`, `space` or `manufacturing`, and you can give any source an industry.
 - To read only the sites you added, turn off "Add companies that have a matching job" on the same page.
@@ -118,15 +134,29 @@ To keep a copy without the website, quit the app and copy its data folder.
 
 ## Work on it
 
+Code that belongs to one platform is in `platform/`, and what every platform uses is beside it:
+
+| Folder | What's in it |
+|---|---|
+| [`platform/web/`](platform/web) | The portable app: Python programs and a website, in a window of its own. This is the app described above |
+| [`platform/macos/`](platform/macos) | The [native Mac app](#the-native-mac-app), in Swift |
+| [`instructions/`](instructions) | What agents are told to do in each step |
+| [`docs/`](docs) | How it works, and the templates of your documents, which the apps include |
+| [`shared/`](shared) | The company list, the icon, the fonts of the native apps, what agents are told about each tool, and examples that all platforms must agree on |
+
+A new platform gets its own folder in `platform/`. It takes what it needs from the last three, never from another platform.
+
+### The portable app
+
 You need Python 3.13 and Node.js 22. The database comes with the app, and the tests of `desktop/` start it by themselves. The ones of `core/` need a PostgreSQL 17 with an empty database called `cv_scout_test`: put its address in `TEST_DATABASE_URL`.
 
 ```sh
-cd web && npm install && npm run build
+cd platform/web/website && npm install && npm run build
 cd ../desktop && pip install -e '../core[test]' -e '../finder[test]' -e '../resume-maker[test]' -e '.[test]' && python fetch_postgres.py
 
 python -m desktop                            # in desktop/, on a Mac: runs the app without building it
 pytest                                       # in core/, finder/, resume-maker/ or desktop/
-npm run dev                                  # in web/: the website, with /api from the app on port 8080
+npm run dev                                  # in website/: the website, with /api from the app on port 8080
 ./build.sh 0.2.0                             # in desktop/, on a Mac: makes the .dmg
 ```
 
@@ -134,13 +164,11 @@ Every merge into `main` that changes the app builds it, opens it to check that i
 
 ### The native Mac app
 
-[`macos/`](macos) is a rebuild of the app in Swift and SwiftUI, without Python, PostgreSQL or a web page. It is called CV Scout Preview and keeps its own data, so it can sit next to the app above. Its releases are marked as pre-releases, with tags that start with `mac-v`, and it updates itself from those only.
-
-To try it, open it while the app above is running, and press **Bring over from the portable version** on its Settings page. That copies everything and changes nothing in the old app. Then quit the old one, because agents reach both at the same address.
+[`platform/macos/`](platform/macos) is CV Scout in Swift and SwiftUI, without Python, PostgreSQL or a web page. It keeps its data apart from the portable version's. Its releases have tags that start with `mac-v`, and it updates itself from those only.
 
 - `Sources/CVScoutCore` has the records and rules, `Sources/JobFinder` reads the job sites, `Sources/ResumeMaker` makes the PDFs, `Sources/AgentServer` is the MCP server, `Sources/Updater` installs new versions, and `Sources/CVScout` is the window. `swift test` tests all but the window, on a Mac or Linux.
 - What agents are told about each tool is in `shared/mcp.json`. It's made from the current app's server, and that server's tests say so when it has to be made again.
-- `macos/build.sh 0.3.0` builds the app on a Mac with Xcode 26.2 or newer. [This workflow](.github/workflows/mac-native.yml) builds and opens it for every pull request that changes it, and publishes it when that is merged into `main`.
+- `platform/macos/build.sh 0.4.0` builds the app on a Mac with Xcode 26.2 or newer. [This workflow](.github/workflows/mac-native.yml) builds and opens it for every pull request that changes it, and publishes it when that is merged into `main`.
 - [`shared/cases`](shared/cases) has examples that both apps must agree on, and [`shared/data-file.md`](shared/data-file.md) describes the file that moves everything between them.
 
 ## Rules
