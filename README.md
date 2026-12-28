@@ -97,6 +97,8 @@ Workday, which many large employers use, wants an account at each employer befor
 
 An agent signs up with the email address in your experience document, and opens the confirmation email if it can read your Gmail. The next application to the same employer uses the same account. The Accounts page lists every account and copies its password for you. If a site refuses a password or locks an account, agents leave it alone until you say there that it works again.
 
+**Treat every account that CV Scout uses as a throwaway.** Don't keep anything important in one, don't use its password anywhere else, and never put an account of your own in its place.
+
 CV Scout makes the passwords, and the browser types them. An agent only sees a name such as `CV_SCOUT_PASSWORD_x7k2m9q4wz`. The passwords are in `site-passwords.env` in the data folder. It's a plain file that other user accounts on the computer can't open, but a program you run can, so an agent that may run commands could read it. The instructions forbid that.
 
 ### What runs by itself, and what needs a schedule

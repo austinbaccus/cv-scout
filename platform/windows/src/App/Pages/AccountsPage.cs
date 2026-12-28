@@ -18,7 +18,8 @@ internal sealed partial class AccountsPage : Grid
         table = new("Accounts", account => account.Id, account => account.Company, 48) { Menu = Offer };
         allowed = Fields.Check("Let agents make and use accounts on job sites", false, isAllowed => Change(store => store.LetAgentsUseAccounts(isAllowed)));
         var problem = new ProblemBox();
-        var rules = Ui.Column(10, allowed, Ui.Note("Agents then sign up with your email address and accept the site’s account terms for you, but only to send an application you approved. So far this works for Workday, where each employer has its own accounts. The browser fills in the passwords, so agents don’t see them. They are in a file in your user folder on this computer."), waiting);
+        var rules = Ui.Column(10, allowed, Ui.Note("Agents then sign up with your email address and accept the site’s account terms for you, but only to send an application you approved. So far this works for Workday, where each employer has its own accounts. The browser fills in the passwords, so agents don’t see them. They are in a file in your user folder on this computer."),
+            Ui.Banner("Treat every account that CV Scout uses as a throwaway. Don’t keep anything important in one, don’t use its password anywhere else, and never put an account of your own in its place."), waiting);
         Padding = new(24);
         Children.Add(Ui.Down(("auto", Ui.Column(16, problem, work.Problem, Ui.Panel(rules)).Inset(0, 0, 0, 16)), ("*", new Grid { Children = { table, empty } })));
         SizeChanged += (_, size) => table.Use(Columns(size.NewSize.Width - 48));

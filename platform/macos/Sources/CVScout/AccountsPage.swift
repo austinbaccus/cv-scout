@@ -64,6 +64,7 @@ struct AccountsPage: View {
                 agents don’t see them. They are in a file on this Mac that only your user account can read.
                 """
             ).note()
+            Banner("Treat every account that CV Scout uses as a throwaway. Don’t keep anything important in one, don’t use its password anywhere else, and never put an account of your own in its place.")
             if !all.waiting.isEmpty {
                 HStack(spacing: 12) {
                     Text(
