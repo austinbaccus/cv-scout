@@ -1,0 +1,19 @@
+{
+ "about": "Which account a form needs. Every employer on Workday has accounts of its own, on two kinds of addresses. No site means that agents can't have an account there.",
+ "cases": [
+  {"url": "https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/Reno/Engineer_R1/apply", "site": "acme.wd5.myworkdayjobs.com"},
+  {"url": "https://ACME.WD5.myworkdayjobs.com/Careers", "site": "acme.wd5.myworkdayjobs.com"},
+  {"url": "https://acme-labs.wd103.myworkdayjobs.com/x", "site": "acme-labs.wd103.myworkdayjobs.com"},
+  {"url": "https://wd5.myworkdaysite.com/recruiting/acme/Careers/job/1", "site": "acme.wd5.myworkdayjobs.com"},
+  {"url": "https://wd5.myworkdaysite.com/en-US/recruiting/Acme/Careers", "site": "acme.wd5.myworkdayjobs.com"},
+  {"url": "https://wd5.myworkdaysite.com/", "site": null},
+  {"url": "https://wd5.myworkdaysite.com/recruiting", "site": null},
+  {"url": "http://acme.wd5.myworkdayjobs.com/Careers", "site": null},
+  {"url": "https://acme.wd5.myworkdayjobs.com.example.com/Careers", "site": null},
+  {"url": "https://example.com/acme.wd5.myworkdayjobs.com/", "site": null},
+  {"url": "https://acme.wd5.myworkdayjobs.com:8443/Careers", "site": null},
+  {"url": "https://acme.wd5.myworkdayjobs.com@example.com/", "site": null},
+  {"url": "https://boards.greenhouse.io/acme/jobs/1", "site": null},
+  {"url": "not an address", "site": null}
+ ]
+}

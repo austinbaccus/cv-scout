@@ -1,7 +1,11 @@
 namespace CVScout.Core;
 
 /// <summary>Where the app keeps its files. <paramref name="Shared"/> is what it ships with: the folders docs and instructions.</summary>
-public sealed record Folders(string Database, string Resumes, string Shared);
+public sealed record Folders(string Database, string Resumes, string Shared)
+{
+    /// <summary>The passwords of accounts on job sites, for the browser that agents use.</summary>
+    public string Passwords => Path.Combine(Path.GetDirectoryName(Database)!, "site-passwords.env");
+}
 
 /// <summary>
 /// Changes with every import. A step gets it with its work and gives it back with the result, so that a site or resume it started on
@@ -44,6 +48,12 @@ public sealed partial class Store : IDisposable
             Database.Dispose();
             throw;
         }
+        // The browser that agents use doesn't start without this file. If it can't be written, only accounts don't work.
+        try
+        {
+            Database.Read(db => { FillPasswords(db); return true; });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     public DateTimeOffset Now => DateTimeOffset.FromMicros(clock.GetUtcNow().Micros);

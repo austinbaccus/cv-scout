@@ -11,7 +11,7 @@ Gmail, say that Gmail has to be connected first (in Claude: Settings, Connectors
 There are three kinds of email, and only the third matters:
 
 1. Not about an application: skip it.
-2. Only a confirmation that the user applied, such as "Thanks for applying" or a security code for a form: skip it.
+2. Only a confirmation that the user applied, such as "Thanks for applying", a security code for a form, or a link to confirm a new account on a job site: skip it.
 3. **News about an application**, such as "we've decided not to move forward" or "we'd like to schedule an interview": update the application.
 
 This usually runs on a schedule with nobody watching, so nobody can tell you to go on:

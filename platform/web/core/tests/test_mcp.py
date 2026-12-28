@@ -11,6 +11,9 @@ NOT_TOOLS = {"resume_problems",
     "source_id", "last_read_at", "resume_feedback", "others_at_company", "page_fill", "apply_url", "form_url", "not_sent",
     "resume_download", "browser_navigate",
     "phone_screen", "no_interview", "no_offer",
+    "browser_type", "browser_fill_form", "confirmation_links",
+    # Only in the native apps. The instructions use them if `sign_in_sites` isn't empty, and here it's never there.
+    "sign_in_sites", "get_site_account", "save_site_account",
 }
 
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}

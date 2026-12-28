@@ -51,6 +51,8 @@ enum ToolName: String, CaseIterable {
     case savePreparedApplication = "save_prepared_application"
     case getPreparedApplication = "get_prepared_application"
     case startSubmission = "start_submission"
+    case getSiteAccount = "get_site_account"
+    case saveSiteAccount = "save_site_account"
     case finishSubmission = "finish_submission"
     case listApplications = "list_applications"
     case recordApplication = "record_application"

@@ -15,6 +15,9 @@ public final class Store: Sendable {
         public init(database: URL, resumes: URL, shared: URL) {
             (self.database, self.resumes, self.shared) = (database, resumes, shared)
         }
+
+        /// The passwords of accounts on job sites, for the browser that agents use.
+        public var passwords: URL { database.deletingLastPathComponent().appending(path: "site-passwords.env") }
     }
 
     /// Changes with every import. A step gets it with its work and gives it back with the result, so that a site or resume it
@@ -50,6 +53,8 @@ public final class Store: Sendable {
             throw Problem.invalid("The data was saved by a newer version of CV Scout. Update the app to open it")
         }
         try migrator.migrate(database)
+        // The browser that agents use doesn't start without this file. If it can't be written, only accounts don't work.
+        try? database.read(fillPasswords)
     }
 
     // MARK: Helpers for the other files

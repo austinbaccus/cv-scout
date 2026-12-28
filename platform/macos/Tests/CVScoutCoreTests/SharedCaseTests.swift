@@ -24,6 +24,14 @@ struct SharedCaseTests {
         for item in cases.kind { #expect(WebAddress.kind(of: item.url) == item.kind) }
     }
 
+    @Test func sites() throws {
+        struct Cases: Decodable {
+            struct Item: Decodable { let url: String, site: String? }
+            let cases: [Item]
+        }
+        for item in try read("sites.json", as: Cases.self).cases { #expect(AccountSite.of(item.url) == item.site, "\(item.url)") }
+    }
+
     @Test func fingerprints() throws {
         struct Cases: Decodable {
             struct Item: Decodable { let company: String, title: String, location: String?, fingerprint: String }

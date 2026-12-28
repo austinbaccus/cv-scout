@@ -73,7 +73,7 @@ def test_a_file_from_every_app_can_be_imported(client, monkeypatch, tmp_path, fi
     assert client.post("/api/sources", json={"url": "https://new.example.com"}).status_code == 201
 
 
-# The native apps also screen resumes, so they have more tools, and say more about these.
+# The native apps also screen resumes and use accounts on job sites, so they have more tools, and say more about these.
 DIFFERENT = {"get_instructions", "list_jobs_needing"}
 
 
@@ -81,6 +81,6 @@ def test_the_native_apps_tell_agents_the_same():
     """After changing a tool here, change it in shared/mcp.json too."""
     there = {tool["name"]: tool for tool in json.loads((CASES.parent / "mcp.json").read_text())["tools"]}
     here = {tool.name: tool.model_dump(mode="json", by_alias=True, exclude_none=True) for tool in asyncio.run(mcp.list_tools())}
-    assert there.keys() - here.keys() == {"get_resume_to_screen", "save_screening"}
+    assert there.keys() - here.keys() == {"get_resume_to_screen", "save_screening", "get_site_account", "save_site_account"}
     for name, tool in here.items():
         assert there[name] == tool or name in DIFFERENT
