@@ -167,15 +167,19 @@ private struct Bubble: View {
     let size: CGFloat
     let isOpen: Bool
     let pick: () -> Void
+    /// What the button style puts around the number, so that the whole button gets the size that was asked for.
+    @State private var padding: CGFloat = 12
 
     var body: some View {
+        let inside = max(1, size - padding)
         Button(action: pick) {
-            Text(count.map(short) ?? "").font(numbers(size)).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.1)
-                .contentTransition(.numericText(value: Double(count ?? 0))).animation(.smooth, value: count)
+            Text(count.map(short) ?? "").font(numbers(size)).lineLimit(1).minimumScaleFactor(0.5)
+                .contentTransition(.numericText(value: Double(count ?? 0))).animation(.default, value: count)
                 .foregroundStyle(isOpen ? AnyShapeStyle(.white) : count == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                .frame(width: size, height: size)
+                .frame(width: inside, height: inside)
         }
-        .buttonStyle(GlassCircle(isOn: isOpen))
+        .roundGlass(isOn: isOpen)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - inside } action: { padding = max(0, $0) }
         .help("\(stage.meaning): \(CVScout.count(count ?? 0, "job"))")
         .accessibilityLabel("\(stage.name), \(CVScout.count(count ?? 0, "job"))")
         .accessibilityAddTraits(isOpen ? .isSelected : [])
@@ -187,38 +191,15 @@ private struct Bubble: View {
     private func short(_ n: Int) -> String { n.formatted(n < 10_000 ? .number.grouping(.never) : .number.notation(.compactName)) }
 }
 
-/// A round button of Liquid Glass, which grows under the pointer and gives way when it's pressed. Before macOS 26 it's a frosted one.
-private struct GlassCircle: ButtonStyle {
-    let isOn: Bool
-
-    func makeBody(configuration: Configuration) -> some View { Face(isOn: isOn, configuration: configuration) }
-
-    private struct Face: View {
-        let isOn: Bool
-        let configuration: Configuration
-        @State private var isHovered = false
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-        var body: some View {
-            glass
-                .contentShape(Circle())
-                .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? 0.92 : isHovered ? 1.08 : 1)
-                .brightness(isHovered && !configuration.isPressed ? 0.04 : 0)
-                .animation(.spring(duration: 0.3, bounce: 0.4), value: isHovered)
-                .animation(.spring(duration: 0.25, bounce: 0.5), value: configuration.isPressed)
-                .animation(.smooth(duration: 0.25), value: isOn)
-                .onHover { isHovered = $0 }
-        }
-
-        @ViewBuilder private var glass: some View {
-            if #available(macOS 26, *) {
-                configuration.label.glassEffect(.regular.tint(isOn ? .accentColor : nil).interactive(), in: .circle)
-            } else {
-                configuration.label
-                    .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.regularMaterial), in: Circle())
-                    .overlay(Circle().strokeBorder(.separator))
-                    .shadow(color: .black.opacity(isHovered ? 0.2 : 0.1), radius: isHovered ? 5 : 2, y: 1)
-            }
+extension View {
+    /// The system's own round button of Liquid Glass, which also decides how it reacts to the pointer. Before macOS 26 it's a bordered one.
+    @ViewBuilder fileprivate func roundGlass(isOn: Bool) -> some View {
+        if #available(macOS 26, *) {
+            buttonStyle(.glass(isOn ? .regular.tint(.accentColor) : .regular)).buttonBorderShape(.circle)
+        } else if isOn {
+            buttonStyle(.borderedProminent).buttonBorderShape(.circle)
+        } else {
+            buttonStyle(.bordered).buttonBorderShape(.circle)
         }
     }
 }

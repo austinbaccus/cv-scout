@@ -34,22 +34,39 @@ struct Choices<Choice: Hashable>: View {
     }
 }
 
-/// Five dots, filled up to the rating: more is a better chance. All empty means nobody has rated it yet.
+/// The Mac's own level indicator, which SwiftUI has no view for.
+struct LevelIndicator: NSViewRepresentable {
+    let style: NSLevelIndicator.Style
+    let value: Int
+    let most: Int
+    var color = NSColor.controlAccentColor
+
+    func makeNSView(context: Context) -> NSLevelIndicator {
+        let view = NSLevelIndicator()
+        view.isEditable = false
+        view.placeholderVisibility = .always
+        return view
+    }
+
+    func updateNSView(_ view: NSLevelIndicator, context: Context) {
+        (view.levelIndicatorStyle, view.minValue, view.maxValue) = (style, 0, Double(most))
+        view.doubleValue = Double(value)
+        // A selected row has the accent color behind it.
+        let fill = context.environment.backgroundProminence == .increased ? NSColor.alternateSelectedControlTextColor : color
+        (view.fillColor, view.warningFillColor, view.criticalFillColor) = (fill, fill, fill)
+    }
+}
+
+/// Stars for the rating: more is a better chance. Without any, nobody has rated it yet.
 struct FitTrack: View {
     let fit: Int
     var reason: String?
 
     var body: some View {
         let label = fit == 0 ? "not rated yet" : "\(fit) of 5"
-        HStack(spacing: 4) {
-            ForEach(1...5, id: \.self) { n in
-                if n <= fit { Circle().fill(RowColor(.accentColor)) } else { Circle().fill(.quaternary) }
-            }
-            .frame(width: 8, height: 8)
-        }
-        .fixedSize()
-        .help(fit == 0 ? "Not rated yet" : [label, reason].compactMap { $0 }.joined(separator: ": "))
-        .accessibilityElement().accessibilityLabel("Fit: \(label)")
+        LevelIndicator(style: .rating, value: fit, most: 5).frame(width: 68, height: 14)
+            .help(fit == 0 ? "Not rated yet" : [label, reason].compactMap { $0 }.joined(separator: ": "))
+            .accessibilityElement().accessibilityLabel("Fit: \(label)")
     }
 }
 

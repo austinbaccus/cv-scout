@@ -1,4 +1,5 @@
 import CVScoutCore
+import Charts
 import SwiftUI
 
 struct StatsPage: View {
@@ -99,23 +100,14 @@ private struct Reached: View {
 
     var body: some View {
         Card("How Far They Got") {
-            VStack(spacing: 9) {
-                ForEach(Stage.allCases, id: \.self) { stage in
-                    let count = stats.reached[stage] ?? 0
-                    HStack(spacing: 12) {
-                        Text(stage.name).frame(width: 90, alignment: .leading)
-                        GeometryReader { lane in
-                            UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3).fill(.tint)
-                                .frame(width: stats.applications == 0 ? 0 : lane.size.width * Double(count) / Double(stats.applications))
-                        }
-                        .frame(height: 12)
-                        .overlay(alignment: .leading) { Rectangle().fill(.separator).frame(width: 1) }
-                        Text(count.formatted()).monospacedDigit().frame(minWidth: 30, alignment: .trailing)
-                    }
-                    .help("\(count) of \(stats.applications) got to \(stage.name.lowercased()) or further")
-                    .accessibilityElement(children: .combine)
-                }
+            Chart(Stage.allCases, id: \.self) { stage in
+                let reached = stats.reached[stage] ?? 0
+                BarMark(x: .value("Applications", reached), y: .value("Stage", stage.name))
+                    .annotation(position: .trailing) { Text(reached.formatted()).font(.callout).monospacedDigit() }
             }
+            .chartXAxis(.hidden)
+            .chartXScale(domain: 0...max(1, stats.applications))
+            .frame(height: 230)
             Text("Each bar counts the applications that got at least that far.").note()
         }
     }
@@ -151,16 +143,11 @@ struct StageTrack: View {
     let outcome: Outcome
 
     var body: some View {
-        HStack(spacing: 3) {
-            ForEach(Stage.allCases, id: \.self) { cell in
-                let isReached = cell.step <= stage.step
-                let isAlive = outcome.isActive || outcome == .offer
-                Capsule()
-                    .fill(!isReached ? AnyShapeStyle(.quaternary) : isAlive ? AnyShapeStyle(RowColor(.accentColor)) : AnyShapeStyle(.secondary))
-                    .frame(width: 12, height: 6)
-            }
-        }
-        .fixedSize()
+        LevelIndicator(
+            style: .discreteCapacity, value: Stage.allCases.count { $0.step <= stage.step }, most: Stage.allCases.count,
+            color: outcome.isActive || outcome == .offer ? .controlAccentColor : .systemGray
+        )
+        .frame(width: 112, height: 12)
         .help(stage.name)
         .accessibilityElement()
         .accessibilityLabel("Got to: \(stage.name)")
