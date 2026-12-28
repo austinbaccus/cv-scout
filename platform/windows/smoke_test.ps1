@@ -90,6 +90,14 @@ function Press([string]$Pattern) {
     $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep 1
 }
+function Show-Bottom {
+    $canScroll = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty, $true)
+    foreach ($part in (Find-Window).FindAll([Windows.Automation.TreeScope]::Descendants, $canScroll)) {
+        $scroll = $part.GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern)
+        if ($scroll.Current.VerticallyScrollable) { $scroll.SetScrollPercent([Windows.Automation.ScrollPattern]::NoScroll, 100) }
+    }
+    Start-Sleep 1
+}
 function Assert-Named([string]$Pattern) { if (-not (Find-Named $Pattern)) { throw "The window doesn't show `"$Pattern`"" } }
 function Assert-Well { if ((Read-Log) -match "went wrong|crashed|can't start|can't read") { throw 'Something went wrong in the app' } }
 $pages = 'jobs', 'stats', 'applications', 'sources', 'about-me', 'mcp', 'settings'
@@ -164,7 +172,7 @@ try {
     Send-Keys '^1'
     Press 'Applications ready for approval, *'; Save-Picture jobs-to-approve
     Press 'Resume needs work, *'; Save-Picture jobs-resume-needs-work
-    Press 'Show the details'; Save-Picture jobs-screening-details
+    Press 'Show the details'; Show-Bottom; Save-Picture jobs-screening-details
     Press 'Not interested, *'; Save-Picture jobs-not-interested
     Press 'Found, *'; Save-Picture jobs-found
     Press 'Which jobs: *'; Save-Picture menu; Send-Keys '{ESC}'

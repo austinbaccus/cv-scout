@@ -49,7 +49,7 @@ internal sealed partial class JobsPage : Grid, IHearsKeys
     {
         line.Show(jobs is not null);
         var rest = new GridLength(1, GridUnitType.Star);
-        above.Height = jobs is null ? rest : new(Math.Clamp(ActualHeight * 0.36, 264, 340));
+        above.Height = jobs is null ? rest : new(Math.Clamp(ActualHeight * 0.36, 276, 340));
         below.Height = jobs is null ? new(0) : rest;
     }
 

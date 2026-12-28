@@ -17,13 +17,16 @@ internal sealed partial class Pipeline : Grid
     /// <summary>How far two circles of a column are from each other, as a share of the height.</summary>
     private const double Apart = 0.5;
 
+    /// <summary>How much of a column a circle can take, which leaves room for a line to the next one.</summary>
+    private const double LargestShare = 0.62;
+
     private const double Gap = 5, Margins = 10, Thickness = 1.5, LetterWidth = 5.9;
 
     /// <summary>
     /// What fits between two circles: a name on three lines, or one on a line with a command on two. The names that are longer than that with
     /// their command have no circle below them.
     /// </summary>
-    private const double NameHeight = 40, LongestLabel = 56, LineHeight = 13;
+    private const double NameHeight = 45, LongestLabel = 56, LineHeight = 13;
 
     private static readonly (JobStage From, JobStage To)[] lines =
     [
@@ -104,16 +107,19 @@ internal sealed partial class Pipeline : Grid
         hadWithdrawn = HasWithdrawn;
         if (ActualWidth < 200 || ActualHeight < 100) return;
 
-        // In a very large window the circles stay close enough to be seen as one picture.
-        var width = Math.Min(ActualWidth - 2 * (Margins + 30), 1400);
         var height = Math.Min(ActualHeight, 620);
-        var column = width / (hadWithdrawn ? 10 : 9);
+        var columns = hadWithdrawn ? 10 : 9;
         // The largest that leaves room for the name between two circles of a column, and for a line between two columns.
         var name = Gap + NameHeight;
         // The lowest circle can have a name and a command that take two lines each.
         var label = Gap + LongestLabel;
         var room = Apart * (height - label - 2 * Margins) - name - 2;
-        var size = Math.Round(Math.Min(Math.Clamp(room / (1 + Apart), 30, 96), column * 0.62));
+        var wide = ActualWidth - 2 * Margins;
+        var size = Math.Round(Math.Min(Math.Clamp(room / (1 + Apart), 30, 96), wide * LargestShare / (columns + LargestShare)));
+        // Half of the outer circles, or of the names under them, sticks out on each side. In a very large window the circles stay close
+        // enough to be seen as one picture.
+        var width = Math.Min(wide - Math.Max(size, 76), 1400);
+        var column = width / columns;
         var span = height - size - label - 2 * Margins;
         var (left, top) = ((ActualWidth - width) / 2, (ActualHeight - span - label) / 2);
 
