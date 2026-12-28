@@ -3,7 +3,7 @@ import SwiftUI
 
 /// One job with its description, and what can be done about it.
 struct JobView: View {
-    private struct Shown: Sendable {
+    private struct Shown: Sendable, Equatable {
         let job: Job
         let resume: Resume?
         let screening: Screening?

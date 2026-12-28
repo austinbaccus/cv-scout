@@ -149,7 +149,7 @@ private struct Preferences: View {
 
 private struct Documents: View {
     /// nil when it isn't written yet.
-    private struct Written: Sendable { let blocks: [MarkdownBlock]? }
+    private struct Written: Sendable, Equatable { let blocks: [MarkdownBlock]? }
 
     let store: Store
     @State private var document = PersonalDocument.experience

@@ -34,6 +34,66 @@ struct Choices<Choice: Hashable>: View {
     }
 }
 
+/// The Mac's own pop-up button, for a table row. SwiftUI's picker makes all choices of all rows before anyone looks at them.
+struct RowChoices<Choice: Hashable>: NSViewRepresentable {
+    let label: String
+    @Binding var choice: Choice
+    let choices: [Choice]
+    let name: (Choice) -> String
+
+    init(_ label: String, _ choice: Binding<Choice>, _ choices: [Choice], name: @escaping (Choice) -> String) {
+        (self.label, _choice, self.choices, self.name) = (label, choice, choices, name)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        button.controlSize = .small
+        button.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
+        (button.target, button.action) = (context.coordinator, #selector(Coordinator.pick))
+        button.menu?.delegate = context.coordinator
+        context.coordinator.button = button
+        return button
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.row = self
+        context.coordinator.show(in: button)
+        if button.accessibilityLabel() != label { button.setAccessibilityLabel(label) }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSPopUpButton, context: Context) -> CGSize? {
+        CGSize(width: proposal.replacingUnspecifiedDimensions(by: CGSize(width: 130, height: 0)).width, height: nsView.intrinsicContentSize.height)
+    }
+
+    @MainActor final class Coordinator: NSObject, NSMenuDelegate {
+        var row: RowChoices
+        weak var button: NSPopUpButton?
+
+        init(_ row: RowChoices) { self.row = row }
+
+        /// Until the menu opens, only the current choice is in it.
+        func show(in button: NSPopUpButton) {
+            let current = row.name(row.choice)
+            guard button.titleOfSelectedItem != current else { return }
+            button.removeAllItems()
+            button.addItem(withTitle: current)
+        }
+
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            menu.removeAllItems()
+            for choice in row.choices { menu.addItem(withTitle: row.name(choice), action: nil, keyEquivalent: "") }
+            button?.selectItem(at: row.choices.firstIndex(of: row.choice) ?? -1)
+        }
+
+        @objc func pick(_ button: NSPopUpButton) {
+            let picked = button.titleOfSelectedItem
+            if let choice = row.choices.first(where: { row.name($0) == picked }), choice != row.choice { row.choice = choice }
+        }
+    }
+}
+
 /// The Mac's own level indicator, which SwiftUI has no view for.
 struct LevelIndicator: NSViewRepresentable {
     let style: NSLevelIndicator.Style

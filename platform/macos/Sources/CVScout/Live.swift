@@ -4,14 +4,15 @@ import SwiftUI
 
 /// Something read from the database, which is read again each time that data changes.
 @MainActor @Observable
-final class Live<Value: Sendable> {
+final class Live<Value: Sendable & Equatable> {
     private(set) var value: Value?
     private(set) var problem: String?
 
     /// Goes on until the task is cancelled, such as when the page closes.
     func follow(_ store: Store, _ read: @escaping @Sendable (Database) throws -> Value) async {
         do {
-            for try await new in ValueObservation.tracking(read).values(in: store.database) {
+            // The finder changes jobs all the time, mostly ones that the page doesn't show.
+            for try await new in ValueObservation.tracking(read).removeDuplicates().values(in: store.database) {
                 value = new
                 problem = nil
             }

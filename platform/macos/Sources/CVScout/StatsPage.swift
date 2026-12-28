@@ -3,7 +3,7 @@ import Charts
 import SwiftUI
 
 struct StatsPage: View {
-    private struct Shown: Sendable {
+    private struct Shown: Sendable, Equatable {
         let stats: Stats
         let furthest: [Application]
     }

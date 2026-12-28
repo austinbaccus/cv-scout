@@ -4,7 +4,7 @@ import SwiftUI
 struct ApplicationsPage: View {
     private enum Shown: Hashable { case toSend, active, decided, all }
 
-    private struct Everything: Sendable {
+    private struct Everything: Sendable, Equatable {
         let applications: [Application]
         let drafts: [Draft]
     }
@@ -82,11 +82,11 @@ struct ApplicationsPage: View {
             if width > 940 { TableColumn("Applied", value: \.appliedAt) { Text(day($0.appliedAt)) }.width(min: 80, ideal: 100, max: 140) }
             if width > 860 { TableColumn("Progress", value: \.stage.step) { StageTrack(stage: $0.stage, outcome: $0.outcome) }.width(130) }
             TableColumn("Got To") { application in
-                Choices("How far \(application.company) got", stage(application), Stage.allCases.map { ($0, $0.name) }).inRow()
+                RowChoices("How far \(application.company) got", stage(application), Stage.allCases) { $0.name }
             }
             .width(min: 130, ideal: 145, max: 200)
             TableColumn("Result") { application in
-                Choices("Result at \(application.company)", outcome(application), application.stage.outcomes.map { ($0, $0.name) }).inRow()
+                RowChoices("Result at \(application.company)", outcome(application), application.stage.outcomes) { $0.name }
             }
             .width(min: 130, ideal: 145, max: 200)
             if width > 1080 { TableColumn("Fit", value: \.fit) { FitTrack(fit: $0.fit) }.width(90) }
@@ -120,11 +120,6 @@ struct ApplicationsPage: View {
     private func change(_ change: @escaping @Sendable (Store) throws -> Application) {
         Task { _ = await work.run { [store] in try change(store) } }
     }
-}
-
-extension View {
-    /// A menu in a table row, which has its name in the column's header.
-    fileprivate func inRow() -> some View { labelsHidden().controlSize(.small) }
 }
 
 private struct CompanyAndTitle: View {
