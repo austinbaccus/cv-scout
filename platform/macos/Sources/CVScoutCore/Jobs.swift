@@ -22,19 +22,18 @@ enum JobSQL {
     /// The highest fit that still counts as bad: see docs/job-fit.md.
     static let badFit = 2
 
-    /// The circle on the Jobs page that a job is in. Until a resume is good enough, the job stays where its fit puts it.
+    /// The stage that a job is in, never one with parts. Until a resume is good enough, the job stays where its fit puts it.
     static let stage = """
         CASE
-          WHEN a.outcome = 'offer' THEN 'hired'
-          WHEN a.outcome = 'no_offer' OR (a.outcome = 'withdrawn' AND a.stage <> 'applied') THEN 'not_hired'
-          WHEN a.outcome IN ('no_interview', 'withdrawn') THEN 'no_interview'
+          WHEN a.outcome IN ('offer', 'no_offer', 'no_interview', 'withdrawn') THEN a.outcome
           WHEN a.outcome = 'interviewing' OR a.stage <> 'applied' THEN 'interview'
-          WHEN a.id IS NOT NULL THEN 'applied'
+          WHEN a.id IS NOT NULL THEN 'waiting'
           WHEN j.status = 'rejected' THEN 'not_interested'
-          WHEN j.closed_at IS NOT NULL THEN NULL
-          WHEN \(progress) IN ('needs_you', 'check_sent') THEN 'needs_attention'
+          WHEN \(progress) = 'check_sent' THEN 'needs_attention'
+          WHEN j.closed_at IS NOT NULL THEN 'closed'
+          WHEN \(progress) = 'needs_you' THEN 'needs_attention'
           WHEN \(progress) = 'to_approve' THEN 'to_approve'
-          WHEN \(progress) IN ('approved', 'sending') THEN 'prepared'
+          WHEN \(progress) IN ('approved', 'sending') THEN 'approved'
           WHEN \(progress) IN ('making_resume', 'resume_ready') THEN 'resume_made'
           WHEN j.fit = 0 THEN 'found'
           WHEN j.fit <= \(badFit) THEN 'bad_fit'
@@ -129,8 +128,7 @@ extension Store {
             arguments += ["progress": progress.rawValue]
         }
         if let stage = query.stage {
-            filters.append("\(JobSQL.stage) = :stage")
-            arguments += ["stage": stage.rawValue]
+            filters.append("\(JobSQL.stage) IN (\(stage.parts.map { "'\($0.rawValue)'" }.joined(separator: ", ")))")
         }
         for (i, word) in query.search.lowercased().split(whereSeparator: \.isWhitespace).enumerated() {
             filters.append("instr(fold(concat_ws(' ', j.company, j.title, j.location)), :word\(i)) > 0")
@@ -152,9 +150,11 @@ extension Store {
     public func jobsPerStage() throws -> [JobStage: Int] { try database.read { try self.jobsPerStage($0) } }
 
     public func jobsPerStage(_ db: Database) throws -> [JobStage: Int] {
-        struct Counted: StoredRow { let stage: JobStage?, n: Int }
-        let counted = try Counted.fetchAll(db, sql: "SELECT \(JobSQL.stage) AS stage, count(*) AS n \(JobSQL.from) GROUP BY 1", arguments: moments)
-        return counted.reduce(into: [:]) { counts, row in if let stage = row.stage { counts[stage] = row.n } }
+        struct Counted: StoredRow { let stage: JobStage, n: Int }
+        let counted = try Counted.fetchAll(
+            db, sql: "SELECT \(JobSQL.stage) AS stage, count(*) AS n \(JobSQL.from) GROUP BY 1", arguments: moments)
+        let counts = Dictionary(uniqueKeysWithValues: counted.map { ($0.stage, $0.n) })
+        return Dictionary(uniqueKeysWithValues: JobStage.allCases.map { stage in (stage, stage.parts.reduce(0) { $0 + (counts[$1] ?? 0) }) })
     }
 
     public func job(_ id: Int64) throws -> Job { try database.read { try self.job($0, id) } }

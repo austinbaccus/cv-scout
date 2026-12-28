@@ -86,28 +86,42 @@ public enum JobStatus: String, Codable, Sendable { case new, accepted, rejected 
 /// The lists on the Jobs page, and `all`. `accepted` is the "Interested" list: jobs still to apply to.
 public enum JobList: String, Codable, Sendable, CaseIterable { case new, held, accepted, rejected, all }
 
-/// The circles on the Jobs page, in the order it happens. A job is in one of them at most: a posting that was taken down before the
-/// user applied or decided against it is in none.
+/// The circles on the Jobs page, in the order it happens. Every job is in exactly one of them, and those that are `prepared` or
+/// `applied` are in there too.
 public enum JobStage: String, Codable, Sendable, CaseIterable {
     case found
     case notInterested = "not_interested"
+    /// Taken down before the user applied or decided against it.
+    case closed
     case rated
     case badFit = "bad_fit"
     case resumeMade = "resume_made"
     case prepared
     case needsAttention = "needs_attention"
     case toApprove = "to_approve"
+    case approved
     case applied
+    case waiting
     case noInterview = "no_interview"
     case interview
-    case hired
-    case notHired = "not_hired"
+    case offer
+    case noOffer = "no_offer"
+    case withdrawn
+
+    /// The stages that make up this one.
+    public var parts: [JobStage] {
+        switch self {
+        case .prepared: [.needsAttention, .toApprove, .approved]
+        case .applied: [.waiting, .noInterview, .interview, .offer, .noOffer, .withdrawn]
+        default: [self]
+        }
+    }
 
     /// Whether the user can still be deciding about these jobs, so they can be to review, held or interesting.
     public var isBeforeResume: Bool { [.found, .rated, .badFit].contains(self) }
 
     /// Whether these jobs are still on their way to being sent.
-    public var isUnderway: Bool { isBeforeResume || [.resumeMade, .prepared, .needsAttention, .toApprove].contains(self) }
+    public var isUnderway: Bool { isBeforeResume || self == .resumeMade || self == .prepared || JobStage.prepared.parts.contains(self) }
 }
 
 /// Where an interesting job stands on its way to being sent, in the order it happens.

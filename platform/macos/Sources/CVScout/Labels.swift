@@ -30,21 +30,39 @@ extension Outcome {
 }
 
 extension JobStage {
-    var name: String {
+    var name: String { lines.joined(separator: " ") }
+
+    /// The name on two short lines at most, to fit under a circle.
+    var lines: [String] {
         switch self {
-        case .found: "Found"
-        case .notInterested: "Not interested"
-        case .rated: "Rated"
-        case .badFit: "Bad fit"
-        case .resumeMade: "Resume made"
-        case .prepared: "Application prepared"
-        case .needsAttention: "Needs attention"
-        case .toApprove: "Ready to approve"
-        case .applied: "Applied"
-        case .noInterview: "No interview"
-        case .interview: "Interview"
-        case .hired: "Hired"
-        case .notHired: "Not hired"
+        case .found: ["Found"]
+        case .notInterested: ["Not", "interested"]
+        case .closed: ["Posting", "closed"]
+        case .rated: ["Rated"]
+        case .badFit: ["Bad fit"]
+        case .resumeMade: ["Resume", "made"]
+        case .prepared: ["Application", "prepared"]
+        case .needsAttention: ["Needs", "attention"]
+        case .toApprove: ["Ready to", "approve"]
+        case .approved: ["Approved"]
+        case .applied: ["Applied"]
+        case .waiting: ["Waiting to", "hear back"]
+        case .noInterview: ["No", "interview"]
+        case .interview: ["Interview"]
+        case .offer: ["Offer"]
+        case .noOffer: ["No offer"]
+        case .withdrawn: ["Withdrawn"]
+        }
+    }
+
+    /// The command that has an agent move these jobs on, if there is one.
+    var command: String? {
+        switch self {
+        case .found: "/cv-rate-jobs"
+        case .rated: "/cv-make-resumes"
+        case .resumeMade: "/cv-prepare-applications"
+        case .approved: "/cv-submit-applications"
+        default: nil
         }
     }
 
@@ -52,17 +70,21 @@ extension JobStage {
         switch self {
         case .found: "Not rated yet"
         case .notInterested: "Turned down by the filter, an agent or you"
+        case .closed: "Taken down before you applied"
         case .rated: "A fit of 3 or higher, and no finished resume yet"
         case .badFit: "A fit of 1 or 2, and no finished resume"
         case .resumeMade: "Has a resume, and no application yet"
-        case .prepared: "You approved the application, and it isn’t sent yet"
+        case .prepared: "Every application that is written and not sent yet"
         case .needsAttention: "The application waits for an answer or a check from you"
         case .toApprove: "The application waits for your approval"
-        case .applied: "Sent, and no answer yet"
-        case .noInterview: "Turned down, or withdrawn by you, before an interview"
+        case .approved: "You approved the application, and it isn’t sent yet"
+        case .applied: "Every application that was sent, whatever came of it"
+        case .waiting: "Sent, and no answer yet"
+        case .noInterview: "Turned down without an interview"
         case .interview: "Invited to an interview, and no decision yet"
-        case .hired: "You got an offer"
-        case .notHired: "No offer after an interview, or withdrawn by you"
+        case .offer: "You got an offer"
+        case .noOffer: "Turned down after an interview"
+        case .withdrawn: "You pulled out after applying"
         }
     }
 
@@ -70,17 +92,21 @@ extension JobStage {
         switch self {
         case .found: "Every job found so far has been rated."
         case .notInterested: "No job has been turned down."
+        case .closed: "No posting was taken down before you applied."
         case .rated: "No job with a fit of 3 or higher is waiting for a resume."
         case .badFit: "No job has a fit of 1 or 2."
         case .resumeMade: "No job with a resume is waiting for its application to be prepared."
-        case .prepared: "No approved application is waiting to be sent."
+        case .prepared: "No application is waiting to be sent."
         case .needsAttention: "No application needs anything from you."
         case .toApprove: "No application is waiting for your approval."
-        case .applied: "No application is waiting for an answer."
-        case .noInterview: "No application ended before an interview."
+        case .approved: "No approved application is waiting to be sent."
+        case .applied: "No applications yet."
+        case .waiting: "No application is waiting for an answer."
+        case .noInterview: "No application was turned down without an interview."
         case .interview: "No interviews at the moment."
-        case .hired: "No offers yet."
-        case .notHired: "No interview ended without an offer."
+        case .offer: "No offers yet."
+        case .noOffer: "No interview ended without an offer."
+        case .withdrawn: "You haven’t withdrawn an application."
         }
     }
 }

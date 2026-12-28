@@ -18,8 +18,8 @@ struct JobsPage: View {
                         stopTyping()
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: browser.stage == nil ? .infinity : min(max(220, page.size.height * 0.36), 340))
-                .overlay(alignment: .bottomLeading) { Button("Add a job") { isAdding = true }.buttonStyle(.scout).padding(12) }
+                .frame(maxWidth: .infinity, maxHeight: browser.stage == nil ? .infinity : min(max(240, page.size.height * 0.36), 340))
+                .overlay(alignment: .topLeading) { addButton.padding(12) }
                 if let stage = browser.stage {
                     Rectangle().fill(Color.hairline).frame(height: 1)
                     StageJobs(store: store, stage: stage, browser: $browser).frame(maxHeight: .infinity)
@@ -29,6 +29,15 @@ struct JobsPage: View {
         .task { await counts.follow(store) { db in try store.jobsPerStage(db) } }
         // Nobody has rated a job that was just added.
         .sheet(isPresented: $isAdding) { AddJob(store: store) { browser.open(.found) } }
+    }
+
+    /// Above an open list, the circles leave room for little more than an icon.
+    @ViewBuilder private var addButton: some View {
+        if browser.stage == nil {
+            Button("Add a job") { isAdding = true }.buttonStyle(.scout)
+        } else {
+            IconButton("plus", "Add a job", "Add a job") { isAdding = true }
+        }
     }
 }
 

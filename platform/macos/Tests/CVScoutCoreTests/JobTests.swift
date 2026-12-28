@@ -163,12 +163,13 @@ struct JobTests {
 
     @Test func everyJobIsInOneStage() async throws {
         func stages(of n: Int) throws -> [JobStage] {
-            try JobStage.allCases.filter { stage in
+            try JobStage.allCases.filter { $0.parts == [$0] }.filter { stage in
                 var query = JobQuery(.all)
                 query.stage = stage
                 return try app.queue(query).contains(n)
             }
         }
+        func counts() throws -> [JobStage: Int] { try store.jobsPerStage().filter { $0.value > 0 } }
         let source = try store.addSource(url: "https://jobs.lever.co/acme").id
         try store.savePostings([posting(1), posting(2, rejection: "Outside the US"), posting(3), posting(4)], source: source, complete: true)
         #expect(try stages(of: 1) == [.found] && stages(of: 2) == [.notInterested])
@@ -190,29 +191,33 @@ struct JobTests {
         let draft = try await app.prepare(job)
         #expect(try stages(of: 1) == [.toApprove])
         try store.approve([.init(draft)])
-        #expect(try stages(of: 1) == [.prepared])
-        #expect(try store.jobsPerStage() == [.found: 2, .notInterested: 1, .prepared: 1])
+        #expect(try stages(of: 1) == [.approved])
+        #expect(try counts() == [.found: 2, .notInterested: 1, .prepared: 1, .approved: 1])
         // Sending it stopped halfway, so the user has to check.
         try app.sql("UPDATE drafts SET state = 'sending', started_at = ?", [store.now.micros])
-        #expect(try stages(of: 1) == [.prepared])
+        #expect(try stages(of: 1) == [.approved])
         app.wait(31 * 60)
         #expect(try stages(of: 1) == [.needsAttention])
 
         let application = try store.addApplication(job: job).id
-        #expect(try stages(of: 1) == [.applied])
+        #expect(try stages(of: 1) == [.waiting])
         try store.changeApplication(application, outcome: .withdrawn)
-        #expect(try stages(of: 1) == [.noInterview])
+        #expect(try stages(of: 1) == [.withdrawn])
         try store.changeApplication(application, outcome: .noInterview)
         #expect(try stages(of: 1) == [.noInterview])
         try store.changeApplication(application, stage: .phoneScreen, outcome: .interviewing)
         #expect(try stages(of: 1) == [.interview])
-        for (outcome, stage) in [(Outcome.offer, JobStage.hired), (.noOffer, .notHired), (.withdrawn, .notHired)] {
+        for (outcome, stage) in [(Outcome.offer, JobStage.offer), (.withdrawn, .withdrawn), (.noOffer, .noOffer)] {
             try store.changeApplication(application, outcome: outcome)
             #expect(try stages(of: 1) == [stage])
         }
         // Taken down before anything was decided. An application stays.
         try store.savePostings([posting(4)], source: source, complete: true)
-        #expect(try stages(of: 3) == [] && store.jobsPerStage() == [.found: 1, .notInterested: 1, .notHired: 1])
+        #expect(try stages(of: 3) == [.closed])
+        #expect(try counts() == [.found: 1, .notInterested: 1, .closed: 1, .applied: 1, .noOffer: 1])
+        var query = JobQuery(.all)
+        query.stage = .applied
+        #expect(try app.queue(query) == [1])
     }
 
     @Test func itStaysFastWithManyJobs() throws {
