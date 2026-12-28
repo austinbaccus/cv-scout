@@ -93,13 +93,16 @@ private func listed(_ tag: String, file: String = "CV-Scout.dmg", digest: String
         try "#!/bin/sh\necho \"$1\" > '\(opened.path)'\n".write(to: bin.appending(path: "open"), atomically: true, encoding: .utf8)
         try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.appending(path: "open").path)
         let running = Process()
-        (running.executableURL, running.arguments) = (URL(filePath: "/bin/sleep"), ["2"])
+        (running.executableURL, running.arguments) = (URL(filePath: "/bin/sleep"), ["60"])
         try running.run()
+        defer { running.terminate() }
 
         try Updater(app: app, version: "1", folder: folder.appending(path: "update"))
             .startSwitching(from: running.processIdentifier, new: new, old: old, environment: ["PATH": "\(bin.path):/usr/bin:/bin"])
         try await Task.sleep(for: .milliseconds(500))
         #expect(try String(contentsOf: app.appending(path: "version"), encoding: .utf8) == "old" && !files.fileExists(atPath: opened.path))
+        // Not after a set time, because a busy computer can take longer to get here.
+        running.terminate()
         running.waitUntilExit()
         for _ in 0..<100 where !files.fileExists(atPath: opened.path) { try await Task.sleep(for: .milliseconds(100)) }
         #expect(files.fileExists(atPath: opened.path))
