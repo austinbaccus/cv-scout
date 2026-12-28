@@ -17,7 +17,7 @@ struct JobsPage: View {
                         stopTyping()
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: browser.stage == nil ? .infinity : min(max(264, page.size.height * 0.36), 340))
+                .frame(maxWidth: .infinity, maxHeight: browser.stage == nil ? .infinity : min(max(276, page.size.height * 0.36), 340))
                 if let stage = browser.stage {
                     Rectangle().fill(Color.hairline).frame(height: 1)
                     StageJobs(store: store, stage: stage, browser: $browser).frame(maxHeight: .infinity)

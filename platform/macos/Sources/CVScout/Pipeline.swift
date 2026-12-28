@@ -41,15 +41,17 @@ struct Pipeline: View {
     ]
     /// What fits between two circles: a name on three lines, or one on a line with a command on two. The names that are longer than
     /// that with their command have no circle below them.
-    private static let nameHeight: CGFloat = 40
+    private static let nameHeight: CGFloat = 45
     private static let longestLabel: CGFloat = 56
     private static let gap: CGFloat = 5
     private static let margin: CGFloat = 10
 
     var body: some View {
         GeometryReader { area in
-            let width = min(area.size.width - 2 * (Self.margin + 30), 1400)
-            let circle = circle(width: width, height: min(area.size.height, 620))
+            let room = area.size.width - 2 * Self.margin
+            let circle = circle(room: room, height: min(area.size.height, 620))
+            // Half a circle or half a name sticks out on both sides.
+            let width = min(room - max(circle, 76), 1400)
             let middles = middles(in: area.size, width: width, circle: circle)
             let column = width / lastColumn
             // The jobs that nobody has found yet come before the first circle.
@@ -123,10 +125,10 @@ struct Pipeline: View {
     }
 
     /// The largest that leaves room for the name between two circles of a column, and for a line between two columns.
-    private func circle(width: CGFloat, height: CGFloat) -> CGFloat {
+    private func circle(room: CGFloat, height: CGFloat) -> CGFloat {
         let name = Self.gap + Self.nameHeight
-        let room = Self.apart * (height - Self.gap - Self.longestLabel - 2 * Self.margin) - name - 2
-        return min(max(30, room / (1 + Self.apart)), 96, width / lastColumn * 0.62)
+        let between = Self.apart * (height - Self.gap - Self.longestLabel - 2 * Self.margin) - name - 2
+        return min(max(30, between / (1 + Self.apart)), 96, 0.62 * room / (lastColumn + 0.62))
     }
 
     /// In a very large window the circles stay close enough to be seen as one picture.
