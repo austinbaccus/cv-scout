@@ -48,7 +48,7 @@ about this job, such as "Builds LLM features in Python, 4+ years, remote".
 
 If a job you accept has a `fit` of 0, nobody has rated it yet: rate it with `rate_job`, following `read_document("job-fit")` and `read_document("experience")`.
 
-The list has at most five jobs per company. When you reject one, that company's next job may take its place, so call
+The list has at most twelve jobs per company. When you reject one, that company's next job may take its place, so call
 `list_jobs` again after going through it, and go on until it is empty or shows only jobs you skipped in this run. When a full page has only
 skipped jobs, look further with `offset`. Leave the jobs under "held" alone: they get their turn.
 

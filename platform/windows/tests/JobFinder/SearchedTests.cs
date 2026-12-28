@@ -129,11 +129,11 @@ public class SearchedTests
     [Fact]
     public async Task ABigCompanyIsReadAPartAtATime()
     {
-        var site = new Site([.. Enumerable.Range(0, 14).Select(n => new Listed($"/job/Reno/Software-Engineer_{n}", "Software Engineer"))]);
+        var site = new Site([.. Enumerable.Range(0, 16).Select(n => new Listed($"/job/Reno/Software-Engineer_{n}", "Software Engineer"))]);
         var first = await site.Read();
         var rest = await site.Read([.. first.Postings.Select(posting => (posting.Url, true))]);
-        Assert.Equal((10, 10, 4), (first.Postings.Count, rest.StillOpen.Count, rest.Postings.Count));
-        Assert.Equal((14, 14), (site.Opened.Length, site.Opened.Distinct().Count()));
+        Assert.Equal((12, 12, 4), (first.Postings.Count, rest.StillOpen.Count, rest.Postings.Count));
+        Assert.Equal((16, 16), (site.Opened.Length, site.Opened.Distinct().Count()));
     }
 
     [Fact]

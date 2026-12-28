@@ -50,7 +50,7 @@ internal sealed class Workday : SearchedSite
 {
     public override int PageSize => 20; // Asking for more returns an empty list.
     public override int MostPages => 5;
-    public override int MostOpened => 10; // Workday is slow, and only five jobs of a company are up for review at a time.
+    public override int MostOpened => 12; // Workday is slow, and only twelve jobs of a company are up for review at a time.
 
     private readonly string home;
     private readonly string api;

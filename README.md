@@ -81,7 +81,7 @@ The programs are in [`platform/web/`](platform/web), and the instructions for ag
 | [`submit-applications`](instructions/submit-applications.md) | Also step 3. An AI agent sends what you approved |
 | [`check-email`](instructions/check-email.md) | After step 3. An AI agent reads your Gmail for answers from employers and updates those applications. It needs the Gmail connector, and only reads |
 
-A job starts under "To review", which shows at most five jobs per company, best first. The others wait under "Held" and move up when one of the five is rejected, or a month after an application. "Not interested" takes a job out. "Interested" is optional: it puts a job first in line for a resume. Pressing "I applied" makes it an application.
+A job starts under "To review", which shows at most twelve jobs per company, best first. The others wait under "Held" and move up when one of the twelve is rejected, or a month after an application. "Not interested" takes a job out. "Interested" is optional: it puts a job first in line for a resume. Pressing "I applied" makes it an application.
 
 Agents make a resume for the jobs with the best fit first, 25 at a time unless you ask for another number, such as `/cv-make-resumes for the top 100 rated jobs`. You don't have to pick them, and a job without a rating can get one too. Then agents prepare the application. The "Progress" column shows how far each one is, and orange means it waits for you. Prepared applications are listed on the Applications page under "To send". **Nothing is sent until you approve it there**, or with the check mark next to a job under "Interested". If an agent can't tell whether an application went through, it asks you to check and never sends it again by itself.
 

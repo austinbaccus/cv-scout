@@ -299,20 +299,20 @@ def queue(client, status="new"):
     return [int(j["url"].rsplit("/", 1)[1]) for j in client.get("/api/jobs", params={"status": status}).json()["items"]]
 
 
-def test_only_five_jobs_per_company_are_in_play(client):
-    store.save_postings([posting(n, score=n) for n in range(1, 9)] + [posting(9, company="Zeta", score=0)], None)
-    assert (queue(client), queue(client, "held")) == ([8, 7, 6, 5, 4, 9], [3, 2, 1])
-    assert client.get("/api/stats").json()["jobs"] | {"read": 0} == {"to_apply": 0, "to_review": 6, "held": 3, "found_this_week": 9, "read": 0}
+def test_only_twelve_jobs_per_company_are_in_play(client):
+    store.save_postings([posting(n, score=min(n, 10)) for n in range(1, 16)] + [posting(99, company="Zeta", score=0)], None)
+    assert (queue(client), queue(client, "held")) == ([*range(15, 3, -1), 99], [3, 2, 1])
+    assert client.get("/api/stats").json()["jobs"] | {"read": 0} == {"to_apply": 0, "to_review": 13, "held": 3, "found_this_week": 16, "read": 0}
     ids = {int(j["url"].rsplit("/", 1)[1]): j["id"] for j in client.get("/api/jobs?status=all").json()["items"]}
     # A rejected job makes room, and an accepted one keeps its place, also after applying.
-    store.judge_job(ids[8], False, "agent", "No")
-    assert queue(client) == [7, 6, 5, 4, 3, 9]
-    store.judge_job(ids[7], True, "agent", "Yes", 1)
-    assert queue(client) == [6, 5, 4, 3, 9]
-    application = client.post("/api/applications", json={"job_id": ids[7]}).json()
-    assert queue(client) == [6, 5, 4, 3, 9]
+    store.judge_job(ids[15], False, "agent", "No")
+    assert queue(client) == [*range(14, 2, -1), 99]
+    store.judge_job(ids[14], True, "agent", "Yes", 1)
+    assert queue(client) == [*range(13, 2, -1), 99]
+    application = client.post("/api/applications", json={"job_id": ids[14]}).json()
+    assert queue(client) == [*range(13, 2, -1), 99]
     client.patch(f"/api/applications/{application['id']}", json={"applied_at": "2026-01-01T00:00:00Z"})
-    assert queue(client) == [6, 5, 4, 3, 2, 9]
+    assert queue(client) == [*range(13, 1, -1), 99]
 
 
 def test_the_queue_weighs_score_place_and_age(client):
