@@ -180,6 +180,8 @@ private struct Steps: View {
                 }
                 if !screening.requirements.isEmpty {
                     Button(showsRequirements ? "Hide the details" : "Show the details") { showsRequirements.toggle() }.buttonStyle(.small)
+                        // The smoke test finds it by this.
+                        .accessibilityIdentifier("screening-details")
                 }
             }
             if showsRequirements { details(screening) }

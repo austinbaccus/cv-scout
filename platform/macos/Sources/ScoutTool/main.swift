@@ -106,6 +106,7 @@ let shown = [
 ]
 // Two resumes that didn't pass: an agent improves the first one, and the user decides about the second.
 for (n, job) in jobs.suffix(12).prefix(2).enumerated() {
+    try store.judge(job.id, accept: true, by: .agent, reason: "Fits very well", rank: 1)
     try store.saveResume(job: job.id, content: "{}")
     guard let resume = try store.resume(forJob: job.id) else { continue }
     try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 96))
