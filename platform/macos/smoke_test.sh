@@ -232,6 +232,7 @@ go Jobs
 check_hover screened
 stuck=no
 go Stats
+picture stats
 # Little enough room for the list to take a few pages.
 ask "set size of window 1 to {1024, 480}" >/dev/null
 go Jobs
@@ -298,7 +299,8 @@ END
   press_part 'value of attribute "AXIdentifier" of part is "screening-details"'
   picture wide-jobs-screening
 }
-look_closer || echo "Some pictures are missing"
+# In its own shell, so that a part it can't find doesn't end the test.
+(look_closer) || echo "Some pictures are missing"
 go Stats
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode'
 sleep 2
