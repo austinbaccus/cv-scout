@@ -19,21 +19,26 @@ enum JobSQL {
           ELSE 'resume_ready' END
         """
 
-    /// The highest fit that still counts as low: see docs/job-fit.md.
-    static let lowFit = 2
+    /// The highest fit that still counts as bad: see docs/job-fit.md.
+    static let badFit = 2
 
-    /// The circle on the Jobs page that a job is in.
+    /// The circle on the Jobs page that a job is in. Until a resume is good enough, the job stays where its fit puts it.
     static let stage = """
         CASE
+          WHEN a.outcome = 'offer' THEN 'hired'
+          WHEN a.outcome = 'no_offer' OR (a.outcome = 'withdrawn' AND a.stage <> 'applied') THEN 'not_hired'
+          WHEN a.outcome IN ('no_interview', 'withdrawn') THEN 'no_interview'
+          WHEN a.outcome = 'interviewing' OR a.stage <> 'applied' THEN 'interview'
           WHEN a.id IS NOT NULL THEN 'applied'
           WHEN j.status = 'rejected' THEN 'not_interested'
           WHEN j.closed_at IS NOT NULL THEN NULL
-          WHEN d.state IN ('sending', 'unknown') THEN 'resume_created'
-          WHEN j.status = 'accepted' AND r.state IN ('failed', 'sent_back') THEN 'resume_needs_work'
-          WHEN j.status = 'accepted' AND r.id IS NOT NULL THEN 'resume_created'
-          WHEN j.fit = 0 THEN 'new'
-          WHEN j.fit <= \(lowFit) THEN 'low_fit'
-          ELSE 'fit_rated' END
+          WHEN \(progress) IN ('needs_you', 'check_sent') THEN 'needs_attention'
+          WHEN \(progress) = 'to_approve' THEN 'to_approve'
+          WHEN \(progress) IN ('approved', 'sending') THEN 'prepared'
+          WHEN \(progress) IN ('making_resume', 'resume_ready') THEN 'resume_made'
+          WHEN j.fit = 0 THEN 'found'
+          WHEN j.fit <= \(badFit) THEN 'bad_fit'
+          ELSE 'rated' END
         """
 
     static let columns = """
@@ -148,7 +153,7 @@ extension Store {
 
     public func jobsPerStage(_ db: Database) throws -> [JobStage: Int] {
         struct Counted: StoredRow { let stage: JobStage?, n: Int }
-        let counted = try Counted.fetchAll(db, sql: "SELECT \(JobSQL.stage) AS stage, count(*) AS n \(JobSQL.from) GROUP BY 1")
+        let counted = try Counted.fetchAll(db, sql: "SELECT \(JobSQL.stage) AS stage, count(*) AS n \(JobSQL.from) GROUP BY 1", arguments: moments)
         return counted.reduce(into: [:]) { counts, row in if let stage = row.stage { counts[stage] = row.n } }
     }
 

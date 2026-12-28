@@ -1,31 +1,38 @@
 import CVScoutCore
 import SwiftUI
 
-/// The way of a job from being found to being applied to: a circle for each stage, with how many jobs are there now, and lines
-/// between them. Each stage goes on to the next one, below it, or ends in the one above it.
+/// The way of a job from being found to being hired: a circle for each stage, with how many jobs are there now, and lines to the
+/// stages that can come after it.
 struct Pipeline: View {
     /// nil until they're counted.
     let counts: [JobStage: Int]?
     let open: JobStage?
     let pick: (JobStage) -> Void
 
-    /// Where the middle of each circle is, from 0 to 1 in both directions.
-    private static let places: [(stage: JobStage, x: CGFloat, y: CGFloat)] = [
-        (.new, 0, 0.17), (.notInterested, 0.36, 0), (.fitRated, 0.36, 0.48), (.lowFit, 0.68, 0.27), (.resumeCreated, 0.68, 0.74),
-        (.resumeNeedsWork, 1, 0.52), (.applied, 1, 1),
+    /// Where the middle of each circle is: which column it's in, and how far down from 0 to 1. Two circles of a column are at least
+    /// `apart` from each other.
+    private static let places: [(stage: JobStage, column: CGFloat, y: CGFloat)] = [
+        (.found, 0, 0.28), (.notInterested, 1, 0), (.rated, 1, 0.58), (.badFit, 2, 0.1), (.resumeMade, 2, 0.74), (.prepared, 3, 0.74),
+        (.needsAttention, 4, 0.12), (.toApprove, 4, 1), (.applied, 5, 0.56), (.noInterview, 6, 0), (.interview, 6, 0.6),
+        (.hired, 7, 0.28), (.notHired, 7, 0.9),
     ]
+    private static let lastColumn: CGFloat = 7
+    private static let apart: CGFloat = 0.56
     private static let lines: [(from: JobStage, to: JobStage)] = [
-        (.new, .notInterested), (.new, .fitRated), (.fitRated, .lowFit), (.fitRated, .resumeCreated), (.resumeCreated, .resumeNeedsWork),
-        (.resumeCreated, .applied),
+        (.found, .notInterested), (.found, .rated), (.rated, .badFit), (.rated, .resumeMade), (.resumeMade, .prepared),
+        (.prepared, .needsAttention), (.prepared, .toApprove), (.prepared, .applied), (.applied, .noInterview), (.applied, .interview),
+        (.interview, .hired), (.interview, .notHired),
     ]
-    private static let labelHeight: CGFloat = 16
+    /// Names take two lines at most.
+    private static let labelHeight: CGFloat = 30
     private static let labelGap: CGFloat = 5
+    private static let margin: CGFloat = 10
 
     var body: some View {
         GeometryReader { area in
-            // Small enough that a circle and its name fit above the circle below it.
-            let circle = min(max(36, area.size.height * 0.3 - 24), 96)
-            let middles = middles(in: area.size, circle: circle)
+            let width = min(area.size.width - 2 * (Self.margin + 46), 1400)
+            let circle = circle(width: width, height: min(area.size.height, 620))
+            let middles = middles(in: area.size, width: width, circle: circle)
             ZStack {
                 Path { path in
                     for line in Self.lines {
@@ -43,8 +50,11 @@ struct Pipeline: View {
                     if let middle = middles[stage] {
                         Bubble(stage: stage, count: counts.map { $0[stage] ?? 0 }, size: circle, isOpen: stage == open) { pick(stage) }
                             .position(middle)
-                        Text(stage.name).font(.mono(circle < 60 ? 11 : 12)).tracking(0.88).textCase(.uppercase).lineLimit(1).fixedSize()
+                        // Each word goes on its own line, except the short ones of "Ready to approve".
+                        Text(stage == .toApprove ? "Ready to\napprove" : stage.name.replacing(" ", with: "\n"))
+                            .font(.mono(11)).tracking(0.66).textCase(.uppercase).multilineTextAlignment(.center).fixedSize()
                             .foregroundStyle(stage == open ? Color.ink : .muted)
+                            .frame(height: Self.labelHeight, alignment: .top)
                             .position(x: middle.x, y: middle.y + circle / 2 + Self.labelGap + Self.labelHeight / 2)
                             .accessibilityHidden(true)
                     }
@@ -54,14 +64,23 @@ struct Pipeline: View {
         .accessibilityElement(children: .contain).accessibilityLabel("Jobs by stage")
     }
 
+    /// The largest that leaves room for the name between two circles of a column, and for a line between two columns.
+    private func circle(width: CGFloat, height: CGFloat) -> CGFloat {
+        let label = Self.labelGap + Self.labelHeight
+        let room = Self.apart * (height - label - 2 * Self.margin) - label - 4
+        return min(max(34, room / (1 + Self.apart)), 96, width / Self.lastColumn * 0.62)
+    }
+
     /// In a very large window the circles stay close enough to be seen as one picture.
-    private func middles(in area: CGSize, circle: CGFloat) -> [JobStage: CGPoint] {
-        // The names are wider than the circles.
-        let width = min(area.width - 2 * max(circle / 2, 60) - 40, 1100)
-        let height = min(area.height - circle - Self.labelGap - Self.labelHeight - 20, 560)
+    private func middles(in area: CGSize, width: CGFloat, circle: CGFloat) -> [JobStage: CGPoint] {
+        let label = Self.labelGap + Self.labelHeight
+        let height = min(area.height, 620) - circle - label - 2 * Self.margin
         let left = (area.width - width) / 2
-        let top = (area.height - height - Self.labelGap - Self.labelHeight) / 2
-        return Dictionary(uniqueKeysWithValues: Self.places.map { ($0.stage, CGPoint(x: left + $0.x * width, y: top + $0.y * height)) })
+        let top = (area.height - height - label) / 2
+        return Dictionary(
+            uniqueKeysWithValues: Self.places.map {
+                ($0.stage, CGPoint(x: left + $0.column / Self.lastColumn * width, y: top + $0.y * height))
+            })
     }
 }
 

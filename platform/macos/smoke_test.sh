@@ -152,15 +152,15 @@ go Stats
 # Little enough room for the list to take a few pages.
 ask "set size of window 1 to {1024, 480}" >/dev/null
 go Jobs
-circle new
+circle found
 turns "As the list opened" e 2
 ask "set size of window 1 to {1024, 683}" >/dev/null
 sleep 1
 picture jobs-small-window
 # A click on the open circle closes it.
-circle new
+circle found
 [ -z "$(shown_page)" ] || { echo "The list didn't close"; exit 1; }
-circle new
+circle found
 turns "After opening the list again" e 2
 press 280 429 1
 turns "After a click on a job" e 3
@@ -185,7 +185,7 @@ look_closer() {
   press 376 95 1; picture applications-active
   press 320 240 2; picture dialog-application; escape
   go Jobs
-  circle resume_created; picture jobs-resume-created
+  circle to_approve; picture jobs-to-approve
   # A window can't be larger than the screen, so the screen takes its largest size first.
   swift -e 'import CoreGraphics
 let modes = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as! [CGDisplayMode]
@@ -209,7 +209,7 @@ END
     screencapture -x -o -l "$window" "dist/pictures/wide-$(echo "$page" | tr 'A-Z ' 'a-z-').png"
   done
   go Jobs
-  circle fit_rated
+  circle rated
   picture wide-jobs-open
 }
 look_closer || echo "Some pictures are missing"
@@ -219,7 +219,7 @@ sleep 2
 picture stats-other-appearance
 go Jobs
 picture jobs-other-appearance
-circle new
+circle found
 picture jobs-open-other-appearance
 osascript -e "tell application id \"$id\" to quit"
 wait_until "It didn't quit at the end" is_stopped

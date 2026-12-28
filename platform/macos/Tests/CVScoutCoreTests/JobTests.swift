@@ -171,28 +171,48 @@ struct JobTests {
         }
         let source = try store.addSource(url: "https://jobs.lever.co/acme").id
         try store.savePostings([posting(1), posting(2, rejection: "Outside the US"), posting(3), posting(4)], source: source, complete: true)
-        #expect(try stages(of: 1) == [.new] && stages(of: 2) == [.notInterested])
+        #expect(try stages(of: 1) == [.found] && stages(of: 2) == [.notInterested])
         let job = try app.id(1)
         try store.rate(job, fit: 2, by: .agent)
-        #expect(try stages(of: 1) == [.lowFit])
+        #expect(try stages(of: 1) == [.badFit])
         try store.rate(job, fit: 3, by: .agent)
-        #expect(try stages(of: 1) == [.fitRated])
+        #expect(try stages(of: 1) == [.rated])
         // A job that was picked stays where it is until it has a resume.
         try store.judge(job, accept: true, by: .user)
-        #expect(try stages(of: 1) == [.fitRated])
+        #expect(try stages(of: 1) == [.rated])
         try app.makeResume(job)
-        #expect(try stages(of: 1) == [.resumeCreated])
+        #expect(try stages(of: 1) == [.resumeMade])
         try store.sendBackResume(job: job, feedback: "Shorter")
-        #expect(try stages(of: 1) == [.resumeNeedsWork])
+        #expect(try stages(of: 1) == [.rated])
         try app.makeResume(job)
-        try store.approve([.init(try await app.prepare(job))])
-        #expect(try stages(of: 1) == [.resumeCreated])
-        #expect(try store.jobsPerStage() == [.new: 2, .notInterested: 1, .resumeCreated: 1])
-        try store.addApplication(job: job)
+        try await app.prepare(job, missing: [notice])
+        #expect(try stages(of: 1) == [.needsAttention])
+        let draft = try await app.prepare(job)
+        #expect(try stages(of: 1) == [.toApprove])
+        try store.approve([.init(draft)])
+        #expect(try stages(of: 1) == [.prepared])
+        #expect(try store.jobsPerStage() == [.found: 2, .notInterested: 1, .prepared: 1])
+        // Sending it stopped halfway, so the user has to check.
+        try app.sql("UPDATE drafts SET state = 'sending', started_at = ?", [store.now.micros])
+        #expect(try stages(of: 1) == [.prepared])
+        app.wait(31 * 60)
+        #expect(try stages(of: 1) == [.needsAttention])
+
+        let application = try store.addApplication(job: job).id
         #expect(try stages(of: 1) == [.applied])
+        try store.changeApplication(application, outcome: .withdrawn)
+        #expect(try stages(of: 1) == [.noInterview])
+        try store.changeApplication(application, outcome: .noInterview)
+        #expect(try stages(of: 1) == [.noInterview])
+        try store.changeApplication(application, stage: .phoneScreen, outcome: .interviewing)
+        #expect(try stages(of: 1) == [.interview])
+        for (outcome, stage) in [(Outcome.offer, JobStage.hired), (.noOffer, .notHired), (.withdrawn, .notHired)] {
+            try store.changeApplication(application, outcome: outcome)
+            #expect(try stages(of: 1) == [stage])
+        }
         // Taken down before anything was decided. An application stays.
         try store.savePostings([posting(4)], source: source, complete: true)
-        #expect(try stages(of: 3) == [] && store.jobsPerStage() == [.new: 1, .notInterested: 1, .applied: 1])
+        #expect(try stages(of: 3) == [] && store.jobsPerStage() == [.found: 1, .notInterested: 1, .notHired: 1])
     }
 
     @Test func itStaysFastWithManyJobs() throws {

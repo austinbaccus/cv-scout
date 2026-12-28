@@ -13,7 +13,7 @@ import Testing
         try app.store.savePostings((1...7).map {
             Posting(url: "https://a.com/\($0)", title: "Job \($0)", company: "Company \($0)", postedAt: .now.addingTimeInterval(-Double($0) * 86400))
         })
-        browser.open(.new)
+        browser.open(.found)
         browser.fit(rows: 3)
         try load()
     }
@@ -92,11 +92,11 @@ import Testing
         browser.narrow(to: .held)
         try load()
         #expect(shown == [])
-        browser.open(.new)
+        browser.open(.found)
         try load()
         #expect(browser.list == .all && browser.total == 7)
         browser.sort(by: .progress)
-        browser.open(.fitRated)
+        browser.open(.rated)
         try load()
         #expect(browser.sort == .progress && shown == [])
         browser.open(.notInterested)

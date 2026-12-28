@@ -86,22 +86,28 @@ public enum JobStatus: String, Codable, Sendable { case new, accepted, rejected 
 /// The lists on the Jobs page, and `all`. `accepted` is the "Interested" list: jobs still to apply to.
 public enum JobList: String, Codable, Sendable, CaseIterable { case new, held, accepted, rejected, all }
 
-/// The circles on the Jobs page. A job is in one of them at most: a posting that was taken down before the user applied or decided
-/// against it is in none.
+/// The circles on the Jobs page, in the order it happens. A job is in one of them at most: a posting that was taken down before the
+/// user applied or decided against it is in none.
 public enum JobStage: String, Codable, Sendable, CaseIterable {
-    case new
+    case found
     case notInterested = "not_interested"
-    case fitRated = "fit_rated"
-    case lowFit = "low_fit"
-    case resumeCreated = "resume_created"
-    case resumeNeedsWork = "resume_needs_work"
+    case rated
+    case badFit = "bad_fit"
+    case resumeMade = "resume_made"
+    case prepared
+    case needsAttention = "needs_attention"
+    case toApprove = "to_approve"
     case applied
+    case noInterview = "no_interview"
+    case interview
+    case hired
+    case notHired = "not_hired"
 
     /// Whether the user can still be deciding about these jobs, so they can be to review, held or interesting.
-    public var isBeforeResume: Bool { [.new, .fitRated, .lowFit].contains(self) }
+    public var isBeforeResume: Bool { [.found, .rated, .badFit].contains(self) }
 
     /// Whether these jobs are still on their way to being sent.
-    public var isUnderway: Bool { self != .notInterested && self != .applied }
+    public var isUnderway: Bool { isBeforeResume || [.resumeMade, .prepared, .needsAttention, .toApprove].contains(self) }
 }
 
 /// Where an interesting job stands on its way to being sent, in the order it happens.
