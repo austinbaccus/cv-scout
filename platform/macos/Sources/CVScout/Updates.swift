@@ -73,20 +73,16 @@ struct UpdateBanner: View {
 
     var body: some View {
         if let release = updates.release {
-            HStack(spacing: 8) {
-                Text(
-                    updates.isInstalling
-                        ? "Downloading version \(release.version). The app restarts by itself."
-                        : ["Version \(release.version) is available.", updates.problem].compactMap { $0 }.joined(separator: " ")
-                ).note()
-                Spacer(minLength: 0)
-                if updates.problem != nil { OutsideButton("Download it yourself", release.page.absoluteString).buttonStyle(.small) }
+            TopBanner(
+                icon: "arrow.down.circle",
+                text: updates.isInstalling
+                    ? "Downloading version \(release.version). The app restarts by itself."
+                    : ["Version \(release.version) is available.", updates.problem].compactMap { $0 }.joined(separator: " ")
+            ) {
+                if updates.problem != nil { OutsideButton("Download It Yourself", release.page.absoluteString) }
                 Button(updates.isInstalling ? "Updating…" : "Update") { Task { await updates.install() } }
-                    .buttonStyle(.scoutPrimary).disabled(updates.isInstalling)
+                    .buttonStyle(.borderedProminent).disabled(updates.isInstalling)
             }
-            .padding(12)
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.brand))
-            .padding(.horizontal, 24).padding(.top, 12)
         }
     }
 }

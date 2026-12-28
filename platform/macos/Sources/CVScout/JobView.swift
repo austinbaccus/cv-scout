@@ -3,7 +3,7 @@ import SwiftUI
 
 /// One job with its description, and what can be done about it.
 struct JobView: View {
-    private struct Shown: Sendable {
+    private struct Shown: Sendable, Equatable {
         let job: Job
         let resume: Resume?
         let screening: Screening?
@@ -21,19 +21,19 @@ struct JobView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 16) {
                 if let problem = live.problem { ProblemText(text: problem) }
                 if let shown = live.value {
                     head(shown.job)
                     if let problem = work.problem { ProblemText(text: problem) }
                     notes(shown.job)
                     Steps(store: store, job: shown.job, resume: shown.resume, screening: shown.screening, isNarrow: isNarrow)
-                    Rectangle().fill(Color.hairline).frame(height: 1)
-                    Text(shown.job.description ?? missing(shown.job)).font(.mono()).lineSpacing(5).textSelection(.enabled)
+                    Divider()
+                    Text(shown.job.description ?? missing(shown.job)).lineSpacing(3).textSelection(.enabled)
                         .frame(maxWidth: 900, alignment: .leading)
                 }
             }
-            .padding(24).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }
         .task {
             await live.follow(store) { [id] db in
@@ -44,29 +44,31 @@ struct JobView: View {
     }
 
     @ViewBuilder private func head(_ job: Job) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(job.company).microLabel()
-            Heading(job.title, size: 24).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(job.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                .accessibilityAddTraits(.isHeader)
+            Text(job.company).font(.title3).foregroundStyle(.secondary)
             JobFactsLine([
                 job.place, job.pay ?? "Pay not stated", job.postedAt.map { "Posted \(day($0))" }, job.sourceName.map { "From \($0)" },
             ])
-            FlowRow {
-                Button("Open application") {
-                    if let url = webLink(job.applyUrl ?? job.url) { NSWorkspace.shared.open(url) }
-                    hasOpenedForm = true
-                }
-                .buttonStyle(.scoutPrimary)
-                if job.applicationId != nil {
-                    Text("Applied").microLabel().frame(height: 35)
-                } else {
-                    Button("I applied") { act { _ = try $0.addApplication(job: job.id) } }.buttonStyle(ScoutButtonStyle(kind: hasOpenedForm ? .primary : .secondary))
-                    if job.status != .accepted { Button("Interested") { act { _ = try $0.judge(job.id, accept: true, by: .user) } }.buttonStyle(.scout) }
-                    if job.status != .rejected { Button("Not interested") { act { _ = try $0.judge(job.id, accept: false, by: .user) } }.buttonStyle(.scout) }
-                }
-                if let form = job.applyUrl, form != job.url { OutsideButton("View posting", job.url).buttonStyle(.scout) }
-            }
-            .disabled(work.isBusy)
+            .padding(.top, 4)
         }
+        FlowRow {
+            Button("Open Application") {
+                if let url = webLink(job.applyUrl ?? job.url) { NSWorkspace.shared.open(url) }
+                hasOpenedForm = true
+            }
+            .stressed(!hasOpenedForm || job.applicationId != nil)
+            if job.applicationId != nil {
+                Label("Applied", systemImage: "checkmark.circle.fill").foregroundStyle(.secondary).frame(minHeight: 22)
+            } else {
+                Button("I Applied") { act { _ = try $0.addApplication(job: job.id) } }.stressed(hasOpenedForm)
+                if job.status != .accepted { Button("Interested") { act { _ = try $0.judge(job.id, accept: true, by: .user) } } }
+                if job.status != .rejected { Button("Not Interested") { act { _ = try $0.judge(job.id, accept: false, by: .user) } } }
+            }
+            if let form = job.applyUrl, form != job.url { OutsideButton("View Posting", job.url) }
+        }
+        .disabled(work.isBusy)
     }
 
     @ViewBuilder private func notes(_ job: Job) -> some View {
@@ -107,32 +109,41 @@ private struct Steps: View {
     @State private var opened: Draft?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            step("Fit") {
-                HStack(spacing: 8) {
-                    ScoutPicker("Fit", fit, (job.fit == 0 ? [0] : []).map { ($0, fitNames[$0]) } + [5, 4, 3, 2, 1].map { ($0, fitNames[$0]) })
-                    if !isNarrow { FitTrack(fit: job.fit) }
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
+                step("Fit") {
+                    HStack(spacing: 10) {
+                        Choices("Fit", fit, (job.fit == 0 ? [0] : []).map { ($0, fitNames[$0]) } + [5, 4, 3, 2, 1].map { ($0, fitNames[$0]) })
+                            .labelsHidden().fixedSize()
+                        if !isNarrow { FitTrack(fit: job.fit) }
+                    }
+                    let reason = job.fitBy == .user ? "Rated by you" : job.fitReason
+                    if let reason { Text(reason).note() }
                 }
-                let reason = job.fitBy == .user ? "Rated by you" : job.fitReason
-                if let reason { Text(reason).note() }
-            }
-            if job.status == .accepted, job.applicationId == nil {
-                step("Resume") {
-                    resumeState
-                    if isAsking { request }
-                }
-                if resume?.state == .ready { step("Screening") { screeningState } }
-                step("Application") {
-                    if let progress = job.progress, [.needsYou, .toApprove, .approved, .sending, .checkSent].contains(progress) {
-                        HStack(spacing: 12) {
-                            ProgressLabel(progress: progress)
-                            Button("Look at it") { look() }.buttonStyle(.small)
+                if job.status == .accepted, job.applicationId == nil {
+                    Divider()
+                    step("Resume") {
+                        resumeState
+                        if isAsking { request }
+                    }
+                    if resume?.state == .ready {
+                        Divider()
+                        step("Screening") { screeningState }
+                    }
+                    Divider()
+                    step("Application") {
+                        if let progress = job.progress, [.needsYou, .toApprove, .approved, .sending, .checkSent].contains(progress) {
+                            HStack(spacing: 12) {
+                                ProgressLabel(progress: progress)
+                                Button("Review…") { look() }
+                            }
+                        } else {
+                            Text("Not started").foregroundStyle(.secondary)
                         }
-                    } else {
-                        Text("Not started").note()
                     }
                 }
             }
+            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(work.isBusy)
         .sheet(item: $opened) { DraftSheet(store: store, draft: $0) }
@@ -140,9 +151,9 @@ private struct Steps: View {
     }
 
     private func step(_ name: String, @ViewBuilder _ content: () -> some View) -> some View {
-        let layout = isNarrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .top, spacing: 24))
+        let layout = isNarrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
         return layout {
-            Text(name).font(.mono(12)).foregroundStyle(Color.mutedSoft).frame(width: 90, alignment: .leading).frame(minHeight: isNarrow ? 0 : 25)
+            Text(name).foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
             VStack(alignment: .leading, spacing: 8) { content() }
         }
     }
@@ -158,28 +169,30 @@ private struct Steps: View {
         switch resume?.state {
         case .ready:
             HStack(spacing: 8) {
-                if let file = resume?.file { ResumeButton(store: store, name: "Open resume", file: file).buttonStyle(.small) }
-                if !isAsking { Button("Ask for changes") { isAsking = true }.buttonStyle(.small) }
+                if let file = resume?.file { ResumeButton(store: store, name: "Open Resume", file: file) }
+                if !isAsking { Button("Ask for Changes…") { isAsking = true } }
             }
         case .waiting: Text("Being checked and laid out").note()
         case .failed: Text("An agent will try again. \(resume?.problems.joined(separator: ". ") ?? "")").note()
         case .sentBack: Text("An agent will change it. You asked: \(resume?.feedback ?? "")").note()
-        case nil: Text("Not made yet").note()
+        case nil: Text("Not made yet").foregroundStyle(.secondary)
         }
     }
 
     /// What an agent said that the employer's software would.
     @ViewBuilder private var screeningState: some View {
         if let resume, let screening {
-            Text(verdict(screening)).font(.mono(12)).foregroundStyle(job.progress == .decideResume ? Color.brandInk : .ink)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if job.progress == .decideResume { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).accessibilityHidden(true) }
+                Text(verdict(screening)).fixedSize(horizontal: false, vertical: true)
+            }
             ForEach(screening.reasons, id: \.self) { Text($0).note().textSelection(.enabled) }
             HStack(spacing: 8) {
                 if job.progress == .needsRewrite || job.progress == .decideResume {
-                    Button("Use it anyway") { overrule(resume) }.buttonStyle(.small).help("Go on to the application with this resume")
+                    Button("Use It Anyway") { overrule(resume) }.help("Go on to the application with this resume")
                 }
                 if !screening.requirements.isEmpty {
-                    Button(showsRequirements ? "Hide the details" : "Show the details") { showsRequirements.toggle() }.buttonStyle(.small)
+                    Button(showsRequirements ? "Hide Details" : "Show Details") { showsRequirements.toggle() }
                         // The smoke test finds it by this.
                         .accessibilityIdentifier("screening-details")
                 }
@@ -209,16 +222,16 @@ private struct Steps: View {
                     case .weakly: ("minus", "Shown weakly")
                     case .no: ("xmark", "Not shown")
                     }
-                    Image(systemName: icon).font(.system(size: 10, weight: .bold)).frame(width: 12)
-                        .foregroundStyle(item.shown == .yes ? Color.muted : .brandInk).help(name).accessibilityLabel(name)
+                    Image(systemName: icon).fontWeight(.semibold).frame(width: 14)
+                        .foregroundStyle(item.shown == .yes ? Color.green : item.shown == .weakly ? .orange : .red).help(name).accessibilityLabel(name)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.requirement + (item.required ? "" : " (nice to have)")).font(.mono(12)).fixedSize(horizontal: false, vertical: true)
+                        Text(item.requirement + (item.required ? "" : " (nice to have)")).fixedSize(horizontal: false, vertical: true)
                         if let line = item.line { Text("“\(line)”").note() }
                     }
                 }
             }
             if !screening.changes.isEmpty {
-                Text("What would help").microLabel()
+                Text("What Would Help").font(.headline).padding(.top, 4)
                 ForEach(screening.changes, id: \.self) { Text($0).note() }
             }
             Text("This is an agent’s estimate. Employers use different software.").note()
@@ -235,7 +248,7 @@ private struct Steps: View {
             Text("What should change?").note()
             TextBox(label: "What should change", text: $feedback, lines: 3...8)
             HStack(spacing: 8) {
-                Button("Send back") {
+                Button("Send Back") {
                     Task {
                         guard await work.run({ [store, job, feedback] in try store.sendBackResume(job: job.id, feedback: feedback) }) != nil else { return }
                         (isAsking, feedback) = (false, "")
@@ -244,7 +257,6 @@ private struct Steps: View {
                 .disabled(feedback.isEmpty)
                 Button("Cancel") { isAsking = false }
             }
-            .buttonStyle(.small)
         }
         .frame(maxWidth: 520)
     }
@@ -258,17 +270,13 @@ struct JobFactsLine: View {
 
     init(_ facts: [String?]) { self.facts = facts.compactMap { $0 } }
 
-    var body: some View { Text(facts.joined(separator: "   ")).note().textSelection(.enabled) }
+    var body: some View { Text(facts.joined(separator: " · ")).note().textSelection(.enabled) }
 }
 
-struct Banner: View {
-    let text: String
-
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text).font(.mono(12)).lineSpacing(3).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.brand))
+extension View {
+    /// The one button that stands out, because it's most likely the next step.
+    @ViewBuilder fileprivate func stressed(_ isStressed: Bool) -> some View {
+        if isStressed { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
     }
 }
 

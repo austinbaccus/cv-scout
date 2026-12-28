@@ -8,6 +8,10 @@ struct Pipeline: View {
     let counts: [JobStage: Int]?
     let open: JobStage?
     let pick: (JobStage) -> Void
+    /// The circle under the pointer.
+    @State private var hovered: JobStage?
+    @Environment(\.colorScheme) private var colorScheme
+    private var isDark: Bool { colorScheme == .dark }
 
     /// How far down each circle is: progress is in the middle, dead ends above it, and what needs more work below it.
     private static let progress: CGFloat = 0.5
@@ -42,8 +46,10 @@ struct Pipeline: View {
     /// What fits between two circles: a name on three lines, or one on a line with a command on two. The names that are longer than
     /// that with their command have no circle below them.
     private static let nameHeight: CGFloat = 45
-    private static let longestLabel: CGFloat = 56
+    private static let longestLabel: CGFloat = 58
     private static let gap: CGFloat = 5
+    /// What a command leaves free next to it for a line that goes up or down.
+    private static let lane: CGFloat = 40
     private static let margin: CGFloat = 10
 
     var body: some View {
@@ -61,43 +67,77 @@ struct Pipeline: View {
                 Path { path in
                     for (from, to) in ends {
                         guard let from, let to else { continue }
-                        let start = CGPoint(x: from.x + circle / 2, y: from.y)
-                        let end = CGPoint(x: to.x - circle / 2, y: to.y)
+                        // They go on a little below the glass, which bends them.
+                        let reach = circle * 0.42
+                        let start = CGPoint(x: from.x + reach, y: from.y)
+                        let end = CGPoint(x: to.x - reach, y: to.y)
                         // A line that passes a column stays level until it's past the circle there.
-                        let bend = max(start.x, to.x - column + circle / 2)
-                        let halfway = (bend + end.x) / 2
+                        let bend = max(start.x, to.x - column + reach)
                         path.move(to: start)
                         path.addLine(to: CGPoint(x: bend, y: start.y))
-                        path.addCurve(to: end, control1: CGPoint(x: halfway, y: start.y), control2: CGPoint(x: halfway, y: end.y))
+                        // Nearly upright in the middle, so it stays between the names of the two columns.
+                        path.addCurve(to: end, control1: CGPoint(x: end.x, y: start.y), control2: CGPoint(x: bend, y: end.y))
                     }
                 }
-                .stroke(Color.mutedSoft, lineWidth: 1.5)
+                .stroke(.tertiary, lineWidth: 1.5)
                 .accessibilityHidden(true)
                 if let unfound {
                     // There is no list to open, so it's no button.
-                    Text("?").font(.dots(circle * 0.36)).foregroundStyle(Color.mutedSoft).frame(width: circle, height: circle)
-                        .overlay(Circle().strokeBorder(Color.mutedSoft, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])))
+                    Text("?").font(numbers(circle)).foregroundStyle(.secondary).frame(width: circle, height: circle)
+                        .background(.background, in: Circle())
+                        .overlay(Circle().strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])))
                         .contentShape(Circle()).help("Jobs that are out there, and not found yet").accessibilityLabel("Jobs not found yet")
                         .position(unfound)
-                    label(["Jobs not", "found"], command: "/cv-find-jobs", isOpen: false, width: column - 6)
+                    label(["Jobs not", "found"], command: "/cv-find-jobs", isOpen: false, width: column - Self.lane)
                         .position(labelPlace(under: unfound, circle: circle))
                 }
                 ForEach(JobStage.allCases, id: \.self) { stage in
                     if let middle = middles[stage] {
-                        Bubble(stage: stage, count: counts.map { $0[stage] ?? 0 }, size: circle, isOpen: stage == open) { pick(stage) }
-                            .position(middle)
-                        label(stage.lines, command: stage.command, isOpen: stage == open, width: column - 6)
+                        label(stage.lines, command: stage.command, isOpen: stage == open, width: column - Self.lane)
                             .position(labelPlace(under: middle, circle: circle))
                     }
                 }
+                // Glass takes its look from what is behind it, and on a plain background there would be nothing to see.
+                ForEach(JobStage.allCases, id: \.self) { stage in
+                    if let middle = middles[stage] {
+                        Circle().fill(Color.primary.opacity(isDark ? 0.18 : 0.06).gradient).frame(width: circle, height: circle).position(middle)
+                    }
+                }
+                .accessibilityHidden(true)
+                GlassGroup {
+                    ForEach(JobStage.allCases, id: \.self) { stage in
+                        if let middle = middles[stage] {
+                            Bubble(stage: stage, count: counts.map { $0[stage] ?? 0 }, size: circle, isOpen: stage == open) { pick(stage) }
+                                .position(middle)
+                        }
+                    }
+                }
+                // The system's glass buttons don't show on a Mac that the pointer is over them. This lies on top of the glass, because
+                // the glass didn't show a change of its tint.
+                if let hovered, let middle = middles[hovered] {
+                    Circle().fill(Color.primary.opacity(isDark ? 0.18 : 0.1)).frame(width: circle, height: circle).position(middle)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                let new: JobStage? =
+                    if case .active(let pointer) = phase {
+                        middles.first { hypot($0.value.x - pointer.x, $0.value.y - pointer.y) <= circle / 2 }?.key
+                    } else {
+                        nil
+                    }
+                if new != hovered { withAnimation(.easeOut(duration: 0.12)) { hovered = new } }
             }
         }
+        // The names have it behind them too, so it has to be the same.
+        .background(.background)
         .accessibilityElement(children: .contain).accessibilityLabel("Jobs by stage")
     }
 
     private func label(_ lines: [String], command: String?, isOpen: Bool, width: CGFloat) -> some View {
         VStack(spacing: 3) {
-            Text(lines.joined(separator: "\n")).tracking(0.5).textCase(.uppercase).foregroundStyle(isOpen ? Color.ink : .muted)
+            Text(lines.joined(separator: "\n")).font(.system(size: 11, weight: isOpen ? .semibold : .regular)).foregroundStyle(isOpen ? .primary : .secondary)
                 .accessibilityHidden(true)
             if let command {
                 // On two lines where one would run into the next column.
@@ -105,12 +145,12 @@ struct Pipeline: View {
                     Text(command).fixedSize()
                     Text(broken(command)).fixedSize()
                 }
-                .frame(width: width).foregroundStyle(Color.brandInk)
+                .font(.system(size: 10, design: .monospaced)).frame(width: width).foregroundStyle(.tint)
                 .help("Type \(command) in Claude to move these jobs on")
             }
         }
         // In a small window a line can pass right behind it.
-        .font(.mono(10)).multilineTextAlignment(.center).fixedSize().background(Color.page)
+        .multilineTextAlignment(.center).fixedSize().background(.background)
         .frame(height: Self.longestLabel, alignment: .top)
     }
 
@@ -145,26 +185,28 @@ struct Pipeline: View {
     }
 }
 
+/// The numbers in the circles.
+private func numbers(_ circle: CGFloat) -> Font { .system(size: circle * 0.32, weight: .semibold, design: .rounded).monospacedDigit() }
+
 private struct Bubble: View {
     let stage: JobStage
     let count: Int?
     let size: CGFloat
     let isOpen: Bool
     let pick: () -> Void
-    @State private var isHovered = false
+    /// What the button style puts around the number, so that the whole button gets the size that was asked for.
+    @State private var padding: CGFloat = 12
 
     var body: some View {
+        let inside = max(1, size - padding)
         Button(action: pick) {
-            Text(count.map(short) ?? "").font(.dots(size * 0.36)).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.1)
-                // The orange is the same in light and dark, so what is on it is too.
-                .foregroundStyle(isOpen ? Color(light: 0x101010, dark: 0x101010) : .ink)
-                .frame(width: size, height: size)
-                .background(isOpen ? Color.brand : isHovered ? .rowHover : .page, in: Circle())
-                .overlay(Circle().strokeBorder(isOpen || isHovered ? Color.brand : .borderStrong, lineWidth: 1.5))
-                .contentShape(Circle())
+            Text(count.map(short) ?? "").font(numbers(size)).lineLimit(1).minimumScaleFactor(0.5)
+                .contentTransition(.numericText(value: Double(count ?? 0))).animation(.default, value: count)
+                .foregroundStyle(count == 0 && !isOpen ? .secondary : .primary)
+                .frame(width: inside, height: inside)
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .roundGlass(isOn: isOpen)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - inside } action: { padding = max(0, $0) }
         .help("\(stage.meaning): \(CVScout.count(count ?? 0, "job"))")
         .accessibilityLabel("\(stage.name), \(CVScout.count(count ?? 0, "job"))")
         .accessibilityAddTraits(isOpen ? .isSelected : [])
@@ -174,4 +216,31 @@ private struct Bubble: View {
 
     /// Such as "2161" or "13K", to fit in the circle.
     private func short(_ n: Int) -> String { n.formatted(n < 10_000 ? .number.grouping(.never) : .number.notation(.compactName)) }
+}
+
+extension View {
+    /// The system's own round button of Liquid Glass. Before macOS 26 it's a bordered one.
+    @ViewBuilder fileprivate func roundGlass(isOn: Bool) -> some View {
+        if #available(macOS 26, *) {
+            buttonStyle(.glass(isOn ? .regular.tint(.accentColor) : .regular)).buttonBorderShape(.circle)
+        } else if isOn {
+            buttonStyle(.borderedProminent).buttonBorderShape(.circle)
+        } else {
+            buttonStyle(.bordered).buttonBorderShape(.circle)
+        }
+    }
+}
+
+/// Draws the glass in it in one go, which is faster.
+private struct GlassGroup<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(macOS 26, *) {
+            // Without spacing, circles that are close don't flow into each other.
+            GlassEffectContainer(spacing: 0) { ZStack { content } }
+        } else {
+            ZStack { content }
+        }
+    }
 }

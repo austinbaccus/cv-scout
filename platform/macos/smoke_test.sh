@@ -24,6 +24,26 @@ has_windows() { [ "$(count_windows)" = "$1" ]; }
 is_running() { pgrep -f "/CV Scout( Preview)?.app/Contents/MacOS" >/dev/null; }
 is_stopped() { ! is_running; }
 go() { ask "click menu item \"$1\" of menu 1 of menu bar item \"Go\" of menu bar 1" >/dev/null; sleep 2; }
+# A page that is taller than the window must not push the sidebar out of it.
+check_sidebar() { # <when>
+  down="$(osascript <<END
+tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
+  set {windowX, windowY} to position
+  repeat with part in (get entire contents)
+    try
+      if value of attribute "AXIdentifier" of part is "page-jobs" then
+        set {partX, partY} to position of part
+        return (partY - windowY) as integer
+      end if
+    end try
+  end repeat
+end tell
+END
+)"
+  echo "$1: the sidebar starts at ${down:-nowhere}"
+  [ "${down:-0}" -ge 30 ] && [ "$down" -le 150 ] || { echo "The sidebar isn't where it should be"; exit 1; }
+}
+settings() { ask "click menu item \"Settings…\" of menu 1 of menu bar item 2 of menu bar 1" >/dev/null; sleep 2; }
 picture() { screencapture -x "dist/pictures/$1.png"; }
 
 echo "It starts for the first time, with no data"
@@ -54,9 +74,18 @@ start
 wait_until "The window didn't come back" has_windows 1
 ask "click button 1 of window 1" >/dev/null
 wait_until "The window didn't close again" has_windows 0
-go Settings
+go Stats
 wait_until "The menu didn't bring the window back" has_windows 1
+picture stats-empty
+for page in Applications Sources "About Me" MCP; do
+  go "$page"
+  check_sidebar "$page without data"
+done
+settings
+wait_until "The settings didn't open" has_windows 2
 picture settings-empty
+ask "keystroke \"w\" using command down" >/dev/null
+wait_until "The settings didn't close" has_windows 1
 
 echo "A second copy leaves the data alone"
 open -n --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off "$app"
@@ -87,10 +116,17 @@ ask "click menu item \"Hide Sidebar\" of menu 1 of menu bar item \"View\" of men
 sleep 1
 picture no-sidebar
 ask "click menu item \"Show Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
-for page in Jobs Stats Applications Sources "About Me" MCP Settings; do
+for page in Jobs Stats Applications Sources "About Me" MCP; do
   go "$page"
   picture "$(echo "$page" | tr 'A-Z ' 'a-z-')"
+  check_sidebar "$page"
 done
+ask "set size of window 1 to {960, 480}" >/dev/null
+for page in Jobs Stats Applications Sources "About Me" MCP; do
+  go "$page"
+  check_sidebar "$page in a small window"
+done
+picture mcp-small-window
 
 press() { # <x> <y> <clicks>, from the top left of the screen
   osascript -l JavaScript >/dev/null <<END
@@ -139,6 +175,51 @@ END
   # Without quotes, because these are two numbers.
   press $place 1
 }
+point_at() { # <x> <y>
+  osascript -l JavaScript >/dev/null <<END
+ObjC.import("CoreGraphics"); ObjC.import("Foundation")
+for (const x of [$1 - 2, $1 - 1, $1]) {
+  $.CGEventPost(0, $.CGEventCreateMouseEvent(null, 5, {x: x, y: $2}, 0))
+  $.NSThread.sleepForTimeInterval(0.05)
+}
+END
+  sleep 1
+}
+brightness() { # <x> <y>, of a few points around it
+  screencapture -x -R "$(($1 - 2)),$(($2 - 2)),4,4" dist/spot.png
+  sips -s format bmp dist/spot.png --out dist/spot.bmp >/dev/null
+  python3 -c 'import sys
+data = open("dist/spot.bmp", "rb").read()
+start, size = int.from_bytes(data[10:14], "little"), int.from_bytes(data[28:30], "little") // 8
+dots = [data[i:i + 3] for i in range(start, len(data) - size + 1, size)]
+print(round(sum(sum(dot) / 3 for dot in dots) / len(dots)))'
+}
+check_hover() { # <stage>
+  place="$(osascript <<END
+tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
+  repeat with part in (get entire contents)
+    try
+      if value of attribute "AXIdentifier" of part is "stage-$1" then
+        set {placeX, placeY} to position of part
+        set {sizeX, sizeY} to size of part
+        return ((placeX + sizeX div 2) as integer as text) & " " & ((placeY + sizeY div 5) as integer as text)
+      end if
+    end try
+  end repeat
+end tell
+END
+)"
+  x="${place% *}"; y="${place#* }"
+  point_at 5 400
+  resting="$(brightness "$x" "$y")"
+  point_at "$x" "$y"
+  hovered="$(brightness "$x" "$y")"
+  picture jobs-hover
+  point_at 5 400
+  echo "A circle's brightness is $resting, and $hovered under the pointer"
+  change=$((hovered - resting))
+  [ "${change#-}" -ge 8 ] || { echo "A circle doesn't show that the pointer is over it"; exit 1; }
+}
 circle() { press_part "value of attribute \"AXIdentifier\" of part is \"stage-$1\""; } # <a stage, as in JobStage>
 turns() { # <when> <key> <the page it should show>
   ask "keystroke \"$2\"" >/dev/null
@@ -147,8 +228,11 @@ turns() { # <when> <key> <the page it should show>
   echo "$1, $2: $now"
   case "$now" in "page $3 of "*) ;; *) stuck=yes ;; esac
 }
+go Jobs
+check_hover screened
 stuck=no
 go Stats
+picture stats
 # Little enough room for the list to take a few pages.
 ask "set size of window 1 to {1024, 480}" >/dev/null
 go Jobs
@@ -162,16 +246,16 @@ circle found
 [ -z "$(shown_page)" ] || { echo "The list didn't close"; exit 1; }
 circle found
 turns "After opening the list again" e 2
-press 280 441 1
+press_part 'value of part starts with "Software Engineer "'
 turns "After a click on a job" e 3
-press 850 696 1
-turns "After a click beside the job's description" q 2
+press_part 'value of part starts with "We build things at"'
+turns "After a click on the job's description" q 2
 # Text that can be selected, as the description is, which is further down.
-press_part 'value of part contains "   From "'
+press_part 'value of part contains " · From "'
 turns "After a click on the job's text" q 1
-press 676 682 1
-turns "After a click on Next" e 3
-press 300 358 1
+press_part 'description of part is "Next Page"'
+turns "After a click on Next Page" e 3
+press_part 'subrole of part is "AXSearchField"'
 turns "While typing in the search" e 1
 ask "key code 53" >/dev/null
 picture jobs-keys
@@ -198,7 +282,7 @@ print("The screen becomes", largest.width, "by", largest.height, CGCompleteDispl
   sleep 3
   ask "set size of window 1 to {2200, 1250}" >/dev/null
   sleep 2
-  for page in Stats Jobs Applications Sources "About Me" MCP Settings; do
+  for page in Stats Jobs Applications Sources "About Me" MCP; do
     go "$page"
     window="$(osascript -l JavaScript <<END
 ObjC.import("CoreGraphics")
@@ -215,7 +299,8 @@ END
   press_part 'value of attribute "AXIdentifier" of part is "screening-details"'
   picture wide-jobs-screening
 }
-look_closer || echo "Some pictures are missing"
+# In its own shell, so that a part it can't find doesn't end the test.
+(look_closer) || echo "Some pictures are missing"
 go Stats
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode'
 sleep 2

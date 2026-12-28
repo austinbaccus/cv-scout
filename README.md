@@ -39,7 +39,7 @@ Everything is saved in `%LOCALAPPDATA%\CV Scout`, which **Show data folder** on 
 
 CV Scout Portable is the older version of the app, which shows a website in a window. It goes away once there are native apps for the Mac and Windows. It is the [latest release](https://github.com/austinbaccus/cv-scout/releases/latest) on GitHub, because that is where it looks for its updates.
 
-**To move to CV Scout**, update the portable version first. Up to version 0.2.24 it was also called CV Scout, and Applications can't hold two apps with one name. Then open CV Scout while the portable version is running, and press **Bring over from the portable version** on its Settings page. That copies everything and changes nothing in the old app. Then quit the old one, because agents reach both at the same address.
+**To move to CV Scout**, update the portable version first. Up to version 0.2.24 it was also called CV Scout, and Applications can't hold two apps with one name. Then open CV Scout while the portable version is running, and click **Bring Over from the Portable Version…** in **CV Scout > Settings…**, under Data. That copies everything and changes nothing in the old app. Then quit the old one, because agents reach both at the same address.
 
 **If you had Career Blops**, which is what it was called up to version 0.2.5, update that too. It takes the new name and keeps your data, and agents that you connected as `career-blops` go on working.
 

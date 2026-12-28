@@ -4,14 +4,15 @@ import SwiftUI
 
 /// Something read from the database, which is read again each time that data changes.
 @MainActor @Observable
-final class Live<Value: Sendable> {
+final class Live<Value: Sendable & Equatable> {
     private(set) var value: Value?
     private(set) var problem: String?
 
     /// Goes on until the task is cancelled, such as when the page closes.
     func follow(_ store: Store, _ read: @escaping @Sendable (Database) throws -> Value) async {
         do {
-            for try await new in ValueObservation.tracking(read).values(in: store.database) {
+            // The finder changes jobs all the time, mostly ones that the page doesn't show.
+            for try await new in ValueObservation.tracking(read).removeDuplicates().values(in: store.database) {
                 value = new
                 problem = nil
             }
@@ -45,23 +46,14 @@ final class Action {
     }
 }
 
-struct ProblemText: View {
-    let text: String
-
-    var body: some View {
-        Text(text).font(.mono(12)).lineSpacing(3).foregroundStyle(Color.danger).padding(12)
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.danger)).textSelection(.enabled)
-    }
-}
-
 /// A page that scrolls, with its parts below each other.
 struct ScrollingPage<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) { content }
-                .padding(24).frame(maxWidth: 1440).frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 20) { content }
+                .padding(20).frame(maxWidth: 1440).frame(maxWidth: .infinity)
         }
     }
 }

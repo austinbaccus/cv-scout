@@ -2,19 +2,35 @@ import CVScoutCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct SettingsPage: View {
+struct SettingsWindow: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("settingsPane") private var pane = "general"
+
+    var body: some View {
+        if case .ready(let store) = model.state {
+            TabView(selection: $pane) {
+                Tab("General", systemImage: "gearshape", value: "general") { GeneralSettings() }
+                Tab("Data", systemImage: "externaldrive", value: "data") { DataSettings(store: store) }
+            }
+            .frame(width: 580)
+        } else {
+            Text("CV Scout can’t open its data.").padding(40)
+        }
+    }
+}
+
+private struct DataSettings: View {
     let store: Store
     @State private var use: StorageUse?
     @State private var reading = Action()
 
     var body: some View {
-        ScrollingPage {
+        Form {
             AllData(store: store) { await read() }
             if let problem = reading.problem { ProblemText(text: problem) }
             if let use { Storage(store: store, use: use) { await read() } }
-            Agents()
-            Text("CV Scout \(AppVersion.current)").note()
         }
+        .formStyle(.grouped).frame(height: 480)
         .task { await read() }
     }
 
@@ -24,7 +40,7 @@ struct SettingsPage: View {
 }
 
 /// Who can connect, and how often the finder looks.
-private struct Agents: View {
+private struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
     @State private var port = String(ServerSettings.current.port)
     @State private var isOpenToNetwork = ServerSettings.current.isOpenToNetwork
@@ -33,28 +49,45 @@ private struct Agents: View {
     @State private var problem: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Heading("Agents and finder")
-            Toggle("Let other computers on your network connect", isOn: $isOpenToNetwork).toggleStyle(.checkbox)
-            Text("There is no password, so anyone on your network can then see and change everything here, but only you can approve applications.").note()
-            HStack(alignment: .bottom, spacing: 16) {
-                ScoutField("Port", text: $port).frame(width: 110)
-                if isOpenToNetwork { ScoutField("Extra names this Mac is reached under, with commas", text: $names).frame(maxWidth: 460) }
-                LabeledPicker("Read each site again after", $hours, FinderSettings.choices.map { ($0, count($0, "hour")) })
+        Form {
+            Section("Job Finder") {
+                Choices("Read each site again after", $hours, FinderSettings.choices.map { ($0, count($0, "hour")) })
             }
-            if let problem { ProblemText(text: problem) }
-            HStack(spacing: 8) {
-                Button("Save") { save() }.buttonStyle(.scout)
-                Text(state).note()
+            Section {
+                Toggle(isOn: $isOpenToNetwork) {
+                    Text("Let other computers on your network connect")
+                    Text("There is no password, so anyone on your network can then see and change everything here, but only you can approve applications.")
+                }
+                if isOpenToNetwork {
+                    TextField("Extra names for this Mac", text: $names, prompt: Text("Separated by commas"))
+                }
+                TextField("Port", text: $port)
+                LabeledContent("MCP server") { Text(state).multilineTextAlignment(.trailing) }
+            } header: {
+                Text("Agents")
+            } footer: {
+                VStack(alignment: .trailing, spacing: 8) {
+                    if let problem { ProblemText(text: problem) }
+                    // Not saved while typing, because the server starts again with each change.
+                    Button("Apply") { save() }.disabled(!isChanged)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
+            Section { LabeledContent("Version", value: AppVersion.current) }
         }
-        .panel()
+        .formStyle(.grouped).fixedSize(horizontal: false, vertical: true)
+        .onChange(of: hours) { save() }
+    }
+
+    private var isChanged: Bool {
+        let saved = ServerSettings.current
+        return port != String(saved.port) || isOpenToNetwork != saved.isOpenToNetwork || names != saved.allowedHosts.sorted().joined(separator: ", ")
     }
 
     private var state: String {
         switch model.server {
-        case .starting: "The MCP server is starting"
-        case .listening(let port): "The MCP server listens on port \(String(port))"
+        case .starting: "Starting…"
+        case .listening(let port): "Running on port \(String(port))"
         case .failed(let problem): problem
         }
     }
@@ -91,53 +124,49 @@ private struct AllData: View {
     @State private var isFetching = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Heading("All your data")
-            Text(
-                """
-                One file with your jobs, applications, sources, documents, answers, preferences and resumes. Use it to bring everything \
-                over from the portable version, to move to another Mac, or to keep a copy. It has personal details, so keep it to yourself.
-                """
-            ).note()
-            HStack(spacing: 8) {
-                Button("Export everything") { export() }.buttonStyle(.scout)
-                Button("Import") { pick() }.buttonStyle(.scout)
-                if isPortableRunning { Button("Bring over from the portable version") { bringOver() }.buttonStyle(.scoutPrimary) }
-                Text(work.isBusy || isFetching ? "Working…" : done).note()
+        Section("All Your Data") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(
+                    """
+                    One file with your jobs, applications, sources, documents, answers, preferences and resumes. Use it to bring everything \
+                    over from the portable version, to move to another Mac, or to keep a copy. It has personal details, so keep it to yourself.
+                    """
+                ).note()
+                HStack(spacing: 8) {
+                    Button("Export Everything…") { export() }
+                    Button("Import…") { pick() }
+                    if work.isBusy || isFetching { ProgressView().controlSize(.small) } else { Text(done).note() }
+                }
+                if isPortableRunning { Button("Bring Over from the Portable Version…") { bringOver() } }
+                if let problem = work.problem { ProblemText(text: problem) }
             }
             .disabled(work.isBusy || isFetching)
-            .task {
-                while !Task.isCancelled {
-                    isPortableRunning = await PortableApp.isRunning()
-                    try? await Task.sleep(for: .seconds(5))
-                }
+        }
+        .task {
+            while !Task.isCancelled {
+                isPortableRunning = await PortableApp.isRunning()
+                try? await Task.sleep(for: .seconds(5))
             }
-            if let problem = work.problem, picked == nil { ProblemText(text: problem) }
         }
-        .panel()
-        .onChange(of: picked?.id) { [picked] in
-            // The copy that was fetched has personal details, so it doesn't stay behind.
-            if let picked, picked.isFromPortable { try? FileManager.default.removeItem(at: picked.file) }
-        }
-        .sheet(item: $picked) { picked in confirmation(picked).interactiveDismissDisabled(work.isBusy) }
-    }
-
-    private func confirmation(_ picked: Picked) -> some View {
-        Question("Replace everything?") {
-            Text("The file has \(summary(picked.inside.applications, picked.inside.jobs, picked.inside.sources)), exported on \(picked.inside.exportedAt.formatted()).")
+        .alert("Replace everything?", isPresented: Binding { picked != nil } set: { if !$0 { picked = nil } }, presenting: picked) { picked in
+            Button("Replace Everything", role: .destructive) { load(picked) }
+            Button("Cancel", role: .cancel) { discard(picked) }
+        } message: { picked in
             Text(
                 """
+                The file has \(summary(picked.inside.applications, picked.inside.jobs, picked.inside.sources)), exported on \(picked.inside.exportedAt.formatted()).
+
                 It replaces everything here: \(summary(picked.here.applications, picked.here.jobs.read, picked.here.sources.total)), and your \
-                documents, answers and preferences. You can't undo it, so export first if you want to keep any of that.
+                documents, answers and preferences. You can’t undo it, so export first if you want to keep any of that.
+
+                Don’t do this while an agent is working. Applications you approved but that weren’t sent have to be approved again.
                 """)
-            Text("Don't do this while an agent is working. Applications you approved but that weren't sent have to be approved again.").note()
-            if let problem = work.problem { ProblemText(text: problem) }
-            HStack(spacing: 8) {
-                Button(work.isBusy ? "Importing…" : "Replace everything") { load(picked) }.buttonStyle(.scoutDanger)
-                Button("Cancel") { self.picked = nil }.buttonStyle(.scout).keyboardShortcut(.cancelAction)
-            }
-            .disabled(work.isBusy)
         }
+    }
+
+    /// The copy that was fetched has personal details, so it doesn't stay behind.
+    private func discard(_ picked: Picked) {
+        if picked.isFromPortable { try? FileManager.default.removeItem(at: picked.file) }
     }
 
     private func summary(_ applications: Int, _ jobs: Int, _ sources: Int) -> String {
@@ -182,10 +211,11 @@ private struct AllData: View {
     }
 
     private func load(_ picked: Picked) {
+        done = ""
         Task {
+            defer { discard(picked) }
             guard await work.run({ [store] in try store.importEverything(from: picked.file) }) != nil else { return }
             Log.write("Everything was imported from a file")
-            self.picked = nil
             done = picked.isFromPortable ? "Imported. Now quit the portable version, so your agents reach this one" : "Imported"
             await changed()
         }
@@ -202,41 +232,44 @@ private struct Storage: View {
 
     var body: some View {
         let isEmpty = use.oldResumes + use.oldDescriptions == 0
-        VStack(alignment: .leading, spacing: 20) {
-            Heading("Storage")
-            Facts([
-                ("Database", fileSize(use.databaseBytes)), ("All resumes", fileSize(use.resumesBytes)),
-                ("Old resumes", "\(use.oldResumes.formatted()) · \(fileSize(use.oldResumesBytes))"),
-                ("Old job descriptions", "\(use.oldDescriptions.formatted()) · \(fileSize(use.oldDescriptionsBytes))"),
-            ])
+        Section {
+            LabeledContent("Database", value: fileSize(use.databaseBytes))
+            LabeledContent("All resumes", value: fileSize(use.resumesBytes))
+            LabeledContent("Old resumes", value: "\(use.oldResumes.formatted()) · \(fileSize(use.oldResumesBytes))")
+            LabeledContent("Old job descriptions", value: "\(use.oldDescriptions.formatted()) · \(fileSize(use.oldDescriptionsBytes))")
+        } header: {
+            Text("Storage")
+        } footer: {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(
+                    """
+                    Old resumes are those a newer version replaced. Resumes and descriptions of jobs you didn’t apply to are old \
+                    \(Store.keepDays) days after the posting closed, or after a job you rejected was last seen.
+                    """
+                ).note()
+                if let problem = work.problem { ProblemText(text: problem) }
+                HStack {
+                    Text(status(isEmpty)).note()
+                    Spacer()
+                    Button("Clear Old Files…") { isAsking = true }.disabled(isEmpty || work.isBusy)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .alert("Clear old files?", isPresented: $isAsking) {
+            Button("Clear Old Files", role: .destructive) { clear() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
             Text(
                 """
-                Old resumes are those a newer version replaced. Resumes and descriptions of jobs you didn't apply to are old \
-                \(Store.keepDays) days after the posting closed, or after a job you rejected was last seen.
-                """
-            ).note()
-            HStack(spacing: 8) {
-                Button("Clear old files") { isAsking = true }.buttonStyle(.scout).disabled(isEmpty)
-                Text(status(isEmpty)).note()
-            }
-        }
-        .panel()
-        .sheet(isPresented: $isAsking) {
-            Question("Clear old files?") {
-                Text("This deletes \(count(use.oldResumes, "old resume")) and \(count(use.oldDescriptions, "old job description")). You can't undo it.")
-                Text("Your applications, the resumes sent with them, your documents and your saved answers stay.").note()
-                if let problem = work.problem { ProblemText(text: problem) }
-                HStack(spacing: 8) {
-                    Button("Clear old files") { clear() }.buttonStyle(.scoutDanger)
-                    Button("Keep them") { isAsking = false }.buttonStyle(.scout).keyboardShortcut(.cancelAction)
-                }
-                .disabled(work.isBusy)
-            }
+                This deletes \(count(use.oldResumes, "old resume")) and \(count(use.oldDescriptions, "old job description")). You can’t undo it. \
+                Your applications, the resumes sent with them, your documents and your saved answers stay.
+                """)
         }
     }
 
     private func status(_ isEmpty: Bool) -> String {
-        guard let cleared else { return isEmpty ? "There is nothing to clear" : "" }
+        guard let cleared else { return isEmpty ? "There’s nothing to clear." : "" }
         return "Cleared \(count(cleared.resumes, "resume")) (\(fileSize(cleared.resumesBytes))) and \(count(cleared.descriptions, "job description"))"
     }
 
@@ -244,25 +277,7 @@ private struct Storage: View {
         Task {
             guard let result = await work.run({ [store] in try store.clearOldFiles() }) else { return }
             cleared = result
-            isAsking = false
             await changed()
         }
-    }
-}
-
-/// What a dialog looks like.
-struct Question<Content: View>: View {
-    let title: String
-    let content: Content
-
-    init(_ title: String, @ViewBuilder content: () -> Content) { (self.title, self.content) = (title, content()) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Heading(title)
-            content.fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.mono()).foregroundStyle(Color.ink)
-        .padding(24).frame(width: 520, alignment: .leading).background(Color.page)
     }
 }

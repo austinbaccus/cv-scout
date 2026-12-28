@@ -18,7 +18,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # The newest macOS that this Xcode runs on, to see the app with Liquid Glass.
+    runs-on: macos-26
     timeout-minutes: 30
     env:
       VERSION: 0.4.${{ github.run_number }}
