@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="src/Core/CVScout.Core.csproj" />
   <Project Path="src/JobFinder/CVScout.JobFinder.csproj" />
+  <Project Path="src/ResumeMaker/CVScout.ResumeMaker.csproj" />
   <Project Path="tests/CVScout.Tests.csproj" />
 </Solution>

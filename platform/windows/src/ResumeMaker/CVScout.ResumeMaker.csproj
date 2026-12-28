@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CVScout.ResumeMaker</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="HarfBuzzSharp" />
+    <PackageReference Include="PdfPig" />
+    <ProjectReference Include="../Core/CVScout.Core.csproj" />
+    <Using Include="CVScout.Core" />
+  </ItemGroup>
+</Project>
