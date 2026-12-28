@@ -57,7 +57,12 @@ Call `read_document("application-answers")`, `read_document("experience")`, `get
    Check again that no box for texts or other emails is ticked, because some forms add one at the end.
 5. If a required question is still without an answer after you looked it up, don't submit. Call `finish_submission` with `not_sent` and list
    only the questions you couldn't answer in `missing`.
-   For a CAPTCHA, a login or an emailed code, use `not_sent` with `blocked`.
+   If something else keeps you from sending it, use `not_sent` with `blocked`, and say in `blocker_kind` what it is:
+   - `security_code`: the form sent a code, such as by email, and needs it to finish.
+   - `account_needed`: the site wants an account or a sign-in.
+   - `application_limit`: the site says that the user can't apply to more jobs there for now.
+   - `anti_ai`: a CAPTCHA, or another question or test meant to stop AI agents. Never answer one.
+   - `other`: anything else that only a person can do, such as a file that can't be attached.
 6. Submit, and wait for the site's confirmation.
 7. Call `finish_submission`:
    - `sent`: the site confirmed it. Quote the confirmation in `note`, and add each question you looked up with the answer you gave, so the user can see it.
@@ -100,4 +105,4 @@ it. When they say they did, call `record_application`.
 
 ## Report
 
-Say how many were sent, which need the user and why, and which have an unknown result that they have to check.
+Say how many were sent, which need the user and why, by kind, and which have an unknown result that they have to check.

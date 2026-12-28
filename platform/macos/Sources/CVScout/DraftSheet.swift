@@ -23,7 +23,7 @@ struct DraftSheet: View {
                     Text(draft.company).font(.title3).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 16) {
-                    if let progress = draft.progress { ProgressLabel(progress: progress) }
+                    if let progress = draft.progress { ProgressLabel(progress: progress, attention: draft.attention) }
                     JobFactsLine([draft.place, draft.pay])
                 }
                 HStack(spacing: 8) {

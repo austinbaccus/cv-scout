@@ -138,6 +138,19 @@ public enum JobProgress: String, Codable, Sendable, CaseIterable {
     public var isYours: Bool { [.decideResume, .needsYou, .toApprove, .checkSent].contains(self) }
 }
 
+/// Why an application waits for the user, in the order that the lists sort by. An agent says which kind of blocker there is.
+public enum Attention: String, Codable, Sendable, CaseIterable {
+    case securityCode = "security_code"
+    case accountNeeded = "account_needed"
+    case applicationLimit = "application_limit"
+    /// Nothing is in the way but questions, so an agent never says this one.
+    case questions
+    case antiAI = "anti_ai"
+    case other
+    /// It may have been sent. That isn't a blocker either.
+    case checkSent = "check_sent"
+}
+
 public struct Job: StoredRow, Identifiable, Hashable {
     public let id: Int64
     public let sourceId: Int64?
@@ -163,6 +176,8 @@ public struct Job: StoredRow, Identifiable, Hashable {
     public let fitBy: Decider?
     public let applicationId: Int64?
     public let progress: JobProgress?
+    /// Only there while its application waits for the user.
+    public let attention: Attention?
     /// Only there when one job is asked for, because it can be long.
     public let description: String?
 }
@@ -190,6 +205,7 @@ public struct JobQuery: Sendable, Equatable {
     public var maxFit: Int?
     public var progress: JobProgress?
     public var stage: JobStage?
+    public var attention: Attention?
 
     public init(_ list: JobList = .accepted) { self.list = list }
 }
@@ -337,6 +353,7 @@ public struct Draft: StoredRow, Identifiable, Equatable {
     public let answers: [FormAnswer]
     public let missing: [MissingAnswer]
     public let blocker: String?
+    public let blockerKind: Attention?
     public let state: DraftState
     public let version: Int
     public let note: String?
@@ -354,6 +371,7 @@ public struct Draft: StoredRow, Identifiable, Equatable {
     public let fit: Int
     public let resume: String?
     public let progress: JobProgress?
+    public let attention: Attention?
 }
 
 public struct SavedAnswer: StoredRow, Codable, Equatable {

@@ -126,7 +126,7 @@ internal sealed partial class JobView : Grid
         if (resume?.State == Core.ResumeState.Ready) steps.Children.Add(Step("Screening", [.. ScreeningState(job, resume, screening)]));
         steps.Children.Add(Step("Application",
             job.Progress is JobProgress.NeedsYou or JobProgress.ToApprove or JobProgress.Approved or JobProgress.Sending or JobProgress.CheckSent
-                ? Ui.Row(12, Marks.Progress(job.Progress.Value), Ui.Small("Look at it", LookAtIt)) : Ui.Note("Not started")));
+                ? Ui.Row(12, Marks.Progress(job.Progress.Value, job.Attention), Ui.Small("Look at it", LookAtIt)) : Ui.Note("Not started")));
         return steps;
     }
 

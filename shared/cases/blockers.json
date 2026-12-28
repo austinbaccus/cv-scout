@@ -1,0 +1,23 @@
+{
+ "about": "What kind of blocker a text is about, for applications whose agent didn't say. It only has to be right where the text is clear: the rest is other.",
+ "kind": [
+  {"blocker": "The form sends an 8-character code by email and needs it before it can be submitted.", "kind": "security_code"},
+  {"blocker": "Greenhouse asks for a security code that was sent to the applicant's inbox.", "kind": "security_code"},
+  {"blocker": "A verification code is needed to log in to the account.", "kind": "security_code"},
+  {"blocker": "Workday wants an account before the form opens.", "kind": "account_needed"},
+  {"blocker": "You have to sign in with LinkedIn first", "kind": "account_needed"},
+  {"blocker": "LinkedIn Easy Apply only", "kind": "account_needed"},
+  {"blocker": "The page asks for an account/login; it also shows a CAPTCHA.", "kind": "account_needed"},
+  {"blocker": "The site says that you've submitted too many applications.", "kind": "application_limit"},
+  {"blocker": "The employer limits you to 3 applications in 90 days, and this account is at the limit.", "kind": "application_limit"},
+  {"blocker": "A CAPTCHA", "kind": "anti_ai"},
+  {"blocker": "The form shows an hCaptcha puzzle, and no account is needed.", "kind": "anti_ai"},
+  {"blocker": "The posting forbids using AI to write the application.", "kind": "anti_ai"},
+  {"blocker": "Applicants are asked to prove they are human by typing a word.", "kind": "anti_ai"},
+  {"blocker": "The form can't be read at all.", "kind": "other"},
+  {"blocker": "The resume can't be attached, because the upload limit is 100 KB.", "kind": "other"},
+  {"blocker": "The form for the AI Engineer job is empty.", "kind": "other"},
+  {"blocker": "The page of this accountant job doesn't take into account that the résumé is a PDF.", "kind": "other"},
+  {"blocker": "Zip code field refuses every value.", "kind": "other"}
+ ]
+}

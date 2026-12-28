@@ -8,6 +8,8 @@ public struct JobBrowser: Sendable {
     public private(set) var list = JobList.all
     public var search = "" { didSet { if search != oldValue { goToTop() } } }
     public var remote: Bool? { didSet { if remote != oldValue { goToTop() } } }
+    /// What the user has to do. It only means something for applications that need attention.
+    public var attention: Attention? { didSet { if attention != oldValue { goToTop() } } }
     /// Without a column to sort by, the best matches come first.
     public private(set) var sort = JobSort.best
     public private(set) var isDescending = false
@@ -26,6 +28,7 @@ public struct JobBrowser: Sendable {
     public var query: JobQuery {
         var query = JobQuery(list)
         (query.search, query.remote, query.sort, query.descending, query.stage) = (search, remote, sort, isDescending, stage)
+        query.attention = attention
         // One more than fits, to know which job slides in when the last one is decided.
         (query.limit, query.offset) = (rows + 1, pageNumber * rows)
         return query
@@ -52,7 +55,7 @@ public struct JobBrowser: Sendable {
 
     /// Opens a stage with all of its jobs, or closes the one that's open.
     public mutating func open(_ stage: JobStage?) {
-        (self.stage, list) = (stage, .all)
+        (self.stage, list, attention) = (stage, .all, nil)
         if sort == .progress, stage?.isUnderway != true { (sort, isDescending) = (.best, false) }
         goToTop()
     }

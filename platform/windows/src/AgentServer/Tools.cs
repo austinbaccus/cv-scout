@@ -103,7 +103,8 @@ internal sealed class Tools
             ["start_submission"] = request => Prepared(store.StartSubmission(request.Job), request.Host),
             ["finish_submission"] = request => Record(store.FinishSubmission(
                     request.Job, request.Given.Get<SubmissionResult>("result"), request.Given.Get<string>("note"),
-                    request.Given.Get<Items<MissingAnswer>>("missing"), request.Given.Get<bool>("blocked")))
+                    request.Given.Get<Items<MissingAnswer>>("missing"), request.Given.Get<bool>("blocked"),
+                    request.Given.FindValue<Attention>("blocker_kind")))
                 .Only("job_id", "company", "title", "state", "progress"),
 
             // Applications
@@ -155,7 +156,7 @@ internal sealed class Tools
 
     private async Task<JsonNode> Prepare(Request request) => Record(await Store.SaveDraft(
         request.Job, request.Given.Get<string>("form_url"), request.Given.Get<Items<FormAnswer>>("answers"), request.Given.Get<Items<MissingAnswer>>("missing"),
-        request.Text("blocker")).ConfigureAwait(false));
+        request.Text("blocker"), request.Given.FindValue<Attention>("blocker_kind")).ConfigureAwait(false));
 
     private static PersonalDocument Personal(Request request) => Wire.Find<PersonalDocument>(request.Given.Get<string>("name"))
         ?? throw new Problem($"Only these documents can be changed: {string.Join(", ", Wire.All<PersonalDocument>())}");

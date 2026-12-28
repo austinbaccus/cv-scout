@@ -281,6 +281,31 @@ public sealed class ApplicationTests : IDisposable
     }
 
     [Fact]
+    public async Task EveryApplicationThatWaitsSaysWhatItNeeds()
+    {
+        long[] jobs = [await app.Approved(1), await app.Approved(2), await app.Approved(3), await app.Approved(4), await app.Approved(5)];
+        foreach (var job in jobs[..4]) Store.StartSubmission(job);
+        Store.FinishSubmission(jobs[0], SubmissionResult.Unknown, "The page went blank");
+        Store.FinishSubmission(jobs[1], SubmissionResult.NotSent, "New question", [Notice]);
+        // The agent's word counts for more than the text, and a blocker for more than a question.
+        Store.FinishSubmission(jobs[2], SubmissionResult.NotSent, "Sign in first", [Notice], blockerKind: Attention.ApplicationLimit);
+        Store.FinishSubmission(jobs[3], SubmissionResult.NotSent, "Sign in first", blocked: true);
+        Attention?[] needs = [Attention.CheckSent, Attention.Questions, Attention.ApplicationLimit, Attention.AccountNeeded, null];
+        Assert.Equal(needs, jobs.Select(job => Store.Job(job).Attention));
+        Assert.Equal(needs, jobs.Select(job => Store.Draft(job).Attention));
+
+        var query = new JobQuery(JobList.All) { Stage = JobStage.NeedsAttention, Sort = JobSort.Progress };
+        Assert.Equal([4, 3, 2, 1], app.Queue(query));
+        Assert.Equal(4, Store.JobsPerStage()[JobStage.NeedsAttention]);
+        Assert.Equal([jobs[3], jobs[2], jobs[1], jobs[4], jobs[0]], Store.Drafts().OrderBy(draft => draft.Standing).Select(draft => draft.JobId));
+        Assert.Equal([2], app.Queue(query with { Attention = Attention.Questions }));
+
+        // Preparing it again takes the old kind away.
+        Assert.Null((await app.Prepare(jobs[3])).Attention);
+        await Expect.Refused("in the way", () => Store.SaveDraft(jobs[3], "https://a.com", [Answer], blockerKind: Attention.Other));
+    }
+
+    [Fact]
     public async Task ApplyingByHandWhileAnAgentSends()
     {
         var job = await app.Approved();

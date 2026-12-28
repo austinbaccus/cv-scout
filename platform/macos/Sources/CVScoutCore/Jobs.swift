@@ -22,6 +22,12 @@ enum JobSQL {
           ELSE 'decide_resume' END
         """
 
+    /// What the user has to do. Answering the questions isn't enough while there is a blocker, so that goes first.
+    static let attention = """
+        CASE \(progress) WHEN 'check_sent' THEN 'check_sent'
+          WHEN 'needs_you' THEN CASE WHEN d.blocker IS NULL THEN 'questions' ELSE coalesce(d.blocker_kind, 'other') END END
+        """
+
     private static let timesToImprove = """
         (SELECT count(*) FROM resume_screenings oc JOIN resumes o ON o.id = oc.resume_id WHERE o.job_id = j.id AND oc.verdict = 'improve')
         """
@@ -53,7 +59,8 @@ enum JobSQL {
     static let columns = """
         j.id, j.source_id, s.name AS source_name, j.url, j.apply_url, j.company, j.title, j.location, j.workplace,
         j.pay_min, j.pay_max, j.preferred, j.status, j.decided_by, j.rank, j.reason, j.posted_at, j.found_at, j.closed_at,
-        j.fit, j.fit_reason, j.fit_by, a.id AS application_id, \(progress) AS progress
+        j.fit, j.fit_reason, j.fit_by, a.id AS application_id, \(progress) AS progress,
+        \(attention) AS attention
         """
 
     static let from = """
@@ -121,10 +128,14 @@ enum JobSQL {
             case .pay: descending ? "coalesce(j.pay_max, j.pay_min)" : "coalesce(j.pay_min, j.pay_max)"
             case .posted: "j.posted_at"
             case .fit: "j.fit"
-            case .progress:
-                "CASE \(progress) \(JobProgress.allCases.enumerated().map { "WHEN '\($1.rawValue)' THEN \($0)" }.joined(separator: " ")) END"
+            // Those that need the same from the user come together.
+            case .progress: "\(place(of: progress, in: JobProgress.self)) * 10 + coalesce(\(place(of: attention, in: Attention.self)), 0)"
             }
         return sort == .best ? bestFirst : "\(column) \(descending ? "DESC" : "ASC") NULLS LAST, \(bestFirst)"
+    }
+
+    private static func place<Choice: CaseIterable & RawRepresentable<String>>(of value: String, in choices: Choice.Type) -> String {
+        "CASE \(value) \(choices.allCases.enumerated().map { "WHEN '\($1.rawValue)' THEN \($0)" }.joined(separator: " ")) END"
     }
 }
 
@@ -152,6 +163,10 @@ extension Store {
         if let stage = query.stage {
             filters.append("\(JobSQL.stage) = :stage")
             arguments += ["stage": stage.rawValue]
+        }
+        if let attention = query.attention {
+            filters.append("\(JobSQL.attention) = :attention")
+            arguments += ["attention": attention.rawValue]
         }
         for (i, word) in query.search.lowercased().split(whereSeparator: \.isWhitespace).enumerated() {
             filters.append("instr(fold(concat_ws(' ', j.company, j.title, j.location)), :word\(i)) > 0")

@@ -141,7 +141,8 @@ internal sealed partial class StageJobs : Grid
         var (add, plus) = (Ui.Button("Add a job", Add), Ui.Icon("\uE710", "Add a job", "Add a job", Add));
         var toolbar = Ui.Across(8,
             ("*", new SearchBox(browser.Search, text => Change(() => browser.Search = text), app.Window.StopTyping)),
-            ("auto", stage.IsBeforeResume ? which : null), ("auto", remote), ("auto", add), ("auto", plus),
+            ("auto", stage.IsBeforeResume ? which : null),
+            ("auto", stage == JobStage.NeedsAttention ? AttentionFilter.Of(browser.Attention, attention => Change(() => browser.Attention = attention)) : null), ("auto", remote), ("auto", add), ("auto", plus),
             ("auto", Ui.Icon("\uE711", "Close the list", "Close the list", () => open(null))));
         toolbar.SizeChanged += (_, size) =>
         {
@@ -193,7 +194,8 @@ internal sealed partial class StageJobs : Grid
         if (width > (hasProgress ? 960 : 820)) yield return Column(JobSort.Posted, "Posted", "96", job => Text(job.PostedAt?.Ago(app.Store.Now)), isNumber: true);
         // The job next to the list shows the fit too.
         if (width > 620 || !hasProgress) yield return Column(JobSort.Fit, "Fit", "84", job => Marks.Fit(job.Fit, job.FitReason));
-        if (hasProgress) yield return Column(JobSort.Progress, "Progress", "108", job => job.Progress is { } progress ? Marks.Progress(progress) : Text(null));
+        if (hasProgress) yield return Column(JobSort.Progress, "Progress", stage == JobStage.NeedsAttention ? "168" : "108",
+            job => job.Progress is { } progress ? Marks.Progress(progress, job.Attention) : Text(null));
         yield return new("", "84", Buttons) { IsNumber = true };
     }
 
@@ -222,7 +224,7 @@ internal sealed partial class StageJobs : Grid
         opened.Content = job is { } id ? new JobView(app, id, () => browser.Leave(id)) { IsNarrow = IsNarrow } : null;
     }
 
-    private string Empty => (browser.Search != "" || browser.Remote is not null, browser.List) switch
+    private string Empty => (browser.Search != "" || browser.Remote is not null || browser.Attention is not null, browser.List) switch
     {
         (true, _) => "No job matches that search and filter.",
         (_, JobList.New) => "Nothing to review here.",

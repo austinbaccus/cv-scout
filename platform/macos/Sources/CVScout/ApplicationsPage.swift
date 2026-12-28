@@ -145,19 +145,26 @@ private struct ToSend: View {
     @State private var skipped: Set<Draft.ID> = []
     @State private var selection: Draft.ID?
     @State private var opened: Draft?
+    @State private var attention: Attention?
+    /// Empty puts the best matches first.
+    @State private var order: [KeyPathComparator<Draft>] = []
 
     var body: some View {
+        let drafts = attention == nil ? self.drafts : self.drafts.filter { $0.attention == attention }
+        let isNarrowed = isSearching || attention != nil
         let ready = drafts.filter { $0.progress == .toApprove }
         let chosen = ready.filter { !skipped.contains($0.id) }
         Group {
             if drafts.isEmpty {
                 Nothing(
-                    isSearching ? "No Results" : "Nothing to Send", isSearching ? "magnifyingglass" : "paperplane",
-                    isSearching ? "Nothing matches that search." : "Applications an agent has prepared show up here for your approval.")
+                    isNarrowed ? "No Results" : "Nothing to Send", isNarrowed ? "magnifyingglass" : "paperplane",
+                    isNarrowed ? "No application matches that search and filter." : "Applications an agent has prepared show up here for your approval.")
             } else {
                 HStack(spacing: 16) {
                     Text(
-                        ready.isEmpty
+                        attention != nil
+                            ? "The filter hides everything else that’s waiting to be sent."
+                            : ready.isEmpty
                             ? "Nothing is waiting for your approval right now."
                             : "Look through these and untick any you don’t want. An agent sends the approved ones on its next run."
                     ).note()
@@ -169,25 +176,38 @@ private struct ToSend: View {
                 }
                 .padding(.horizontal, 20).padding(.vertical, 10)
                 if let problem = work.problem { ProblemText(text: problem).padding(.horizontal, 20).padding(.bottom, 10) }
-                table
+                table(order.isEmpty ? drafts : drafts.sorted(using: order))
             }
         }
+        .toolbar { ToolbarItem { filter } }
         .sheet(item: $opened) { DraftSheet(store: store, draft: $0) }
     }
 
-    private var table: some View {
-        Table(drafts, selection: $selection) {
+    private var filter: some View {
+        Menu {
+            AttentionFilter(shown: $attention)
+        } label: {
+            Label("Filter", systemImage: attention == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+        }
+        .pickerStyle(.inline).help("Filter by what the applications need from you")
+    }
+
+    private func table(_ drafts: [Draft]) -> some View {
+        Table(drafts, selection: $selection, sortOrder: $order) {
             TableColumn("") { draft in
                 if draft.progress == .toApprove {
                     Toggle("Include \(draft.title) at \(draft.company)", isOn: isIncluded(draft)).toggleStyle(.checkbox).labelsHidden()
                 }
             }
             .width(24)
-            TableColumn("Job") { CompanyAndTitle(company: $0.company, title: $0.title) }.width(min: 160, ideal: max(200, (width - 520) / 2))
-            TableColumn("Progress") { draft in if let progress = draft.progress { ProgressLabel(progress: progress) } }
-                .width(min: 100, ideal: 110, max: 160)
-            TableColumn("Left to Do") { Text($0.leftToDo).lineLimit(2).help($0.leftToDo) }.width(min: 120, ideal: max(160, (width - 520) / 2))
-            if width > 860 { TableColumn("Fit") { FitTrack(fit: $0.fit) }.width(90) }
+            TableColumn("Job", value: \.company) { CompanyAndTitle(company: $0.company, title: $0.title) }
+                .width(min: 160, ideal: max(200, (width - 570) / 2))
+            TableColumn("Progress", value: \.standing) { draft in
+                if let progress = draft.progress { ProgressLabel(progress: progress, attention: draft.attention) }
+            }
+            .width(min: 100, ideal: 160, max: 200)
+            TableColumn("Left to Do") { Text($0.leftToDo).lineLimit(2).help($0.leftToDo) }.width(min: 120, ideal: max(160, (width - 570) / 2))
+            if width > 860 { TableColumn("Fit", value: \.fit) { FitTrack(fit: $0.fit) }.width(90) }
             TableColumn("") { draft in
                 HStack(spacing: 14) {
                     if let file = draft.resume { ResumeButton(store: store, name: "Resume", file: file) }

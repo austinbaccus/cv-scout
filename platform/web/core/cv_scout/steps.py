@@ -213,7 +213,13 @@ def _combine(old: list[dict], answers: list[dict], missing: list[dict]) -> tuple
 
 
 def save_draft(
-    job_id: int, form_url: str, answers: list[dict], missing: list[dict], blocker: str | None = None, note: str | None = None
+    job_id: int,
+    form_url: str,
+    answers: list[dict],
+    missing: list[dict],
+    blocker: str | None = None,
+    note: str | None = None,
+    blocker_kind: str | None = None,
 ) -> dict:
     """Keep a prepared application. With nothing missing and no blocker, it waits for the user's approval."""
     if _open_job(job_id)["progress"] in ("needs_resume", "making_resume", "resume_problem"):
@@ -222,6 +228,8 @@ def save_draft(
         form_url = clean_url(form_url)
     except ValueError as error:
         raise Invalid(str(error)) from error
+    if blocker_kind and not blocker:
+        raise Invalid("Say in blocker what is in the way")
     if not answers and not missing and not blocker:
         raise Invalid("Give the form's answers, or say what is missing or in the way")
     if hidden := links.hidden_repos("\n".join(a["answer"] for a in answers)):
@@ -237,10 +245,11 @@ def save_draft(
             raise Invalid("This application is being sent, or may have been. Leave it alone")
         answers, missing = _combine(old["answers"] if old else [], answers, missing)
         conn.execute(
-            "INSERT INTO drafts (job_id, form_url, answers, missing, blocker, note, state)"
-            " VALUES (%(job)s, %(url)s, %(answers)s, %(missing)s, %(blocker)s, %(note)s, %(state)s)"
+            "INSERT INTO drafts (job_id, form_url, answers, missing, blocker, blocker_kind, note, state)"
+            " VALUES (%(job)s, %(url)s, %(answers)s, %(missing)s, %(blocker)s, %(kind)s, %(note)s, %(state)s)"
             " ON CONFLICT (job_id) DO UPDATE SET form_url = excluded.form_url, answers = excluded.answers,"
-            " missing = excluded.missing, blocker = excluded.blocker, note = excluded.note, state = excluded.state,"
+            " missing = excluded.missing, blocker = excluded.blocker, blocker_kind = excluded.blocker_kind,"
+            " note = excluded.note, state = excluded.state,"
             " version = drafts.version + 1, approved_at = NULL, started_at = NULL, updated_at = now()",
             {
                 "job": job_id,
@@ -248,6 +257,7 @@ def save_draft(
                 "answers": Jsonb(answers),
                 "missing": Jsonb(missing),
                 "blocker": blocker or None,
+                "kind": blocker_kind,
                 "note": note or None,
                 "state": "needs_user" if missing or blocker else "ready",
             },
@@ -366,7 +376,7 @@ def start_submission(job_id: int) -> dict:
 
 
 def finish_submission(
-    job_id: int, result: str, note: str, missing: list[dict] | None = None, blocked: bool = False
+    job_id: int, result: str, note: str, missing: list[dict] | None = None, blocked: bool = False, blocker_kind: str | None = None
 ) -> dict:
     """What came of sending it. Only `sent` makes it an application, and `unknown` is never tried again by itself."""
     if result not in ("sent", "unknown", "not_sent"):
@@ -374,6 +384,7 @@ def finish_submission(
     if not note.strip():
         raise Invalid("Say what the site showed")
     missing = missing or []
+    blocked = blocked or blocker_kind is not None
     if (missing or blocked) and result != "not_sent":
         raise Invalid("Only an application that wasn't sent can have missing answers or a blocker")
     if get_draft(job_id)["state"] != "sending":
@@ -394,9 +405,9 @@ def finish_submission(
         else:
             state = "needs_user" if missing or blocked else "ready"
         conn.execute(
-            "UPDATE drafts SET state = %s, note = %s, missing = %s, blocker = %s, version = version + 1, updated_at = now()"
-            " WHERE job_id = %s",
-            (state, note.strip(), Jsonb(missing), note.strip() if blocked else None, job_id),
+            "UPDATE drafts SET state = %s, note = %s, missing = %s, blocker = %s, blocker_kind = %s,"
+            " version = version + 1, updated_at = now() WHERE job_id = %s",
+            (state, note.strip(), Jsonb(missing), note.strip() if blocked else None, blocker_kind, job_id),
         )
     return get_draft(job_id)
 

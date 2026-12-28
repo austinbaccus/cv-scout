@@ -43,8 +43,11 @@ private struct FileTable {
     /// How many migrations a file has when it has this table.
     let since: Int
 
-    init(_ name: String, since: Int = 0, _ columns: KeyValuePairs<String, ColumnKind>) {
-        (self.name, self.since) = (name, since)
+    /// How many it has when it has these columns, which came later.
+    let added: [String: Int]
+
+    init(_ name: String, since: Int = 0, added: [String: Int] = [:], _ columns: KeyValuePairs<String, ColumnKind>) {
+        (self.name, self.since, self.added) = (name, since, added)
         self.columns = columns.map { ($0.key, $0.value) }
     }
 
@@ -52,7 +55,7 @@ private struct FileTable {
     static let migrations = [
         "0001_init.sql", "0002_separate_finder.sql", "0003_profile.sql", "0004_agent_steps.sql", "0005_fit.sql", "0006_unrated.sql",
         "0007_source_kind.sql", "0008_many_companies.sql", "0009_saronic_site.sql", "0010_documents.sql", "0011_own_sources.sql",
-        "0012_answer_company.sql", "0013_decided_by_user.sql", "0014_resume_screenings.sql",
+        "0012_answer_company.sql", "0013_decided_by_user.sql", "0014_resume_screenings.sql", "0015_blocker_kind.sql",
     ]
     static let oldestMigrations = 12
 
@@ -99,10 +102,11 @@ private struct FileTable {
                 "overruled_at": .time, "created_at": .time,
             ]),
         FileTable(
-            "drafts",
+            "drafts", added: ["blocker_kind": 15],
             [
                 "job_id": .number, "form_url": .text, "answers": .json, "missing": .json, "blocker": .text, "state": .text,
                 "version": .number, "note": .text, "approved_at": .time, "started_at": .time, "updated_at": .time,
+                "blocker_kind": .text,
             ]),
         FileTable("saved_answers", ["id": .number, "job_id": .number, "question": .text, "answer": .text, "at": .time, "company": .text]),
         FileTable(
@@ -209,6 +213,7 @@ extension Store {
                     if let expected, expected != rows { throw PostgresText.Damaged(reason: "\(table.name) isn't complete") }
                 }
                 if try Int.fetchOne(db, sql: "SELECT count(*) FROM profile") != 1 { throw PostgresText.Damaged(reason: "there is no profile") }
+                try db.execute(sql: Schema.sortBlockers)
                 // An approval doesn't travel. In an old copy, the application may have been sent since, and the installation it came
                 // from may still send it.
                 try db.execute(sql: "UPDATE drafts SET state = 'ready', approved_at = NULL, version = version + 1 WHERE state = 'approved'")
@@ -250,7 +255,7 @@ extension Store {
 
     /// Returns how many rows there were.
     private func fill(_ db: Database, _ table: FileTable, from archive: Archive, about: About) throws -> Int {
-        let names = table.columns.map(\.name)
+        let names = table.columns.map(\.name).filter { table.added[$0, default: 0] <= about.migrations.count }
         guard let given = about.tables[table.name], Set(given) == Set(names), given.count == names.count,
             let entry = archive["tables/\(table.name)"]
         else { throw PostgresText.Damaged(reason: "the table \(table.name) is missing") }
