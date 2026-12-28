@@ -16,7 +16,7 @@ internal static class Ui
     public static TextBlock Text(string text, Brush? color = null, double size = 13, bool isBold = false) => new()
     {
         Text = text, FontFamily = Look.Mono, FontSize = size, LineHeight = Math.Round(size * 1.55), Foreground = color ?? Look.Ink,
-        FontWeight = isBold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.WrapWholeWords,
+        FontWeight = isBold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.WrapWholeWords, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
     };
 
     /// <summary>Text that stays on one line. What doesn't fit is in its tooltip.</summary>
@@ -24,6 +24,9 @@ internal static class Ui
     {
         var line = Text(text, color, size, isBold);
         (line.TextWrapping, line.TextTrimming, line.VerticalAlignment) = (TextWrapping.NoWrap, TextTrimming.CharacterEllipsis, VerticalAlignment.Center);
+        // A tall line keeps its text at the top, so the room goes around it instead. The font itself is 1.16 times its size high.
+        var room = Math.Max(0, (line.LineHeight - size * 1.16) / 2);
+        (line.LineHeight, line.Padding) = (0, new(0, room, 0, room));
         line.IsTextTrimmedChanged += (_, _) => line.Tip(line.IsTextTrimmed ? text : null);
         return line;
     }
@@ -46,7 +49,7 @@ internal static class Ui
     public static TextBlock Heading(string text, double size = 20)
     {
         var heading = Text(text, size: size);
-        (heading.FontFamily, heading.CharacterSpacing, heading.LineHeight) = (Look.Dots, 40, 0);
+        (heading.FontFamily, heading.CharacterSpacing, heading.LineHeight) = (Look.Dots, 40, Math.Round(size * 1.2));
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
         return heading;
     }

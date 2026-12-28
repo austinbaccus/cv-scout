@@ -33,7 +33,7 @@ internal sealed partial class DraftDialog : Dialog
         // As high as the window allows, and at least a few answers.
         body.MaxHeight = Math.Clamp(((FrameworkElement)App.Window.Content).ActualHeight - 360, 120, 520);
         layout.Only(Ui.Down(("auto", head.Inset(24)), ("auto", Ui.Rule()), ("auto", body), ("auto", Ui.Rule()),
-            ("auto", Ui.Column(12, Work.Problem, Work.Guard(Buttons())).Inset(16))));
+            ("auto", Ui.Column(12, Work.Problem, Work.Guard(Buttons())).Inset(24, 16, 24, 16))));
     }
 
     private StackPanel Body()

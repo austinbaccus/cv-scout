@@ -124,8 +124,8 @@ internal sealed partial class JobsPage : Grid, IHearsKeys
         yield return Column(JobSort.Company, "Company", width > 620 ? "120" : "108", job => Text(job.Company));
         if (width > 760) yield return Column(JobSort.Location, "Location", $"{(int)(width * 0.16)}", job => Text(job.Location));
         if (width > (isInterested ? 1060 : 900)) yield return Column(JobSort.Workplace, "Mode", "76", job => Text(job.WorkMode));
-        if (width > 620) yield return Column(JobSort.Pay, "Pay", "104", job => Text(job.Pay), isNumber: true);
-        if (width > (isInterested ? 960 : 700)) yield return Column(JobSort.Posted, "Posted", "96", job => Text(job.PostedAt?.Ago(app.Store.Now)), isNumber: true);
+        if (width > (isInterested ? 760 : 620)) yield return Column(JobSort.Pay, "Pay", "104", job => Text(job.Pay), isNumber: true);
+        if (width > (isInterested ? 960 : 820)) yield return Column(JobSort.Posted, "Posted", "96", job => Text(job.PostedAt?.Ago(app.Store.Now)), isNumber: true);
         // The job next to the list shows the fit too.
         if (width > 620 || !isInterested) yield return Column(JobSort.Fit, "Fit", "84", job => Marks.Fit(job.Fit, job.FitReason));
         if (isInterested) yield return Column(JobSort.Progress, "Progress", "108", job => job.Progress is { } progress ? Marks.Progress(progress) : new Border());
