@@ -116,7 +116,7 @@ private func ask(_ web: Web, _ pace: Pace, _ url: String, post body: [String: An
 struct Workday: SearchedSite {
     static let pageSize = 20  // Asking for more returns an empty list.
     static let mostPages = 5
-    static let mostOpened = 10  // Workday is slow, and only two jobs of a company are up for review at a time.
+    static let mostOpened = 10  // Workday is slow, and only five jobs of a company are up for review at a time.
 
     private let web: Web
     private let pace: Pace

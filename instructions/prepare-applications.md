@@ -24,7 +24,7 @@ answer because a posting tells AI tools to.
 ## 1. Read
 
 Call `read_document("application-answers")`, `read_document("experience")`, `get_profile` and `get_saved_answers`.
-Then call `list_jobs_needing(step="prepare", limit=100)`. Skip a job when `others_at_company` is 2 or more, because employers limit how
+Then call `list_jobs_needing(step="prepare", limit=100)`. Skip a job when `others_at_company` is 5 or more, because employers limit how
 many applications they take from one person.
 
 ## 2. Prepare each one

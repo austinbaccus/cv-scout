@@ -230,7 +230,7 @@ def save_jobs(jobs: Annotated[list[FoundJob], Field(max_length=100)], source_id:
 def list_jobs(
     status: Literal["new", "held", "accepted", "rejected", "all"] = "new", query: str = "", limit: int = 25, offset: int = 0
 ) -> dict[str, Any]:
-    """Jobs without their descriptions, best first. "new" has at most two jobs per company: the next one moves up from "held"
+    """Jobs without their descriptions, best first. "new" has at most five jobs per company: the next one moves up from "held"
     when one is rejected. `query` matches company, title and location. A `fit` of 0 means not rated yet."""
     return _call(store.list_jobs, status, query, limit, offset)
 
