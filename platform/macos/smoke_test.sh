@@ -269,8 +269,6 @@ look_closer() {
   press 320 240 2; picture dialog-application; escape
   go Jobs
   circle to_approve; picture jobs-to-approve
-  circle resume_needs_work; picture jobs-resume-needs-work
-  press_part 'name of part is "Show Details"'; picture jobs-screening-details
   # A window can't be larger than the screen, so the screen takes its largest size first.
   swift -e 'import CoreGraphics
 let modes = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as! [CGDisplayMode]
@@ -296,6 +294,9 @@ END
   go Jobs
   circle rated
   picture wide-jobs-open
+  circle resume_needs_work
+  press_part 'value of attribute "AXIdentifier" of part is "screening-details"'
+  picture wide-jobs-screening
 }
 look_closer || echo "Some pictures are missing"
 go Stats

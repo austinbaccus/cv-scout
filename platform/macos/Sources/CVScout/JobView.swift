@@ -193,6 +193,8 @@ private struct Steps: View {
                 }
                 if !screening.requirements.isEmpty {
                     Button(showsRequirements ? "Hide Details" : "Show Details") { showsRequirements.toggle() }
+                        // The smoke test finds it by this.
+                        .accessibilityIdentifier("screening-details")
                 }
             }
             if showsRequirements { details(screening) }
