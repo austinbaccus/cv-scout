@@ -15,14 +15,13 @@ cp -R ../../shared/fonts "$app/Contents/Resources/Fonts"
 cp ../../shared/companies.csv ../../shared/mcp.json "$app/Contents/Resources/"
 cp ../../docs/*.md "$app/Contents/Resources/docs/"
 
-icons=dist/icon.iconset
-mkdir "$icons"
-for size in 16 32 128 256 512; do
-  sips -z $size $size ../../shared/icon.png --out "$icons/icon_${size}x${size}.png" >/dev/null
-  sips -z $((size * 2)) $((size * 2)) ../../shared/icon.png --out "$icons/icon_${size}x${size}@2x.png" >/dev/null
+# Makes Assets.car with the layers for macOS 26 and newer, and icon.icns for older ones.
+xcrun actool ../../shared/icon.icon --compile "$app/Contents/Resources" --app-icon icon --platform macosx --target-device mac \
+  --minimum-deployment-target 15.0 --output-partial-info-plist dist/icon.plist --output-format human-readable-text --warnings --errors
+rm dist/icon.plist
+for made in Assets.car icon.icns; do
+  [ -f "$app/Contents/Resources/$made" ] || { echo "actool didn't make $made"; exit 1; }
 done
-iconutil -c icns "$icons" -o "$app/Contents/Resources/icon.icns"
-rm -r "$icons"
 
 # Its identifier is not the portable version's, so both can be installed. The settings are kept under it, so it stays.
 cat > "$app/Contents/Info.plist" <<END
@@ -33,6 +32,7 @@ cat > "$app/Contents/Info.plist" <<END
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>CVScout</string>
   <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundleIconName</key><string>icon</string>
   <key>CFBundleIdentifier</key><string>com.austinbaccus.cv-scout-mac</string>
   <key>CFBundleName</key><string>CV Scout</string>
   <key>CFBundlePackageType</key><string>APPL</string>
