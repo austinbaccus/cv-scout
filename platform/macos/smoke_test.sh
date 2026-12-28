@@ -164,7 +164,7 @@ circle found
 turns "After opening the list again" e 2
 press 280 429 1
 turns "After a click on a job" e 3
-press 850 660 1
+press 850 684 1
 turns "After a click beside the job's description" q 2
 # Text that can be selected, as the description is, which is further down.
 press_part 'value of part contains "   From "'
