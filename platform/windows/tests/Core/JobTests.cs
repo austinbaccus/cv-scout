@@ -185,7 +185,7 @@ public sealed class JobTests : IDisposable
     [Fact]
     public async Task EveryJobIsInOneCircle()
     {
-        JobStage[] Circles(int n) => [.. Enum.GetValues<JobStage>().Where(stage => stage != JobStage.Prepared && app.Queue(new JobQuery(JobList.All) { Stage = stage }).Contains(n))];
+        JobStage[] Circles(int n) => [.. Enum.GetValues<JobStage>().Where(stage => app.Queue(new JobQuery(JobList.All) { Stage = stage }).Contains(n))];
         void In(JobStage stage, int n = 1) => Assert.Equal([stage], Circles(n));
         string Counts()
         {
@@ -215,7 +215,7 @@ public sealed class JobTests : IDisposable
         In(JobStage.ToApprove);
         Store.Approve([new(draft)]);
         In(JobStage.Approved);
-        Assert.Equal("Found 2, NotInterested 1, Prepared 1, Approved 1", Counts());
+        Assert.Equal("Found 2, NotInterested 1, Approved 1", Counts());
         // Sending it stopped halfway, so the user has to check.
         Store.StartSubmission(job);
         In(JobStage.Approved);

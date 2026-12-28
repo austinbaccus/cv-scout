@@ -88,14 +88,11 @@ public static class Wording
 
     extension(JobStage stage)
     {
-        /// <summary>The circles that make up this one.</summary>
-        public Items<JobStage> Parts => stage == JobStage.Prepared ? [JobStage.NeedsAttention, JobStage.ToApprove, JobStage.Approved] : [stage];
-
         /// <summary>Whether the user can still be deciding about these jobs, so they can be to review, held or interesting.</summary>
         public bool IsBeforeResume => stage is JobStage.Found or JobStage.Rated or JobStage.BadFit;
 
         /// <summary>Whether these jobs are still on their way to being sent.</summary>
-        public bool IsUnderway => stage.IsBeforeResume || stage == JobStage.ResumeMade || JobStage.Prepared.Parts.Contains(stage) || stage == JobStage.Prepared;
+        public bool IsUnderway => stage.IsBeforeResume || stage is JobStage.ResumeMade or JobStage.ToApprove or JobStage.NeedsAttention or JobStage.Approved;
 
         public string Label => stage switch
         {
@@ -104,9 +101,8 @@ public static class Wording
             JobStage.Rated => "Rated",
             JobStage.BadFit => "Bad fit",
             JobStage.ResumeMade => "Resume made",
-            JobStage.Prepared => "Application prepared",
             JobStage.NeedsAttention => "Needs attention",
-            JobStage.ToApprove => "Ready to approve",
+            JobStage.ToApprove => "Applications ready for approval",
             JobStage.Approved => "Approved",
             JobStage.Applied => "Applied",
             JobStage.NoInterview => "No interview",
@@ -133,7 +129,6 @@ public static class Wording
             JobStage.Rated => "A fit of 3 or higher, and no finished resume yet",
             JobStage.BadFit => "A fit of 1 or 2, and no finished resume",
             JobStage.ResumeMade => "Has a resume, and no application yet",
-            JobStage.Prepared => "Every application that is written and not sent yet",
             JobStage.NeedsAttention => "The application waits for an answer or a check from you",
             JobStage.ToApprove => "The application waits for your approval",
             JobStage.Approved => "You approved the application, and it isn’t sent yet",
@@ -152,7 +147,6 @@ public static class Wording
             JobStage.Rated => "No job with a fit of 3 or higher is waiting for a resume.",
             JobStage.BadFit => "No job has a fit of 1 or 2.",
             JobStage.ResumeMade => "No job with a resume is waiting for its application to be prepared.",
-            JobStage.Prepared => "No application is waiting to be sent.",
             JobStage.NeedsAttention => "No application needs anything from you.",
             JobStage.ToApprove => "No application is waiting for your approval.",
             JobStage.Approved => "No approved application is waiting to be sent.",

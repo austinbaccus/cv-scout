@@ -19,14 +19,17 @@ internal sealed partial class Pipeline : Grid
 
     private const double Gap = 5, Margins = 10, Thickness = 1.5, LetterWidth = 5.9;
 
-    /// <summary>The height of a name on two lines.</summary>
-    private const double NameHeight = 26;
+    /// <summary>
+    /// What fits between two circles: a name on three lines, or one on a line with a command on two. The names that are longer than that with
+    /// their command have no circle below them.
+    /// </summary>
+    private const double NameHeight = 40, LineHeight = 13;
 
     private static readonly (JobStage From, JobStage To)[] lines =
     [
         (JobStage.Found, JobStage.Rated), (JobStage.Found, JobStage.NotInterested), (JobStage.Rated, JobStage.ResumeMade), (JobStage.Rated, JobStage.BadFit),
-        (JobStage.ResumeMade, JobStage.Prepared), (JobStage.Prepared, JobStage.ToApprove), (JobStage.Prepared, JobStage.NeedsAttention),
-        (JobStage.ToApprove, JobStage.Approved), (JobStage.Approved, JobStage.Applied), (JobStage.Applied, JobStage.Interview),
+        (JobStage.ResumeMade, JobStage.ToApprove), (JobStage.ToApprove, JobStage.Approved), (JobStage.ToApprove, JobStage.NeedsAttention),
+        (JobStage.Approved, JobStage.Applied), (JobStage.Applied, JobStage.Interview),
         (JobStage.Applied, JobStage.NoInterview), (JobStage.Applied, JobStage.Withdrawn), (JobStage.Interview, JobStage.Offer), (JobStage.Interview, JobStage.NoOffer),
     ];
 
@@ -74,19 +77,18 @@ internal sealed partial class Pipeline : Grid
     /// <summary>Where the middle of each circle is: its column, and how far down it is. The jobs that nobody has found yet are in column 0.</summary>
     private IEnumerable<(JobStage Stage, int Column, double Down)> Places()
     {
-        var interview = HasWithdrawn ? 9 : 8;
+        var interview = HasWithdrawn ? 8 : 7;
         yield return (JobStage.Found, 1, Progress);
         yield return (JobStage.NotInterested, 2, DeadEnd);
         yield return (JobStage.Rated, 2, Progress);
         yield return (JobStage.BadFit, 3, DeadEnd);
         yield return (JobStage.ResumeMade, 3, Progress);
-        yield return (JobStage.Prepared, 4, Progress);
+        yield return (JobStage.ToApprove, 4, Progress);
         yield return (JobStage.NeedsAttention, 5, NeedsUser);
-        yield return (JobStage.ToApprove, 5, Progress);
-        yield return (JobStage.Approved, 6, Progress);
-        yield return (JobStage.Applied, 7, Progress);
-        yield return (JobStage.NoInterview, 8, DeadEnd);
-        if (HasWithdrawn) yield return (JobStage.Withdrawn, 9, DeadEnd);
+        yield return (JobStage.Approved, 5, Progress);
+        yield return (JobStage.Applied, 6, Progress);
+        yield return (JobStage.NoInterview, 7, DeadEnd);
+        if (HasWithdrawn) yield return (JobStage.Withdrawn, 8, DeadEnd);
         yield return (JobStage.Interview, interview, Progress);
         yield return (JobStage.NoOffer, interview + 1, DeadEnd);
         yield return (JobStage.Offer, interview + 1, Progress);
@@ -102,7 +104,7 @@ internal sealed partial class Pipeline : Grid
         // In a very large window the circles stay close enough to be seen as one picture.
         var width = Math.Min(ActualWidth - 2 * (Margins + 46), 1400);
         var height = Math.Min(ActualHeight, 620);
-        var column = width / (hadWithdrawn ? 10 : 9);
+        var column = width / (hadWithdrawn ? 9 : 8);
         // The largest that leaves room for the name between two circles of a column, and for a line between two columns.
         var name = Gap + NameHeight;
         var room = Apart * (height - name - 2 * Margins) - name - 2;
@@ -168,8 +170,9 @@ internal sealed partial class Pipeline : Grid
 
     private void Label(string name, string? command, bool isOpen, Point middle, double size, double column)
     {
-        // On two short lines at most, to fit under a circle.
-        var words = Small((name.Length > 9 ? Broken(name, ' ') : name).ToUpperInvariant(), isOpen ? Look.Ink : Look.Muted);
+        // On short lines, to fit under a circle.
+        var parts = name == JobStage.ToApprove.Label ? "Applications\nready for\napproval" : name.Length > 9 ? Broken(name, ' ') : name;
+        var words = Small(parts.ToUpperInvariant(), isOpen ? Look.Ink : Look.Muted);
         words.CharacterSpacing = 50;
         // The circle says it already.
         AutomationProperties.SetAccessibilityView(words, AccessibilityView.Raw);
@@ -180,17 +183,18 @@ internal sealed partial class Pipeline : Grid
             next.Tip($"Type {command} in Claude to move these jobs on");
         }
         var label = Ui.Column(3, words, next);
-        // The names of two columns can overlap a little in a small window, but nothing is cut off.
-        label.Width = column + 40;
-        Canvas.SetLeft(label, middle.X - label.Width / 2);
-        Canvas.SetTop(label, middle.Y + size / 2 + Gap);
-        picture.Children.Add(label);
+        // In a small window a line can pass right behind it, and two names can come close, but nothing is cut off.
+        (label.Background, label.HorizontalAlignment) = (Look.Page, HorizontalAlignment.Center);
+        var room = new Grid { Width = column + 40, Children = { label } };
+        Canvas.SetLeft(room, middle.X - room.Width / 2);
+        Canvas.SetTop(room, middle.Y + size / 2 + Gap);
+        picture.Children.Add(room);
     }
 
     private static TextBlock Small(string text, Brush color)
     {
         var small = Ui.Text(text, color, 10);
-        (small.TextAlignment, small.HorizontalAlignment, small.LineHeight) = (TextAlignment.Center, HorizontalAlignment.Center, NameHeight / 2);
+        (small.TextAlignment, small.HorizontalAlignment, small.LineHeight) = (TextAlignment.Center, HorizontalAlignment.Center, LineHeight);
         return small;
     }
 

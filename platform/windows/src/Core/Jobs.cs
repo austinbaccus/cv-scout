@@ -20,7 +20,7 @@ internal static class JobSql
         """;
 
     /// <summary>
-    /// The circle that a job is in, never one with parts. Until a resume is good enough, the job stays where its fit puts it. A fit of 2 still
+    /// The circle that a job is in. Until a resume is good enough, the job stays where its fit puts it. A fit of 2 still
     /// counts as bad: see docs/job-fit.md.
     /// </summary>
     public const string Stage = $"""
@@ -141,7 +141,7 @@ public sealed partial class Store
         Filter("j.fit >= $min_fit", "min_fit", query.MinFit);
         Filter("j.fit <= $max_fit", "max_fit", query.MaxFit);
         Filter($"{JobSql.Progress} = $progress", "progress", query.Progress?.Name());
-        if (query.Stage is { } stage) filters.Add($"{JobSql.Stage} IN ({string.Join(", ", stage.Parts.Select(part => $"'{part.Name()}'"))})");
+        Filter($"{JobSql.Stage} = $stage", "stage", query.Stage?.Name());
         foreach (var (i, word) in query.Search.ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Index())
             Filter($"instr(fold(concat_ws(' ', j.company, j.title, j.location)), $word{i}) > 0", $"word{i}", word);
 
@@ -160,7 +160,7 @@ public sealed partial class Store
     {
         var counts = db.All($"SELECT {JobSql.Stage} AS stage, count(*) AS n {JobSql.From} GROUP BY 1",
             row => (Stage: row.Choice<JobStage>("stage"), Count: row.Number("n")), Moments).ToDictionary(row => row.Stage, row => row.Count);
-        return new(Enum.GetValues<JobStage>().Select(stage => stage.Parts.Sum(part => counts.GetValueOrDefault(part))).ToItems());
+        return new(Enum.GetValues<JobStage>().Select(stage => counts.GetValueOrDefault(stage)).ToItems());
     }
 
     public Job Job(long id) => Database.Read(db => Job(db, id));

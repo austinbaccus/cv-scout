@@ -54,13 +54,10 @@ public sealed record FinderProgress(int Waiting, DateTimeOffset? LastReadAt, Ite
 
 public enum JobStatus { New, Accepted, Rejected }
 
-/// <summary>
-/// The circles on the Jobs page, in the order it happens. Every job is in exactly one of them, and those that are parts of
-/// <see cref="Prepared"/> are in there too.
-/// </summary>
+/// <summary>The circles on the Jobs page, in the order it happens. Every job is in exactly one of them.</summary>
 public enum JobStage
 {
-    Found, NotInterested, Rated, BadFit, ResumeMade, Prepared, NeedsAttention, ToApprove, Approved, Applied, NoInterview, Interview, NoOffer, Offer, Withdrawn,
+    Found, NotInterested, Rated, BadFit, ResumeMade, ToApprove, NeedsAttention, Approved, Applied, NoInterview, Interview, NoOffer, Offer, Withdrawn,
 }
 
 /// <summary>How many jobs are in each circle.</summary>

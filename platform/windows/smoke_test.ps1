@@ -162,7 +162,7 @@ try {
 
     Write-Host 'Lists, menus and dialogs open'
     Send-Keys '^1'
-    Press 'Application prepared, *'; Save-Picture jobs-prepared
+    Press 'Applications ready for approval, *'; Save-Picture jobs-to-approve
     Press 'Not interested, *'; Save-Picture jobs-not-interested
     Press 'Found, *'; Save-Picture jobs-found
     Press 'Which jobs: *'; Save-Picture menu; Send-Keys '{ESC}'
