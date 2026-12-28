@@ -40,8 +40,11 @@ private struct FileTable {
     let name: String
     let columns: [(name: String, kind: ColumnKind)]
 
-    init(_ name: String, _ columns: KeyValuePairs<String, ColumnKind>) {
-        self.name = name
+    /// How many migrations a file has when it has this table.
+    let since: Int
+
+    init(_ name: String, since: Int = 0, _ columns: KeyValuePairs<String, ColumnKind>) {
+        (self.name, self.since) = (name, since)
         self.columns = columns.map { ($0.key, $0.value) }
     }
 
@@ -49,7 +52,7 @@ private struct FileTable {
     static let migrations = [
         "0001_init.sql", "0002_separate_finder.sql", "0003_profile.sql", "0004_agent_steps.sql", "0005_fit.sql", "0006_unrated.sql",
         "0007_source_kind.sql", "0008_many_companies.sql", "0009_saronic_site.sql", "0010_documents.sql", "0011_own_sources.sql",
-        "0012_answer_company.sql", "0013_decided_by_user.sql",
+        "0012_answer_company.sql", "0013_decided_by_user.sql", "0014_resume_screenings.sql",
     ]
     static let oldestMigrations = 12
 
@@ -88,6 +91,12 @@ private struct FileTable {
             [
                 "id": .number, "job_id": .number, "content": .json, "state": .text, "problems": .list, "file": .text, "page_fill": .number,
                 "feedback": .text, "created_at": .time,
+            ]),
+        FileTable(
+            "resume_screenings", since: 14,
+            [
+                "id": .number, "resume_id": .number, "verdict": .text, "reasons": .list, "changes": .list, "requirements": .json,
+                "overruled_at": .time, "created_at": .time,
             ]),
         FileTable(
             "drafts",
@@ -194,7 +203,7 @@ extension Store {
                 // While nothing else can write, so whatever the steps hand in from now on is refused.
                 self.renewDataID()
                 for table in FileTable.all.reversed() { try db.execute(sql: "DELETE FROM \(table.name)") }
-                for table in FileTable.all {
+                for table in FileTable.all where table.since <= about.migrations.count {
                     let rows = try self.fill(db, table, from: archive, about: about)
                     let expected = ["jobs": about.jobs, "applications": about.applications, "sources": about.sources][table.name]
                     if let expected, expected != rows { throw PostgresText.Damaged(reason: "\(table.name) isn't complete") }

@@ -54,4 +54,18 @@ struct SharedCaseTests {
             #expect(LinkChecker.repositories(in: item.text) == item.repositories)
         }
     }
+
+    @Test func screenings() throws {
+        struct Cases: Decodable {
+            struct Item: Decodable { let verdicts: [Verdict?], overruled: Bool, progress: JobProgress, stage: JobStage }
+            let progress: [Item]
+        }
+        for item in try read("screenings.json", as: Cases.self).progress {
+            let app = try Installation()
+            let job = try app.accepted()
+            for verdict in item.verdicts { try app.makeResume(job, verdict) }
+            if item.overruled { try app.store.overruleScreening(job: job, resume: #require(try app.store.resume(forJob: job)).id) }
+            #expect(try app.progress(job) == item.progress && app.store.jobsPerStage() == [item.stage: 1], "\(item)")
+        }
+    }
 }
