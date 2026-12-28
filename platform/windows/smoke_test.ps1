@@ -171,6 +171,7 @@ try {
     Write-Host 'Lists, menus and dialogs open'
     Send-Keys '^1'
     Press 'Applications ready for approval, *'; Save-Picture jobs-to-approve
+    Press 'Needs attention, *'; Press 'What it needs: *'; Save-Picture jobs-needs-attention; Send-Keys '{ESC}'
     Press 'Resume needs work, *'; Save-Picture jobs-resume-needs-work
     Press 'Show the details'; Show-Bottom; Save-Picture jobs-screening-details
     Press 'Not interested, *'; Save-Picture jobs-not-interested
@@ -179,7 +180,7 @@ try {
     Press 'Add a job'; Save-Picture dialog-add-job; Send-Keys '{ESC}'
     Assert-Named 'Page 1 of *'
     Send-Keys '^3'
-    Press 'To send*'; Press 'Look'; Save-Picture dialog-application; Send-Keys '{ESC}'
+    Press 'To send*'; Press 'Sort by Progress*'; Save-Picture applications-sorted; Press 'Look'; Save-Picture dialog-application; Send-Keys '{ESC}'
     Press 'All *'; Save-Picture applications-all; Press 'Details'; Save-Picture dialog-details; Send-Keys '{ESC}'
     Send-Keys '^4'
     Press 'Edit'; Save-Picture dialog-source; Send-Keys '{ESC}'

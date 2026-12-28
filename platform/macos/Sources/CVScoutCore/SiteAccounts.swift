@@ -121,10 +121,11 @@ extension Store {
         try passwords.fill(besides: Set(String.fetchAll(db, sql: "SELECT password_name FROM site_accounts")))
     }
 
-    /// Applications that were left to the user only because the site wants an account, which agents can have there now.
+    /// Applications that were left to the user because the site wants an account, which agents can have there now.
     public func draftsForAccounts(_ db: Database) throws -> [Draft] {
         guard try agentsMayUseAccounts(db) else { return [] }
-        return try drafts(db).filter(\.needsOnlyAnAccount)
+        let locked = try Set(siteAccounts(db).filter { $0.state == .locked }.map(\.site))
+        return try drafts(db).filter { $0.needsOnlyAnAccount && !locked.contains(AccountSite.of($0.formUrl) ?? "") }
     }
 
     /// The user lets agents send these after all. They still have to be approved.
@@ -136,9 +137,13 @@ extension Store {
                 guard draft.version == item.version, draft.needsOnlyAnAccount else {
                     throw Problem.invalid("The application to \(draft.company) has changed. Look at it again first")
                 }
+                let locked = "SELECT 1 FROM site_accounts WHERE site = ? AND state = 'locked'"
+                if try Bool.fetchOne(db, sql: locked, arguments: [AccountSite.of(draft.formUrl)]) == true {
+                    throw Problem.invalid("The account at \(draft.company) needs you first. Look at it under Accounts")
+                }
                 try db.execute(
                     sql: """
-                        UPDATE drafts SET blocker = NULL, note = NULL, state = ?, version = version + 1, updated_at = ? WHERE job_id = ?
+                        UPDATE drafts SET blocker = NULL, blocker_kind = NULL, note = NULL, state = ?, version = version + 1, updated_at = ? WHERE job_id = ?
                         """, arguments: [draft.missing.isEmpty ? "ready" : "needs_user", self.now.micros, item.job])
             }
         }
@@ -208,10 +213,6 @@ extension Store {
 }
 
 extension Draft {
-    /// Whether the only thing in an agent's way is an account it can have. Agents say what is in the way in their own words.
-    public var needsOnlyAnAccount: Bool {
-        guard state == .needsUser, let blocker, AccountSite.of(formUrl) != nil else { return false }
-        let isAboutAccounts = blocker.contains(/\b(accounts?|log(ged|ging)?[ \-]?in|sign(ed|ing)?[ \-]?(in|up)|password)\b/.ignoresCase())
-        return isAboutAccounts && !blocker.contains(/captcha|text message|\bAI\b/.ignoresCase())
-    }
+    /// Whether the first thing in an agent's way is an account that it can have. Another blocker may still come after that.
+    public var needsOnlyAnAccount: Bool { state == .needsUser && blockerKind == .accountNeeded && AccountSite.of(formUrl) != nil }
 }

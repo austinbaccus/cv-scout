@@ -90,6 +90,7 @@ public sealed class FileTests : IDisposable
             INSERT INTO resume_screenings (resume_id, verdict, reasons, changes, requirements, overruled_at, created_at)
               SELECT id, 'improve', '["No \"Go\", or {any}"]', '["Show it"]', '[{"requirement":"Go","required":true,"shown":"no"}]', 5, 4 FROM resumes
             """));
+        Store.Database.Write(db => db.Run("UPDATE drafts SET state = 'needs_user', blocker = 'A login', blocker_kind = 'other'"));
         var before = app.Contents();
         Assert.Contains("resume_screenings: ", before);
         var file = Path.Combine(app.Folder, "out.cvscout");
@@ -116,6 +117,13 @@ public sealed class FileTests : IDisposable
         Store.ImportEverything(file);
         Assert.Equal(Decider.User, Store.Job(app.Id(1)).DecidedBy);
         Assert.Equal(AnswerSource.User, Store.Draft(app.Id(1)).Answers[^1].Source);
+    }
+
+    [Fact]
+    public void ABlockerFromAnOlderFileGetsItsKind()
+    {
+        Store.ImportEverything(Changed(portable, "tables/drafts", text => text.Replace("\\N\tapproved", "Asks for an account\tneeds_user")));
+        Assert.Equal(Attention.AccountNeeded, Store.Draft(app.Id(1)).BlockerKind);
     }
 
     [Fact]

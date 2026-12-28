@@ -161,6 +161,13 @@ internal sealed partial class Picker<T> : ContentControl
     }
 }
 
+/// <summary>Which of the applications that wait for the user to show, by what they need.</summary>
+internal static class AttentionFilter
+{
+    public static Picker<Attention?> Of(Attention? shown, Action<Attention?> changed) =>
+        new("What it needs", shown, [(null, "All needs"), .. Enum.GetValues<Attention>().Select(attention => ((Attention?)attention, attention.Label))], changed);
+}
+
 /// <summary>Lists to choose from, next to each other.</summary>
 internal sealed partial class Tabs<T> : StackPanel
 {

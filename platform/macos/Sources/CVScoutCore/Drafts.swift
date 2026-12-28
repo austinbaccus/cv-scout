@@ -5,7 +5,7 @@ import GRDB
 extension Store {
     private static let draftSQL = """
         SELECT d.*, j.company, j.title, j.location, j.workplace, j.pay_min, j.pay_max, j.url, j.closed_at, j.fit, r.file AS resume,
-          \(JobSQL.progress) AS progress
+          \(JobSQL.progress) AS progress, \(JobSQL.attention) AS attention
         \(JobSQL.from.replacing("LEFT JOIN drafts", with: "JOIN drafts"))
         """
 
@@ -53,9 +53,12 @@ extension Store {
     }
 
     /// Keep a prepared application. With nothing missing and no blocker, it waits for the user's approval.
+    ///
+    /// - Parameter blockerKind: Without it, the text of the blocker decides.
     @discardableResult
     public func saveDraft(
-        job jobID: Int64, formURL: String, answers: [FormAnswer], missing: [MissingAnswer] = [], blocker: String? = nil, note: String? = nil
+        job jobID: Int64, formURL: String, answers: [FormAnswer], missing: [MissingAnswer] = [], blocker: String? = nil,
+        blockerKind: Attention? = nil, note: String? = nil
     ) async throws -> Draft {
         @Sendable func checkReady(_ db: Database) throws {
             switch try self.openJob(db, jobID).progress {
@@ -68,6 +71,7 @@ extension Store {
         try await database.read(checkReady)
         let formURL = try WebAddress.clean(formURL)
         let blocker = blocker?.orNil
+        if blockerKind != nil, blocker == nil { throw Problem.invalid("Say in blocker what is in the way") }
         if answers.isEmpty, missing.isEmpty, blocker == nil {
             throw Problem.invalid("Give the form's answers, or say what is missing or in the way")
         }
@@ -84,16 +88,17 @@ extension Store {
             let (answers, missing) = Self.combine(old?.answers ?? [], answers, missing)
             try db.execute(
                 sql: """
-                    INSERT INTO drafts (job_id, form_url, answers, missing, blocker, note, state, updated_at)
-                      VALUES (:job, :url, :answers, :missing, :blocker, :note, :state, :now)
+                    INSERT INTO drafts (job_id, form_url, answers, missing, blocker, blocker_kind, note, state, updated_at)
+                      VALUES (:job, :url, :answers, :missing, :blocker, :kind, :note, :state, :now)
                       ON CONFLICT (job_id) DO UPDATE SET form_url = excluded.form_url, answers = excluded.answers,
-                      missing = excluded.missing, blocker = excluded.blocker, note = excluded.note, state = excluded.state,
-                      version = version + 1, approved_at = NULL, started_at = NULL, updated_at = excluded.updated_at
+                      missing = excluded.missing, blocker = excluded.blocker, blocker_kind = excluded.blocker_kind,
+                      note = excluded.note, state = excluded.state, version = version + 1, approved_at = NULL, started_at = NULL, updated_at = excluded.updated_at
                     """,
                 arguments: [
                     "job": jobID, "url": formURL, "answers": try Self.json(answers), "missing": try Self.json(missing), "blocker": blocker,
-                    "note": note?.orNil, "state": missing.isEmpty && blocker == nil ? "ready" : "needs_user", "now": self.now.micros,
+                    "kind": blockerKind?.rawValue, "note": note?.orNil, "state": missing.isEmpty && blocker == nil ? "ready" : "needs_user", "now": self.now.micros,
                 ])
+            try db.execute(sql: Schema.sortBlockers)
             return try self.draft(db, jobID)
         }
     }
@@ -207,10 +212,14 @@ extension Store {
     }
 
     /// What came of sending it. Only `.sent` makes it an application, and `.unknown` is never tried again by itself.
+    ///
+    /// - Parameter blockerKind: Without it, the note decides if it was blocked.
     @discardableResult
     public func finishSubmission(
-        job jobID: Int64, _ result: SubmissionResult, note: String, missing: [MissingAnswer] = [], blocked: Bool = false
+        job jobID: Int64, _ result: SubmissionResult, note: String, missing: [MissingAnswer] = [], blocked: Bool = false,
+        blockerKind: Attention? = nil
     ) throws -> Draft {
+        let blocked = blocked || blockerKind != nil
         guard let note = note.orNil else { throw Problem.invalid("Say what the site showed") }
         if result != .notSent, !missing.isEmpty || blocked {
             throw Problem.invalid("Only an application that wasn't sent can have missing answers or a blocker")
@@ -233,12 +242,15 @@ extension Store {
                 }
             try db.execute(
                 sql: """
-                    UPDATE drafts SET state = ?, note = ?, answers = ?, missing = ?, blocker = ?, version = version + 1, updated_at = ?
+                    UPDATE drafts SET state = ?, note = ?, answers = ?, missing = ?, blocker = ?, blocker_kind = ?,
+                      version = version + 1, updated_at = ?
                      WHERE job_id = ?
                     """,
                 arguments: [
-                    state.rawValue, note, try Self.json(answers), try Self.json(missing), blocked ? note : nil, self.now.micros, jobID,
+                    state.rawValue, note, try Self.json(answers), try Self.json(missing), blocked ? note : nil,
+                    blockerKind?.rawValue, self.now.micros, jobID,
                 ])
+            try db.execute(sql: Schema.sortBlockers)
             return try self.draft(db, jobID)
         }
     }

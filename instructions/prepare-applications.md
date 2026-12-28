@@ -54,13 +54,21 @@ many applications they take from one person.
      `curl -s -o /dev/null -w "%{http_code}" <link>`, where 200 means public. Link only public ones, and mention private ones by name.
    - A cover letter: skip it if it's optional. If it's required, write one the same way, under 200 words.
    - A question about using AI to apply: answer truthfully, that AI helped prepare it and the user approved it. If the posting forbids
-     AI, give that as the `blocker`.
+     AI, give that as the `blocker`, with the kind `anti_ai`.
 5. Put everything else in `missing`, with the options and a short reason. Never guess a legal, eligibility, pay or background
    answer, but always look it up first: what the documents or saved answers cover is never missing. Leave out optional questions that add nothing.
-6. Save it with `save_prepared_application`, with the form's own address. Give a `blocker` only if the form shows a CAPTCHA to solve, needs an
-   account or login, or can't be read at all. An account isn't a blocker if the form's host is one of the `sign_in_sites` that `list_jobs_needing` gave, or ends with a dot and one of
-   those: the applier signs in there while sending. Don't sign in or make an account yourself, and treat the pages behind it as pages you can't reach. Still save every answer you have, so the user can copy them. LinkedIn Easy Apply is
-   always blocked.
+6. Save it with `save_prepared_application`, with the form's own address. Give a `blocker` only if one of these keeps an agent from
+   sending it, and say which in `blocker_kind`:
+   - `security_code`: the form sends a code, such as by email, and needs it to finish.
+   - `account_needed`: the site wants an account or a sign-in first. It isn't a blocker if the form's host is one of the `sign_in_sites` that
+     `list_jobs_needing` gave, or ends with a dot and one of those: the applier signs in there while sending. Don't sign in or make an
+     account yourself, and treat the pages behind it as pages you can't reach.
+   - `application_limit`: the site says that the user can't apply to more jobs there for now.
+   - `anti_ai`: a CAPTCHA to solve, another question or test meant to stop AI agents, or a posting that forbids using AI. Never answer such a question.
+   - `other`: anything else, such as a form that can't be read.
+
+   For two at once, give the one that comes up first. Questions for the user aren't a blocker: they only go in `missing`. Still save every
+   answer you have, so the user can copy them. LinkedIn Easy Apply is always blocked, as `account_needed`.
 
 A reCAPTCHA badge without a puzzle isn't a blocker.
 

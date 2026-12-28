@@ -52,9 +52,6 @@ public static class AccountSite
 
 public sealed partial class Store
 {
-    private static readonly Regex aboutAccounts = Pattern.Loose(@"\b(accounts?|log(ged|ging)?[ \-]?in|sign(ed|ing)?[ \-]?(in|up)|password)\b");
-    private static readonly Regex aboutMore = Pattern.Loose(@"captcha|text message|\bAI\b");
-
     private SitePasswords Passwords => new(Folders.Passwords);
 
     // For the user
@@ -104,12 +101,14 @@ public sealed partial class Store
 
     private void FillPasswords(Db db) => Passwords.Fill(UsedPasswords(db));
 
-    /// <summary>Whether the only thing in an agent's way is an account it can have. Agents say what is in the way in their own words.</summary>
-    public static bool NeedsOnlyAnAccount(Draft draft) => draft is { State: Core.DraftState.NeedsUser, Blocker: { } blocker }
-        && AccountSite.Of(draft.FormUrl) is not null && aboutAccounts.IsMatch(blocker) && !aboutMore.IsMatch(blocker);
+    /// <summary>Whether the first thing in an agent's way is an account that it can have. Another blocker may still come after that.</summary>
+    public static bool NeedsOnlyAnAccount(Draft draft) =>
+        draft is { State: Core.DraftState.NeedsUser, BlockerKind: Attention.AccountNeeded } && AccountSite.Of(draft.FormUrl) is not null;
 
-    /// <summary>Applications that were left to the user only because the site wants an account, which agents can have there now.</summary>
-    public Items<Draft> DraftsForAccounts(Db db) => AgentsMayUseAccounts(db) ? Drafts(db).Where(NeedsOnlyAnAccount).ToItems() : [];
+    private static bool IsLocked(Db db, Draft draft) => AccountSite.Of(draft.FormUrl) is { } site && AccountOn(db, site)?.State == AccountState.Locked;
+
+    /// <summary>Applications that were left to the user because the site wants an account, which agents can have there now.</summary>
+    public Items<Draft> DraftsForAccounts(Db db) => AgentsMayUseAccounts(db) ? Drafts(db).Where(draft => NeedsOnlyAnAccount(draft) && !IsLocked(db, draft)).ToItems() : [];
 
     /// <summary>The user lets agents send these after all. They still have to be approved.</summary>
     public void LetAgentsSignIn(IReadOnlyCollection<ShownDraft> batch) => Database.Write(db =>
@@ -119,7 +118,8 @@ public sealed partial class Store
         {
             var draft = Shown(db, item, Core.DraftState.NeedsUser);
             if (!NeedsOnlyAnAccount(draft)) throw new Problem($"The application to {draft.Company} has changed. Look at it again first");
-            db.Run("UPDATE drafts SET blocker = NULL, note = NULL, state = $state, version = version + 1, updated_at = $now WHERE job_id = $job",
+            if (IsLocked(db, draft)) throw new Problem($"The account at {draft.Company} needs you first. Look at it under Accounts");
+            db.Run("UPDATE drafts SET blocker = NULL, blocker_kind = NULL, note = NULL, state = $state, version = version + 1, updated_at = $now WHERE job_id = $job",
                 ("state", DraftState(draft.Missing, null)), ("now", Now), ("job", item.Job));
         }
     });

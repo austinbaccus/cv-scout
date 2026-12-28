@@ -50,6 +50,6 @@ internal static class Marks
         return track;
     }
 
-    /// <summary>How far a job is. It's orange when nothing more happens until the user does something.</summary>
-    public static TextBlock Progress(JobProgress progress) => Ui.Line(progress.Label, progress.IsYours ? Look.BrandInk : Look.Muted);
+    /// <summary>How far a job is. It's orange when nothing more happens until the user does something, and says what that is when it's known.</summary>
+    public static TextBlock Progress(JobProgress progress, Attention? attention = null) => Ui.Line(attention?.Label ?? progress.Label, progress.IsYours ? Look.BrandInk : Look.Muted);
 }

@@ -154,7 +154,7 @@ public sealed class SiteAccountTests : IDisposable
         }
         var ready = await Blocked(1, "Workday needs an account before the form shows.");
         var asks = await Blocked(2, "You have to sign in first.", Form, Notice);
-        var captcha = await Blocked(3, "It needs an account, and signing up has a CAPTCHA.");
+        var captcha = await Blocked(3, "Signing up has a CAPTCHA.");
         await Blocked(4, "It needs an account.", "https://example.com/jobs");
         Items<Draft> Found() => Store.Database.Read(Store.DraftsForAccounts);
         Assert.Empty(Found());
@@ -162,10 +162,17 @@ public sealed class SiteAccountTests : IDisposable
 
         Store.LetAgentsUseAccounts(true);
         Assert.Equal([ready, asks], Found().Select(draft => draft.JobId).Order());
+        Store.Database.Write(db => db.Run("""
+            INSERT INTO site_accounts (site, company, email, password_name, state, created_at, used_at)
+              VALUES ('acme.wd5.myworkdayjobs.com', 'Acme', 'sam@example.com', 'CV_SCOUT_PASSWORD_x', 'locked', 0, 0)
+            """));
+        Assert.Empty(Found());
+        Expect.Refused("needs you first", () => Store.LetAgentsSignIn([new(Store.Draft(ready))]));
+        Store.UnlockAccount(Store.SiteAccounts()[0].Id);
         ShownDraft[] shown = [.. Found().Select(draft => new ShownDraft(draft))];
         Store.LetAgentsSignIn(shown);
         Assert.Equal((JobProgress.ToApprove, JobProgress.NeedsYou, JobProgress.NeedsYou), (app.Progress(ready), app.Progress(asks), app.Progress(captcha)));
-        Assert.Null(Store.Draft(asks).Blocker);
+        Assert.Equal((null, null), (Store.Draft(asks).Blocker, Store.Draft(asks).BlockerKind));
         Assert.Empty(Found());
         Expect.Refused("has changed", () => Store.LetAgentsSignIn(shown));
     }

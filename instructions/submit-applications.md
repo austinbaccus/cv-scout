@@ -59,7 +59,12 @@ Call `read_document("application-answers")`, `read_document("experience")`, `get
    Check again that no box for texts or other emails is ticked, because some forms add one at the end.
 5. If a required question is still without an answer after you looked it up, don't submit. Call `finish_submission` with `not_sent` and list
    only the questions you couldn't answer in `missing`.
-   For a CAPTCHA, an emailed code, or a login that "Sites that want an account" doesn't cover, use `not_sent` with `blocked`.
+   If something else keeps you from sending it, use `not_sent` with `blocked`, and say in `blocker_kind` what it is:
+   - `security_code`: the form sent a code, such as by email, and needs it to finish.
+   - `account_needed`: the site wants an account or a sign-in that "Sites that want an account" doesn't cover.
+   - `application_limit`: the site says that the user can't apply to more jobs there for now.
+   - `anti_ai`: a CAPTCHA, or another question or test meant to stop AI agents. Never answer one.
+   - `other`: anything else that only a person can do, such as a file that can't be attached.
 6. Submit, and wait for the site's confirmation.
 7. Call `finish_submission`:
    - `sent`: the site confirmed it. Quote the confirmation in `note`, and add each question you looked up with the answer you gave, so the user can see it.
@@ -77,7 +82,7 @@ run: what they approve later is for the next one.
 `list_jobs_needing` gives `sign_in_sites`. Only if the form's host is one of those, or ends with a dot and one of those, you may use an account there. If there are none, or the form is
 on another site, the account is a blocker, as in step 5. This also needs the `playwright` browser, because no other one can fill in the password.
 
-Apply without an account if the form offers that. Otherwise call `get_site_account` for the job. If it refuses, finish with `not_sent` and `blocked`, and give its reason.
+Apply without an account if the form offers that. Otherwise call `get_site_account` for the job. If it refuses, finish with `not_sent`, `blocked` and the kind `account_needed`, and give its reason.
 It gives you the email address, and in `password` a name that stands for the real password:
 
 - Type that name, exactly and alone, in the password fields, with `browser_type` or `browser_fill_form`. The browser puts the real password in its place.
@@ -94,13 +99,13 @@ Then go by `state`:
 - **`working`: sign in.**
 
 Call `save_site_account` right after each step: `waiting` when the site says it sent an email, `working` once you're signed in, and `locked` with what the site showed when it refuses the password or says that the
-account is locked. Try a password once, never twice, because sites lock accounts. After `locked`, finish with `not_sent` and `blocked`.
+account is locked. Try a password once, never twice, because sites lock accounts. After `locked`, finish with `not_sent`, `blocked` and the kind `account_needed`.
 
 To confirm the address, search the user's Gmail, if you have tools for that, for an email from the last hour that names this employer or comes from the site. Look for a minute or two. Read only that email.
 Open its link in the `playwright` browser only if the whole address starts with one of `confirmation_links`, and it is there because you signed up or asked for it in this run. This is the only link in an email you ever open.
-If it's older, have the site send a new one. Without Gmail or without the email, finish with `not_sent` and `blocked`, and say that the user has to open the link in the email.
+If it's older, have the site send a new one. Without Gmail or without the email, finish with `not_sent`, `blocked` and the kind `account_needed`, and say that the user has to open the link in the email.
 
-A CAPTCHA, a code sent by text, and a code that proves that a person is applying are the user's, also while signing up. Then finish with `not_sent` and `blocked`.
+A CAPTCHA, a code sent by text, and a code that proves that a person is applying are the user's, also while signing up. Then finish with `not_sent`, `blocked` and the kind that step 5 gives.
 
 Once you're signed in, go on with step 3 of the form. It may fill in what an earlier application there said, so compare every field with the approved answers.
 
@@ -134,4 +139,4 @@ it. When they say they did, call `record_application`.
 
 ## Report
 
-Say how many were sent, which need the user and why, and which have an unknown result that they have to check.
+Say how many were sent, which need the user and why, by kind, and which have an unknown result that they have to check.

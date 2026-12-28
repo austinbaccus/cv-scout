@@ -54,6 +54,14 @@ import Testing
         #expect(browser.current?.title == "Job 7")
     }
 
+    @Test mutating func theFilterForWhatTheUserHasToDoStaysInItsCircle() throws {
+        browser.open(.needsAttention)
+        browser.attention = .questions
+        #expect(browser.query.attention == .questions)
+        browser.open(.found)
+        #expect(browser.query.attention == nil)
+    }
+
     @Test mutating func theNextJobOpensAfterADecision() throws {
         browser.step(1)
         try decide(try #require(browser.current))

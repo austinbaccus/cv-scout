@@ -91,13 +91,14 @@ private struct StageJobs: View {
     }
 
     private var filter: some View {
-        let isOn = browser.list != .all || browser.remote != nil
+        let isOn = browser.list != .all || browser.remote != nil || browser.attention != nil
         return Menu {
             if stage.isBeforeResume {
                 Choices(
                     "Which Jobs", Binding { browser.list } set: { browser.narrow(to: $0) },
                     [(.all, "All"), (.new, "To Review"), (.held, "Held"), (.accepted, "Interested")])
             }
+            if stage == .needsAttention { AttentionFilter(shown: $browser.attention) }
             Choices("Remote", $browser.remote, [(nil, "Remote or Not"), (true, "Only Remote"), (false, "Not Remote")])
         } label: {
             Label("Filter", systemImage: isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
@@ -166,7 +167,7 @@ private struct StageJobs: View {
     @ViewBuilder private func table(_ width: CGFloat) -> some View {
         if let jobs = browser.jobs {
             if jobs.isEmpty {
-                let isFiltered = !browser.search.isEmpty || browser.remote != nil
+                let isFiltered = !browser.search.isEmpty || browser.remote != nil || browser.attention != nil
                 Nothing(isFiltered ? "No Results" : "No Jobs", isFiltered ? "magnifyingglass" : "briefcase", empty)
             } else {
                 rows(jobs, width)
@@ -191,9 +192,9 @@ private struct StageJobs: View {
             if width > 600 || !hasProgress { TableColumn("Fit", sortUsing: JobOrder(.fit, .reverse)) { FitTrack(fit: $0.fit, reason: $0.fitReason) }.width(min: 64, ideal: 68, max: 90) }
             if hasProgress {
                 TableColumn("Progress", sortUsing: JobOrder(.progress)) { job in
-                    if let progress = job.progress { ProgressLabel(progress: progress) }
+                    if let progress = job.progress { ProgressLabel(progress: progress, attention: job.attention) }
                 }
-                .width(min: 90, ideal: 116)
+                .width(min: 90, ideal: stage == .needsAttention ? 164 : 116)
             }
             TableColumn("") { buttons($0) }.width(84)
         }
@@ -251,7 +252,7 @@ private struct StageJobs: View {
     }
 
     private var empty: String {
-        if !browser.search.isEmpty || browser.remote != nil { return "No job matches that search and filter." }
+        if !browser.search.isEmpty || browser.remote != nil || browser.attention != nil { return "No job matches that search and filter." }
         return switch browser.list {
         case .new: "Nothing to review here."
         case .held: "Nothing is held back here. “To review” shows five jobs per company, and any others are held until it’s their turn."

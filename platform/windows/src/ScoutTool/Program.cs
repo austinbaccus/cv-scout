@@ -120,7 +120,7 @@ foreach (var (n, job) in jobs.TakeLast(8).Index())
     if (n >= 5) continue;
     store.SaveScreening(job.Id, resume.Id, Verdict.Interview, ["It shows everything the posting asks for."], requirements: shown);
     MissingAnswer[] missing = n == 0 ? [new("When can you start?", Options: ["Now", "In two weeks"], Why: "Only you know this")] : [];
-    var draft = await store.SaveDraft(job.Id, $"{job.Url}/apply", answers, missing, n == 1 ? "The form has a captcha." : null);
+    var draft = await store.SaveDraft(job.Id, $"{job.Url}/apply", answers, missing, n == 1 ? "The form has a captcha." : null, n == 1 ? Attention.AntiAi : null);
     if (n == 4) store.Approve([new(draft)]);
 }
 Console.WriteLine($"Filled {folder}");

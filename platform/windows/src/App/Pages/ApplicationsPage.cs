@@ -166,35 +166,61 @@ internal sealed partial class ToSend : Grid
     private readonly TextBlock approveName = Ui.Label("");
     private readonly Button approve;
     private readonly HashSet<long> skipped = [];
-    private Items<Draft> drafts = [];
+    private Items<Draft> found = [], drafts = [];
+    private bool isSearching;
+    private Attention? attention;
+
+    /// <summary>Without a column, the best matches come first.</summary>
+    private (string? By, bool IsDescending) order;
 
     public ToSend(AppModel app)
     {
         (this.app, work) = (app, new(app));
         table = new("Applications to send", draft => draft.JobId, draft => $"{draft.Title} at {draft.Company}", 48)
         {
-            Opened = Open, Menu = draft => ContextMenu.Of(("Look…", () => Open(draft)), ("Open form", () => Ui.OpenPage(draft.FormUrl))),
+            Opened = Open, Sorted = SortBy, Menu = draft => ContextMenu.Of(("Look…", () => Open(draft)), ("Open form", () => Ui.OpenPage(draft.FormUrl))),
         };
         approve = Ui.Button("Approve", Approve, Ui.Kind.Primary);
         approveName = (TextBlock)approve.Content;
         work.Changed += ShowButton;
-        Children.Add(Ui.Down(("auto", Ui.Across(16, ("*", text), ("auto", approve)).Inset(0, 0, 0, 16)), ("auto", work.Problem), ("*", table)));
+        var filter = AttentionFilter.Of(null, chosen => { attention = chosen; Show(); });
+        Children.Add(Ui.Down(("auto", Ui.Across(16, ("*", text), ("auto", filter), ("auto", approve)).Inset(0, 0, 0, 16)), ("auto", work.Problem), ("*", table)));
     }
 
     private Items<Draft> Chosen => drafts.Where(draft => draft.Progress == JobProgress.ToApprove && !skipped.Contains(draft.JobId)).ToItems();
 
-    public void Show(Items<Draft> shown, bool isSearching)
+    public void Show(Items<Draft> found, bool isSearching)
     {
-        drafts = shown;
-        text.Text = drafts.Count > 0
+        (this.found, this.isSearching) = (found, isSearching);
+        Show();
+    }
+
+    private void Show()
+    {
+        var shown = found.Where(draft => attention is null || draft.Attention == attention);
+        IComparable By(Draft draft) => order.By switch { "Job" => draft.Company.ToLowerInvariant(), "Fit" => draft.Fit, _ => draft.Standing };
+        drafts = (order.By is null ? shown : order.IsDescending ? shown.OrderByDescending(By) : shown.OrderBy(By)).ToItems();
+        text.Text = attention is not null
+            ? drafts.Count > 0 ? "The filter hides everything else that’s waiting to be sent." : "No application matches that search and filter."
+            : drafts.Count > 0
             ? drafts.Any(draft => draft.Progress == JobProgress.ToApprove)
                 ? "Look through these and untick any you don’t want. An agent sends the approved ones on its next run."
                 : "Nothing is waiting for your approval right now."
             : isSearching ? "Nothing matches that search."
             : "Nothing is waiting to be sent. Applications an agent has prepared show up here for your approval.";
+        table.ShowSort(order.By, order.IsDescending);
         table.Show(drafts.Count > 0);
         table.Show(drafts);
         ShowButton();
+    }
+
+    /// <summary>A third time on the same column goes back to the best matches first. Fit starts from the best.</summary>
+    private void SortBy(object column)
+    {
+        var by = (string)column;
+        var startsDown = by == "Fit";
+        order = by != order.By ? (by, startsDown) : order.IsDescending == startsDown ? (by, !startsDown) : (null, false);
+        Show();
     }
 
     private void ShowButton()
@@ -210,10 +236,10 @@ internal sealed partial class ToSend : Grid
     private IEnumerable<Column<Draft>> Columns(double width)
     {
         yield return new("", "24", draft => draft.Progress == JobProgress.ToApprove ? Include(draft) : new Border());
-        yield return new("Job", "*", draft => ApplicationsPage.CompanyAndTitle(draft.Company, draft.Title));
-        yield return new("Progress", "110", draft => draft.Progress is { } progress ? Marks.Progress(progress) : new Border());
+        yield return new("Job", "*", draft => ApplicationsPage.CompanyAndTitle(draft.Company, draft.Title)) { Sort = "Job" };
+        yield return new("Progress", "168", draft => draft.Progress is { } progress ? Marks.Progress(progress, draft.Attention) : new Border()) { Sort = "Progress" };
         yield return new("Left to do", "*", draft => Ui.Line(draft.LeftToDo));
-        if (width > 860) yield return new("Fit", "84", draft => Marks.Fit(draft.Fit));
+        if (width > 860) yield return new("Fit", "84", draft => Marks.Fit(draft.Fit)) { Sort = "Fit" };
         yield return new("", "140", draft =>
             Ui.Row(6, draft.Resume is { } file ? JobView.OpenResume(app, "Resume", file) : null, Ui.Small("Look", () => Open(draft)))) { IsNumber = true };
     }

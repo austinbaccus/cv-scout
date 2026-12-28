@@ -130,7 +130,7 @@ struct SiteAccountTests {
         }
         let ready = try await blocked(1, "Workday needs an account before the form shows.")
         let asks = try await blocked(2, "You have to sign in first.", missing: [notice])
-        let captcha = try await blocked(3, "It needs an account, and signing up has a CAPTCHA.")
+        let captcha = try await blocked(3, "Signing up has a CAPTCHA.")
         _ = try await blocked(4, "It needs an account.", "https://example.com/jobs")
         func found() throws -> [Draft] { try store.database.read(store.draftsForAccounts) }
         #expect(try found().isEmpty)
@@ -138,10 +138,17 @@ struct SiteAccountTests {
 
         try store.letAgentsUseAccounts(true)
         #expect(try Set(found().map(\.jobId)) == [ready, asks])
+        try await store.database.write { try $0.execute(sql: """
+            INSERT INTO site_accounts (site, company, email, password_name, state, created_at, used_at)
+              VALUES ('acme.wd5.myworkdayjobs.com', 'Acme', 'sam@example.com', 'CV_SCOUT_PASSWORD_x', 'locked', 0, 0)
+            """) }
+        #expect(try found().isEmpty)
+        await expectRefused("needs you first") { try store.letAgentsSignIn([.init(try store.draft(forJob: ready))]) }
+        try store.unlockAccount(try #require(try store.siteAccounts().first).id)
         let shown = try found().map(Store.Shown.init)
         try store.letAgentsSignIn(shown)
         #expect(try app.progress(ready) == .toApprove && app.progress(asks) == .needsYou && app.progress(captcha) == .needsYou)
-        #expect(try store.draft(forJob: asks).blocker == nil && found().isEmpty)
+        #expect(try store.draft(forJob: asks).blocker == nil && store.draft(forJob: asks).blockerKind == nil && found().isEmpty)
         await expectRefused("has changed") { try store.letAgentsSignIn(shown) }
     }
 }

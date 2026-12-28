@@ -26,7 +26,7 @@ internal sealed partial class DraftDialog : Dialog
     {
         (Work.Problem.Parent as Panel)?.Children.Remove(Work.Problem);
         var head = Ui.Column(14, Ui.Heading(draft.Company), Ui.Text(draft.Title),
-            Ui.Row(16, draft.Progress is { } progress ? Marks.Progress(progress) : null, JobView.Facts(draft.Place, draft.Pay)),
+            Ui.Row(16, draft.Progress is { } progress ? Marks.Progress(progress, draft.Attention) : null, JobView.Facts(draft.Place, draft.Pay)),
             Ui.Row(8, draft.Resume is { } file ? JobView.OpenResume(App, "Open resume", file) : null, Ui.Outside("Open form", draft.FormUrl),
                 Ui.Outside("View posting", draft.Url)));
         var body = Ui.Scrolling(Body().Inset(24));

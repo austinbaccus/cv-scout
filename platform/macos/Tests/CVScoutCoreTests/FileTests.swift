@@ -71,6 +71,7 @@ struct FileTests {
             INSERT INTO resume_screenings (resume_id, verdict, reasons, changes, requirements, overruled_at, created_at)
               SELECT id, 'improve', '["No \\"Go\\", or {any}"]', '["Show it"]', '[{"requirement":"Go","required":true,"shown":"no"}]', 5, 4 FROM resumes
             """)
+        try app.sql("UPDATE drafts SET state = 'needs_user', blocker = 'A login', blocker_kind = 'other'")
         let before = try app.contents()
         #expect(before["resume_screenings"]?.count == 1)
         let file = app.folder.appending(path: "out.cvscout")
@@ -93,6 +94,14 @@ struct FileTests {
         try store.importEverything(from: file)
         #expect(try store.job(app.id(1)).decidedBy == .user)
         #expect(try store.draft(forJob: app.id(1)).answers.last?.source == .user)
+    }
+
+    @Test func aBlockerFromAnOlderFileGetsItsKind() throws {
+        let file = try changed(portable, "tables/drafts") {
+            Data(String(decoding: $0, as: UTF8.self).replacing("\\N\tapproved", with: "Asks for an account\tneeds_user").utf8)
+        }
+        try store.importEverything(from: file)
+        #expect(try store.draft(forJob: app.id(1)).blockerKind == .accountNeeded)
     }
 
     @Test func aBadFileChangesNothing() async throws {

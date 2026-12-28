@@ -53,6 +53,19 @@ public class SharedCaseTests
     public void RepositoriesAreFound() => Assert.All(
         Expect.Cases<Repositories>("repositories.json").Found, item => Assert.Equal(item.Repositories, LinkChecker.Repositories(item.Text)));
 
+    private sealed record BlockerCase(string Blocker, Attention Kind);
+    private sealed record Blockers(BlockerCase[] Kind);
+
+    [Fact]
+    public async Task BlockersAreSortedByTheirText()
+    {
+        using var app = new Installation();
+        var job = app.Accepted();
+        app.MakeResume(job);
+        foreach (var item in Expect.Cases<Blockers>("blockers.json").Kind)
+            Assert.Equal((item.Blocker, item.Kind), (item.Blocker, (await app.Store.SaveDraft(job, "https://a.com", [], blocker: item.Blocker)).Attention));
+    }
+
     private sealed record ScreeningCase(Verdict?[] Verdicts, bool Overruled, JobProgress Progress, JobStage Stage);
     private sealed record Screenings(ScreeningCase[] Progress);
 

@@ -6,7 +6,8 @@ import json
 
 import pytest
 
-from cv_scout import config, links, store
+from cv_scout import config, db, links, store
+from cv_scout.db import pool
 from cv_scout.mcp_server import mcp
 from cv_scout.postings import clean_url, kind_from_url, name_from_url
 
@@ -71,6 +72,20 @@ def test_a_file_from_every_app_can_be_imported(client, monkeypatch, tmp_path, fi
     assert (profile["notes"], profile["workplaces"]) == ("Line one\nLine\ttwo \\N", ["remote", "hybrid"])
     # New records get numbers that aren't taken.
     assert client.post("/api/sources", json={"url": "https://new.example.com"}).status_code == 201
+
+
+def test_blockers_from_before_there_were_kinds(client):
+    """The migration sorts them by their text. A file from an older version goes through it too."""
+    [sql] = [f.read_text() for f in db.migrations() if f.name == "0015_blocker_kind.sql"]
+    given = cases("blockers.json", "kind")
+    for n, case in enumerate(given):
+        job = client.post("/api/jobs", json={"url": f"https://a.com/{n}", "title": f"Cook {n}", "company": f"Diner {n}"}).json()["id"]
+        with pool.connection() as conn:
+            conn.execute("INSERT INTO drafts (job_id, form_url, blocker, state) VALUES (%s, 'https://a.com', %s, 'needs_user')", (job, case["blocker"]))
+    with pool.connection() as conn:
+        conn.execute("ALTER TABLE drafts DROP COLUMN blocker_kind")
+        conn.execute(sql)
+        assert conn.execute("SELECT blocker, blocker_kind AS kind FROM drafts ORDER BY job_id").fetchall() == given
 
 
 # The native apps also screen resumes and use accounts on job sites, so they have more tools, and say more about these.

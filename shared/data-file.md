@@ -43,6 +43,7 @@ The text format of PostgreSQL's [`COPY`](https://www.postgresql.org/docs/17/sql-
 | `0012_answer_company.sql` | The first version that could export |
 | `0013_decided_by_user.sql` | What a person decided is marked `user`. Before, it was another word, which is any that isn't known: in `decided_by` and `fit_by` of `jobs`, the `source` of each answer in `drafts`, and the `state` of `drafts`, where the word is now `needs_user` |
 | `0014_resume_screenings.sql` | The table `resume_screenings`. A file from before doesn't have it, and no resume in it was screened |
+| `0015_blocker_kind.sql` | The column `blocker_kind` of `drafts`: what kind of thing its `blocker` is. An importer finds it from the text of `blocker` where it's missing, by the rules in `cases/blockers.json` |
 
 ## Importing
 

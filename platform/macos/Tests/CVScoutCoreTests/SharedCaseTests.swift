@@ -63,6 +63,20 @@ struct SharedCaseTests {
         }
     }
 
+    @Test func blockers() async throws {
+        struct Cases: Decodable {
+            struct Item: Decodable { let blocker: String, kind: Attention }
+            let kind: [Item]
+        }
+        let app = try Installation()
+        let job = try app.accepted()
+        try app.makeResume(job)
+        for item in try read("blockers.json", as: Cases.self).kind {
+            let draft = try await app.store.saveDraft(job: job, formURL: "https://a.com", answers: [], blocker: item.blocker)
+            #expect(draft.attention == item.kind, "\(item.blocker)")
+        }
+    }
+
     @Test func screenings() throws {
         struct Cases: Decodable {
             struct Item: Decodable { let verdicts: [Verdict?], overruled: Bool, progress: JobProgress, stage: JobStage }

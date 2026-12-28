@@ -85,13 +85,23 @@ struct FitTrack: View {
 /// How far a job is. It's orange when nothing more happens until the user does something.
 struct ProgressLabel: View {
     let progress: JobProgress
+    /// Says what the user has to do, when it's known.
+    var attention: Attention?
 
     var body: some View {
+        let name = attention?.name ?? progress.name
         HStack(spacing: 6) {
             if progress.isYours { Circle().fill(RowColor(.orange)).frame(width: 7, height: 7).accessibilityHidden(true) }
-            Text(progress.name).foregroundStyle(progress.isYours ? .primary : .secondary).lineLimit(1)
+            Text(name).foregroundStyle(progress.isYours ? .primary : .secondary).lineLimit(1).help(name)
         }
     }
+}
+
+/// Which of the applications that wait for the user to show, by what they need.
+struct AttentionFilter: View {
+    @Binding var shown: Attention?
+
+    var body: some View { Choices("What It Needs", $shown, [(nil, "All")] + Attention.allCases.map { ($0, $0.name) }) }
 }
 
 /// Text of a few lines.

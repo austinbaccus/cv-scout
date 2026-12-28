@@ -26,14 +26,15 @@ internal sealed record AboutFile(
 
 /// <summary>The tables of the file. They're the portable version's, and each comes after those it refers to.</summary>
 /// <param name="Since">How many migrations a file has when it has this table.</param>
-internal sealed record FileTable(string Name, Column[] Columns, int Since = 0)
+/// <param name="Later">Columns that came later, and how many migrations a file has when it has them.</param>
+internal sealed record FileTable(string Name, Column[] Columns, int Since = 0, params (string Column, int Since)[] Later)
 {
     /// <summary>The migrations of the portable version's database. Export everything came with the 12th.</summary>
     public static readonly string[] Migrations =
     [
         "0001_init.sql", "0002_separate_finder.sql", "0003_profile.sql", "0004_agent_steps.sql", "0005_fit.sql", "0006_unrated.sql",
         "0007_source_kind.sql", "0008_many_companies.sql", "0009_saronic_site.sql", "0010_documents.sql", "0011_own_sources.sql",
-        "0012_answer_company.sql", "0013_decided_by_user.sql", "0014_resume_screenings.sql",
+        "0012_answer_company.sql", "0013_decided_by_user.sql", "0014_resume_screenings.sql", "0015_blocker_kind.sql",
     ];
     public const int OldestMigrations = 12;
 
@@ -82,8 +83,8 @@ internal sealed record FileTable(string Name, Column[] Columns, int Since = 0)
         new("drafts",
         [
             ("job_id", Number), ("form_url", Text), ("answers", Json), ("missing", Json), ("blocker", Text), ("state", Text), ("version", Number),
-            ("note", Text), ("approved_at", Time), ("started_at", Time), ("updated_at", Time),
-        ]),
+            ("note", Text), ("approved_at", Time), ("started_at", Time), ("updated_at", Time), ("blocker_kind", Text),
+        ], Later: ("blocker_kind", 15)),
         new("saved_answers", [("id", Number), ("job_id", Number), ("question", Text), ("answer", Text), ("at", Time), ("company", Text)]),
         new("candidates",
         [
@@ -182,6 +183,7 @@ public sealed partial class Store
                     if (expected != rows) throw new PostgresText.Damaged($"{table.Name} isn't complete");
                 }
                 if (db.Number("SELECT count(*) FROM profile") != 1) throw new PostgresText.Damaged("there is no profile");
+                db.Run(Schema.SortBlockers);
                 // An approval doesn't travel. In an old copy, the application may have been sent since, and the installation it came from
                 // may still send it.
                 db.Run("UPDATE drafts SET state = 'ready', approved_at = NULL, version = version + 1 WHERE state = 'approved'");
@@ -248,7 +250,8 @@ public sealed partial class Store
     private static int Fill(Db db, FileTable table, ZipArchive archive, AboutFile about)
     {
         var given = about.Tables.GetValueOrDefault(table.Name) ?? [];
-        if (!given.Order().SequenceEqual(table.Columns.Select(column => column.Name).Order()) || archive.GetEntry($"tables/{table.Name}") is not { } entry)
+        var expected = table.Columns.Select(column => column.Name).Except(table.Later.Where(later => later.Since > about.Migrations.Count).Select(later => later.Column));
+        if (!given.Order().SequenceEqual(expected.Order()) || archive.GetEntry($"tables/{table.Name}") is not { } entry)
             throw new PostgresText.Damaged($"the table {table.Name} is missing");
         var kinds = given.Select(name => table.Columns.First(column => column.Name == name).Kind).ToItems();
         var places = given.Index().ToDictionary(column => column.Item, column => column.Index);

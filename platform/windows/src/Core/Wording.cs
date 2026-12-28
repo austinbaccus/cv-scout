@@ -191,6 +191,20 @@ public static class Wording
         public bool IsYours => progress is JobProgress.DecideResume or JobProgress.NeedsYou or JobProgress.ToApprove or JobProgress.CheckSent;
     }
 
+    extension(Attention attention)
+    {
+        public string Label => attention switch
+        {
+            Attention.SecurityCode => "Security code",
+            Attention.AccountNeeded => "Account needed",
+            Attention.ApplicationLimit => "Too many applications",
+            Attention.Questions => "Questions to answer",
+            Attention.AntiAi => "Anti-AI challenge",
+            Attention.CheckSent => "Check if sent",
+            _ => "Other",
+        };
+    }
+
     extension(Outcome outcome)
     {
         public string Label => outcome switch
@@ -224,6 +238,9 @@ public static class Wording
 
     extension(Draft draft)
     {
+        /// <summary>For sorting, in the same order as the list of jobs: by progress, and those that need the same from the user together.</summary>
+        public int Standing => (int)(draft.Progress ?? JobProgress.Applied) * 10 + (int)(draft.Attention ?? 0);
+
         public string LeftToDo
         {
             get

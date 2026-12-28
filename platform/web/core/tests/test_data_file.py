@@ -123,13 +123,16 @@ def test_an_approval_does_not_travel(client, exported):
 
 def test_a_file_from_an_older_version_gets_the_later_migrations(client, exported):
     data, before = exported
-    # As if it was made before 0012, which added a column to saved_answers, and before 0014, which added resume_screenings.
+    # As if it was made before 0012, which added a column to saved_answers, before 0014, which added resume_screenings, and
+    # before 0015, which added a column to drafts.
     old = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("about.json"))
     names = [n for n in old["migrations"] if n < "0012"]
     tables = old["tables"] | {"saved_answers": [c for c in old["tables"]["saved_answers"] if c != "company"]}
+    tables["drafts"] = [c for c in tables["drafts"] if c != "blocker_kind"]
     data = changed(data, "about.json", about(migrations=names, tables=tables))
     before["resume_screenings"] = []
-    data = changed(data, "tables/saved_answers", lambda text: b"\t".join(text.rstrip(b"\n").split(b"\t")[:-1]) + b"\n")
+    for table in ("saved_answers", "drafts"):
+        data = changed(data, f"tables/{table}", lambda text: b"\t".join(text.rstrip(b"\n").split(b"\t")[:-1]) + b"\n")
     assert load(client, data).status_code == 204
     assert contents() == before
     with pool.connection() as conn:
