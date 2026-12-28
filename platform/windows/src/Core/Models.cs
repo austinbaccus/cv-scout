@@ -57,7 +57,8 @@ public enum JobStatus { New, Accepted, Rejected }
 /// <summary>The circles on the Jobs page, in the order it happens. Every job is in exactly one of them.</summary>
 public enum JobStage
 {
-    Found, NotInterested, Rated, BadFit, ResumeMade, ToApprove, NeedsAttention, Approved, Applied, NoInterview, Interview, NoOffer, Offer, Withdrawn,
+    Found, NotInterested, Rated, BadFit, ResumeMade, ResumeNeedsWork, Screened, ToApprove, NeedsAttention, Approved, Applied,
+    NoInterview, Interview, NoOffer, Offer, Withdrawn,
 }
 
 /// <summary>How many jobs are in each circle.</summary>
@@ -70,7 +71,17 @@ public sealed record StageCounts(Items<int> Numbers)
 public enum JobList { New, Held, Accepted, Rejected, All }
 
 /// <summary>Where an interesting job stands on its way to being sent, in the order it happens.</summary>
-public enum JobProgress { NeedsResume, MakingResume, ResumeProblem, ResumeReady, NeedsYou, ToApprove, Approved, Sending, CheckSent, Applied }
+public enum JobProgress
+{
+    NeedsResume, MakingResume, ResumeProblem, ToScreen,
+
+    /// <summary>It didn't pass the screening, and an agent can improve it.</summary>
+    NeedsRewrite,
+
+    /// <summary>It didn't pass the screening, and another version wouldn't help.</summary>
+    DecideResume,
+    ResumeReady, NeedsYou, ToApprove, Approved, Sending, CheckSent, Applied,
+}
 
 /// <summary>What a job, a prepared application and a sent one have in common.</summary>
 public interface IJobFacts
@@ -150,16 +161,43 @@ public sealed record SavedPosting(string Url, JobStatus Status, bool Open);
 public sealed record SaveCounts(int Added, int ToReview, int Updated, int Duplicates, int Closed, int Invalid, int Skipped);
 
 /// <summary>A step that an agent does.</summary>
-public enum AgentStep { Rate, Resume, Prepare, Submit }
+public enum AgentStep { Rate, Resume, Screen, Prepare, Submit }
 
 /// <summary>A job that's ready for a step. Employers cap how many applications they take from one person.</summary>
-public sealed record ReadyJob(Job Job, Items<string> ResumeProblems, string? ResumeFeedback, int OthersAtCompany);
+/// <param name="Screening">Why the last resume that was screened didn't pass. Only there when the job needs a new one.</param>
+public sealed record ReadyJob(Job Job, Items<string> ResumeProblems, string? ResumeFeedback, int OthersAtCompany, Screening? Screening);
 
 public enum ResumeState { Waiting, Ready, Failed, SentBack }
 
 /// <summary><paramref name="Content"/> is the JSON the agent wrote.</summary>
 public sealed record Resume(
     long Id, long JobId, string Content, ResumeState State, Items<string> Problems, string? File, int? PageFill, string? Feedback, DateTimeOffset CreatedAt);
+
+public enum Verdict
+{
+    Interview,
+
+    /// <summary>No interview, and a better resume could change that.</summary>
+    Improve,
+
+    /// <summary>No interview, because the user doesn't have something that the job requires.</summary>
+    Unqualified,
+}
+
+/// <summary>How well a resume shows a requirement.</summary>
+public enum Shown { Yes, Weakly, No }
+
+/// <summary>Something the posting asks for, and how well the resume shows it.</summary>
+/// <param name="Required">False for what is only nice to have.</param>
+/// <param name="Line">The words on the resume that show it.</param>
+public sealed record Requirement([property: JsonPropertyName("requirement")] string Name, Shown Shown, bool Required = true, string? Line = null);
+
+/// <summary>What an agent in the place of the employer's screening software said about one version of a resume.</summary>
+/// <param name="Changes">What would change the verdict.</param>
+/// <param name="OverruledAt">When the user chose to use the resume anyway.</param>
+public sealed record Screening(
+    long ResumeId, Verdict Verdict, Items<string> Reasons, Items<string> Changes, Items<Requirement> Requirements, DateTimeOffset? OverruledAt,
+    DateTimeOffset CreatedAt);
 
 public enum DraftState { NeedsUser, Ready, Approved, Sending, Unknown, Sent }
 

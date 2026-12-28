@@ -77,8 +77,13 @@ internal sealed class Tools
             },
 
             // The steps after a job is accepted
-            ["list_jobs_needing"] = request => Counted(store.JobsNeeding(request.Given.Get<AgentStep>("step"), request.Given.Get<int>("limit")), item =>
-                Record(item.Job).Without("description").With(Record(item).Without("job"))),
+            ["list_jobs_needing"] = request =>
+            {
+                var step = request.Given.Get<AgentStep>("step");
+                // Whoever screens a resume knows no more than an employer would.
+                return Counted(store.JobsNeeding(step, request.Given.Get<int>("limit")), item =>
+                    step == AgentStep.Screen ? Record(item.Job).Only("id", "company", "title") : Ready(item));
+            },
             ["rate_job"] = request => Record(store.Rate(request.Job, request.Given.Get<int>("fit"), Decider.Agent, request.Given.Get<string>("reason")))
                 .Only("id", "company", "title", "fit", "fit_reason"),
             ["save_resume"] = request => Status(store.SaveResume(request.Job, request.Given.JsonOf("resume")), request.Host),
@@ -88,6 +93,11 @@ internal sealed class Tools
                 return Status(resume, request.Host).With(new() { ["content"] = JsonNode.Parse(resume.Content) });
             },
             [ResumeFile] = _ => throw new Problem("This tool answers with a file"),
+            ["get_resume_to_screen"] = request => ResumeToScreen(request.Job),
+            ["save_screening"] = request => Record(store.SaveScreening(
+                    request.Job, request.Given.Get<long>("resume_id"), request.Given.Get<Verdict>("verdict"), request.Given.Get<Items<string>>("reasons"),
+                    request.Given.Get<Items<string>>("changes"), request.Given.Get<Items<Requirement>>("requirements")))
+                .Only("resume_id", "verdict"),
             ["get_saved_answers"] = _ => Record(store.SavedAnswers()),
             ["get_prepared_application"] = request => Prepared(store.Draft(request.Job), request.Host),
             ["start_submission"] = request => Prepared(store.StartSubmission(request.Job), request.Host),
@@ -117,7 +127,7 @@ internal sealed class Tools
             ["save_document"] = request => Saved(request, document => store.SaveDocument(document, request.Given.Get<string>("text"), request.Given.Get<string>("note"))),
             ["list_document_versions"] = request => Record(store.DocumentVersions(Personal(request))),
             ["list_resumes"] = _ => Record(store.ResumeFiles()),
-            ["read_resume"] = request => ResumeText(request.Given.Get<string>("name"), request.Host),
+            ["read_resume"] = request => FileText(request.Given.Get<string>("name"), request.Host),
         };
         // The one that takes a moment, because it looks up links.
         if (!answers.Keys.Append(PrepareTool).ToHashSet().SetEquals(catalog.Tools.Select(tool => tool.Name)))
@@ -186,6 +196,20 @@ internal sealed class Tools
     private static JsonObject Status(Resume resume, string host) =>
         Record(resume).Only("job_id", "state", "problems", "page_fill", "feedback", "file").With(new() { ["download"] = LinkTo(resume.File, host) });
 
+    private static JsonObject Ready(ReadyJob item) => Record(item.Job).Without("description").With(Record(item).Without("job")).With(new()
+    {
+        ["screening"] = item.Screening is { } screening ? Record(screening).Only("verdict", "reasons", "changes", "requirements") : null,
+    });
+
+    private JsonObject ResumeToScreen(long id)
+    {
+        var (job, resume) = Store.ResumeToScreen(id);
+        if (resume.File is not { } file || ResumeText.OfOnlyPage(File.ReadAllBytes(Store.ResumeFile(file)))?.OrNull() is not { } text)
+            throw new Problem("The text of this resume can't be read. Skip it, and tell the user to ask for another one in CV Scout");
+        return Record(job).Only("company", "title", "location", "workplace", "url", "description")
+            .With(new() { ["job_id"] = job.Id, ["resume_id"] = resume.Id, ["resume"] = text });
+    }
+
     private static JsonObject Prepared(Draft draft, string host) => Record(draft).With(new() { ["resume_download"] = LinkTo(draft.Resume, host) });
 
     private static string? LinkTo(string? file, string host) => file is null ? null : $"http://{host}{WebPages.ResumePath}{file}?download=true";
@@ -202,7 +226,7 @@ internal sealed class Tools
         };
     }
 
-    private string ResumeText(string name, string host)
+    private string FileText(string name, string host)
     {
         var file = Store.ResumeFile(name);
         return textFiles.Contains(Path.GetExtension(file).ToLowerInvariant()) ? File.ReadAllText(file) : $"Not a text file. Download it from {LinkTo(name, host)}";

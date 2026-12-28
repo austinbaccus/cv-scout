@@ -4,7 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="HarfBuzzSharp" />
-    <PackageReference Include="PdfPig" />
     <ProjectReference Include="../Core/CVScout.Core.csproj" />
     <Using Include="CVScout.Core" />
   </ItemGroup>

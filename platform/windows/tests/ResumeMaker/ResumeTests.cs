@@ -102,7 +102,7 @@ public class ResumeTests
             Assert.Equal(line[1], row.Min(text => text.X), tolerance: 1.5);
             Assert.Equal(line[2], row.Max(text => text.X + typesetter.Width(text.Runs, text.Size)), tolerance: 3);
         }
-        Assert.Null(Maker.UnreadablePart(Maker.TextOf(PdfFile.Write(layout, item.Page, typesetter)), item.Page));
+        Assert.Null(Maker.UnreadablePart(ResumeText.OfOnlyPage(PdfFile.Write(layout, item.Page, typesetter))!, item.Page));
     });
 
     [Theory]
@@ -167,7 +167,7 @@ public class ResumeTests
         Assert.Equal(1, await maker.MakeWaiting());
         Assert.Equal(0, await maker.MakeWaiting());
         var resume = installation.Store.ResumeFor(job)!;
-        return (resume, resume.File is { } file ? Maker.TextOf(File.ReadAllBytes(installation.Store.ResumeFile(file))) : "");
+        return (resume, resume.File is { } file ? ResumeText.OfOnlyPage(File.ReadAllBytes(installation.Store.ResumeFile(file)))! : "");
     }
 
     private static string Written(int lines, string group = "Languages")

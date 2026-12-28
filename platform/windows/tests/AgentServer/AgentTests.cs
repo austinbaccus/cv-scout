@@ -5,6 +5,9 @@ using System.Text.Json.Nodes;
 using CVScout.AgentServer;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
+using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Writer;
 using Server = CVScout.AgentServer.AgentServer;
 
 namespace CVScout.Tests.AgentServer;
@@ -13,7 +16,7 @@ namespace CVScout.Tests.AgentServer;
 public abstract class AgentTests : IDisposable
 {
     protected static readonly string catalog = Path.Combine(Installation.Repository, "shared", "mcp.json");
-    private readonly Installation installation = new(links: new(_ => Task.FromResult(200)));
+    private protected readonly Installation installation = new(links: new(_ => Task.FromResult(200)));
     protected Store Store => installation.Store;
     protected long Job { get; }
 
@@ -47,7 +50,7 @@ public sealed class ToolTests : AgentTests
     [Fact]
     public void ThereIsNoToolToApproveExportOrImport()
     {
-        Assert.Equal(36, tools.Catalog.Tools.Count);
+        Assert.Equal(38, tools.Catalog.Tools.Count);
         Assert.DoesNotContain(tools.Catalog.Tools, tool => tool.Name.Contains("approve") || tool.Name.Contains("port"));
         Assert.DoesNotContain("website", tools.Catalog.Instructions);
     }
@@ -71,6 +74,35 @@ public sealed class ToolTests : AgentTests
         Assert.Equal("applied", (string?)(await Call("finish_submission", new { job_id = Job, result = "sent", note = "Thanks!" }))["progress"]);
         var application = (await Call("list_applications"))["result"]![0]!;
         Assert.Equal(["at", "outcome", "stage"], application["events"]![0]!.AsObject().Select(field => field.Key).Order());
+    }
+
+    [Fact]
+    public async Task AResumeIsScreenedWithOnlyWhatAnEmployerHas()
+    {
+        installation.MakeResume(Job, null);
+        await Refused("can't be read", "get_resume_to_screen", new { job_id = Job });
+        var resume = Store.SaveResume(Job, "{}").Id;
+        var pdf = new PdfDocumentBuilder();
+        pdf.AddPage(PageSize.Letter).AddText("Sam Doe writes C", 12, new(50, 700), pdf.AddStandard14Font(Standard14Font.Helvetica));
+        Store.FinishResume(resume, pdf.Build(), 97);
+        Store.Rate(Job, 2, Decider.Agent, "Hard to get");
+
+        var waiting = Assert.Single((await Call("list_jobs_needing", new { step = "screen" }))["items"]!.AsArray())!.AsObject();
+        Assert.Equal(["company", "id", "title"], waiting.Select(field => field.Key).Order());
+        var given = (await Call("get_resume_to_screen", new { job_id = Job })).AsObject();
+        Assert.Equal(["company", "description", "job_id", "location", "resume", "resume_id", "title", "url", "workplace"], given.Select(field => field.Key).Order());
+        Assert.Equal(("Sam Doe writes C", "Build things"), (((string)given["resume"]!).Trim(), (string?)given["description"]));
+
+        var verdict = new
+        {
+            job_id = Job, resume_id = resume, verdict = "improve", reasons = new[] { "No Go" }, changes = new[] { "Show Go" },
+            requirements = new[] { new { requirement = "Go", shown = "no" } },
+        };
+        Assert.Equal("improve", (string?)(await Call("save_screening", verdict))["verdict"]);
+        Assert.Equal(
+            """{"verdict":"improve","reasons":["No Go"],"changes":["Show Go"],"requirements":[{"requirement":"Go","shown":"no","required":true,"line":null}]}""",
+            (await Call("list_jobs_needing", new { step = "resume" }))["items"]![0]!["screening"]!.ToJsonString());
+        await Refused("no resume that waits", "save_screening", verdict);
     }
 
     [Fact]
@@ -210,7 +242,7 @@ public sealed class ServerTests : AgentTests
         // Claude Desktop connects through mcp-remote, which calls itself this.
         Assert.Contains("cv-find-jobs", await Mcp(server, list, "node"));
         Assert.DoesNotContain("cv-find-jobs", await Mcp(server, list, claudeCode));
-        Assert.Equal(6, Directory.GetDirectories(Path.Combine(claude, "skills")).Length);
+        Assert.Equal(7, Directory.GetDirectories(Path.Combine(claude, "skills")).Length);
         Assert.Equal("My own", File.ReadAllText(own));
     }
 

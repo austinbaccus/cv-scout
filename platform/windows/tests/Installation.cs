@@ -94,11 +94,16 @@ public sealed class Installation : TimeProvider, IDisposable
 
     public JobProgress? Progress(long job) => Store.Job(job).Progress;
 
-    public void MakeResume(long job)
+    /// <summary>A finished resume. Without a verdict it is left unscreened.</summary>
+    public void MakeResume(long job, Verdict? verdict = Verdict.Interview)
     {
         var resume = Store.SaveResume(job, """{"experience": []}""");
         Store.FinishResume(resume.Id, Pdf, 90);
+        if (verdict is { } given && Progress(job) == JobProgress.ToScreen) Screen(job, given);
     }
+
+    public Screening Screen(long job, Verdict verdict) =>
+        Store.SaveScreening(job, Store.ResumeToScreen(job).Resume.Id, verdict, ["Because"], ["Show Go"], [new("Go", Shown.No)]);
 
     public Task<Draft> Prepare(long job, FormAnswer[]? answers = null, params MissingAnswer[] missing) =>
         Store.SaveDraft(job, "https://acme.com/apply", answers ?? [Answer], missing);

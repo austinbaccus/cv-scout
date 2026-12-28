@@ -25,14 +25,15 @@ internal sealed record AboutFile(
 }
 
 /// <summary>The tables of the file. They're the portable version's, and each comes after those it refers to.</summary>
-internal sealed record FileTable(string Name, Column[] Columns)
+/// <param name="Since">How many migrations a file has when it has this table.</param>
+internal sealed record FileTable(string Name, Column[] Columns, int Since = 0)
 {
     /// <summary>The migrations of the portable version's database. Export everything came with the 12th.</summary>
     public static readonly string[] Migrations =
     [
         "0001_init.sql", "0002_separate_finder.sql", "0003_profile.sql", "0004_agent_steps.sql", "0005_fit.sql", "0006_unrated.sql",
         "0007_source_kind.sql", "0008_many_companies.sql", "0009_saronic_site.sql", "0010_documents.sql", "0011_own_sources.sql",
-        "0012_answer_company.sql", "0013_decided_by_user.sql",
+        "0012_answer_company.sql", "0013_decided_by_user.sql", "0014_resume_screenings.sql",
     ];
     public const int OldestMigrations = 12;
 
@@ -73,6 +74,11 @@ internal sealed record FileTable(string Name, Column[] Columns)
             ("id", Number), ("job_id", Number), ("content", Json), ("state", Text), ("problems", List), ("file", Text), ("page_fill", Number),
             ("feedback", Text), ("created_at", Time),
         ]),
+        new("resume_screenings",
+        [
+            ("id", Number), ("resume_id", Number), ("verdict", Text), ("reasons", List), ("changes", List), ("requirements", Json),
+            ("overruled_at", Time), ("created_at", Time),
+        ], Since: 14),
         new("drafts",
         [
             ("job_id", Number), ("form_url", Text), ("answers", Json), ("missing", Json), ("blocker", Text), ("state", Text), ("version", Number),
@@ -169,7 +175,7 @@ public sealed partial class Store
                 // While nothing else can write, so whatever the steps hand in from now on is refused.
                 dataId = new();
                 foreach (var table in FileTable.All.Reverse()) db.Run($"DELETE FROM {table.Name}");
-                foreach (var table in FileTable.All)
+                foreach (var table in FileTable.All.Where(table => table.Since <= about.Migrations.Count))
                 {
                     var rows = Fill(db, table, archive, about);
                     var expected = table.Name switch { "jobs" => about.Jobs, "applications" => about.Applications, "sources" => about.Sources, _ => rows };

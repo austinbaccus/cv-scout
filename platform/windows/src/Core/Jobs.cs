@@ -4,7 +4,7 @@ namespace CVScout.Core;
 internal static class JobSql
 {
     /// <summary>A run that stopped halfway can't say whether it sent the application, so after 30 minutes the user has to check.</summary>
-    public const string Progress = """
+    public const string Progress = $"""
         CASE
           WHEN a.id IS NOT NULL THEN 'applied'
           WHEN d.state = 'unknown' OR (d.state = 'sending' AND d.started_at < $lost) THEN 'check_sent'
@@ -16,11 +16,21 @@ internal static class JobSql
           WHEN d.state = 'approved' THEN 'approved'
           WHEN d.state = 'ready' THEN 'to_approve'
           WHEN d.state = 'needs_user' THEN 'needs_you'
-          ELSE 'resume_ready' END
+          WHEN c.id IS NULL THEN 'to_screen'
+          WHEN c.verdict = 'interview' OR c.overruled_at IS NOT NULL THEN 'resume_ready'
+          WHEN c.verdict = 'improve' AND {TimesToImprove} <= {Rewrites} THEN 'needs_rewrite'
+          ELSE 'decide_resume' END
         """;
 
+    private const string TimesToImprove = """
+        (SELECT count(*) FROM resume_screenings oc JOIN resumes o ON o.id = oc.resume_id WHERE o.job_id = j.id AND oc.verdict = 'improve')
+        """;
+
+    /// <summary>Store.Rewrites, as text.</summary>
+    private const string Rewrites = "2";
+
     /// <summary>
-    /// The circle that a job is in. Until a resume is good enough, the job stays where its fit puts it. A fit of 2 still
+    /// The circle that a job is in. Until it has a resume, the job stays where its fit puts it. A fit of 2 still
     /// counts as bad: see docs/job-fit.md.
     /// </summary>
     public const string Stage = $"""
@@ -34,7 +44,10 @@ internal static class JobSql
           WHEN {Progress} = 'needs_you' THEN 'needs_attention'
           WHEN {Progress} = 'to_approve' THEN 'to_approve'
           WHEN {Progress} IN ('approved', 'sending') THEN 'approved'
-          WHEN {Progress} IN ('making_resume', 'resume_ready') THEN 'resume_made'
+          WHEN {Progress} = 'resume_ready' THEN 'screened'
+          WHEN {Progress} IN ('making_resume', 'to_screen') THEN 'resume_made'
+          WHEN {Progress} IN ('resume_problem', 'needs_rewrite', 'decide_resume') OR (j.status = 'accepted' AND r.state = 'sent_back')
+            THEN 'resume_needs_work'
           WHEN j.fit = 0 THEN 'found'
           WHEN j.fit <= 2 THEN 'bad_fit'
           ELSE 'rated' END
@@ -53,6 +66,7 @@ internal static class JobSql
     private const string OtherTables = """
         LEFT JOIN sources s ON s.id = j.source_id LEFT JOIN applications a ON a.job_id = j.id
         LEFT JOIN resumes r ON r.id = (SELECT max(id) FROM resumes WHERE job_id = j.id)
+        LEFT JOIN resume_screenings c ON c.resume_id = r.id
         """;
 
     /// <summary>The finder's score, and a bonus for a place the user prefers and for being new.</summary>

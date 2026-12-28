@@ -96,6 +96,21 @@ FormAnswer[] answers =
     new("Are you allowed to work in the U.S.?", "Yes", AnswerSource.ApplicationAnswers),
     new("Why do you want to work here?", "I like building tools that people use every day.", AnswerSource.Written),
 ];
+Requirement[] shown =
+[
+    new("Builds tools that people use every day", Shown.Yes, Line: "Built a parts catalog that 20 people use each day"),
+    new("Data pipelines", Shown.Weakly, Required: false, "Cut the time of the nightly import from 3 hours to 10 minutes"),
+];
+// Two resumes that didn't pass: an agent improves the first one, and the user decides about the second.
+foreach (var (n, job) in jobs.TakeLast(12).Take(2).Index())
+{
+    var resume = store.SaveResume(job.Id, "{}");
+    store.FinishResume(resume.Id, "%PDF-1.7 made up"u8.ToArray(), pageFill: 96);
+    store.SaveScreening(job.Id, resume.Id, n == 0 ? Verdict.Improve : Verdict.Unqualified,
+        [$"The posting requires {(n == 0 ? "Kubernetes" : "a security clearance")}, and the resume doesn't mention it."],
+        n == 0 ? ["Show work with Kubernetes in a job"] : [],
+        [.. shown, new(n == 0 ? "Kubernetes" : "An active security clearance", Shown.No)]);
+}
 foreach (var (n, job) in jobs.TakeLast(8).Index())
 {
     store.Rate(job.Id, 1 + n % 5, Decider.Agent, "Asks for three years of experience");
@@ -103,6 +118,7 @@ foreach (var (n, job) in jobs.TakeLast(8).Index())
     if (n >= 6) continue;
     store.FinishResume(resume.Id, "%PDF-1.7 made up"u8.ToArray(), pageFill: 92);
     if (n >= 5) continue;
+    store.SaveScreening(job.Id, resume.Id, Verdict.Interview, ["It shows everything the posting asks for."], requirements: shown);
     MissingAnswer[] missing = n == 0 ? [new("When can you start?", Options: ["Now", "In two weeks"], Why: "Only you know this")] : [];
     var draft = await store.SaveDraft(job.Id, $"{job.Url}/apply", answers, missing, n == 1 ? "The form has a captcha." : null);
     if (n == 4) store.Approve([new(draft)]);

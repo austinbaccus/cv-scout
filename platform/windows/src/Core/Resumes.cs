@@ -16,7 +16,8 @@ public sealed partial class Store
         var ready = step switch
         {
             AgentStep.Rate => $"j.fit = 0 AND a.id IS NULL AND (j.status = 'accepted' OR (j.status = 'new' AND {JobSql.InTurn}))",
-            AgentStep.Resume => $"{JobSql.Progress} IN ('needs_resume', 'resume_problem')",
+            AgentStep.Resume => $"{JobSql.Progress} IN ('needs_resume', 'resume_problem', 'needs_rewrite')",
+            AgentStep.Screen => $"{JobSql.Progress} = 'to_screen'",
             AgentStep.Prepare => $"{JobSql.Progress} = 'resume_ready'",
             _ => $"{JobSql.Progress} = 'approved'",
         };
@@ -30,7 +31,9 @@ public sealed partial class Store
                 AS others_at_company
             {whole} ORDER BY j.status = 'accepted' DESC, {JobSql.BestFirst} LIMIT $limit
             """,
-            row => new ReadyJob(Core.Job.From(row), row.List<string>("resume_problems"), row.TextOrNull("resume_feedback"), row.Number("others_at_company")),
+            row => new ReadyJob(
+                Core.Job.From(row), row.List<string>("resume_problems"), row.TextOrNull("resume_feedback"), row.Number("others_at_company"),
+                step == AgentStep.Resume ? LastRejection(db, row.Id("id")) : null),
             [.. Moments, ("limit", Math.Clamp(limit, 1, 100))])));
     }
 
@@ -53,6 +56,8 @@ public sealed partial class Store
         return Database.Write(db =>
         {
             OpenJob(db, job);
+            if (ResumeFor(db, job) is { State: ResumeState.Ready } old && ScreeningOf(db, old.Id)?.OverruledAt is not null)
+                throw new Problem("The user chose to use this job's resume as it is. If they want another one, they can ask for changes in CV Scout");
             // Feedback stays visible until a version is good enough to replace the one it was about.
             db.Run(
                 """

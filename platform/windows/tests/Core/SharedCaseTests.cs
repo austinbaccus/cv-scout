@@ -46,4 +46,17 @@ public class SharedCaseTests
     [Fact]
     public void RepositoriesAreFound() => Assert.All(
         Expect.Cases<Repositories>("repositories.json").Found, item => Assert.Equal(item.Repositories, LinkChecker.Repositories(item.Text)));
+
+    private sealed record ScreeningCase(Verdict?[] Verdicts, bool Overruled, JobProgress Progress, JobStage Stage);
+    private sealed record Screenings(ScreeningCase[] Progress);
+
+    [Fact]
+    public void ScreeningsLeadToTheSamePlace() => Assert.All(Expect.Cases<Screenings>("screenings.json").Progress, item =>
+    {
+        using var app = new Installation();
+        var job = app.Accepted();
+        foreach (var verdict in item.Verdicts) app.MakeResume(job, verdict);
+        if (item.Overruled) app.Store.OverruleScreening(job, app.Store.ResumeFor(job)!.Id);
+        Assert.Equal((item.Progress, 1), (app.Progress(job), app.Store.JobsPerStage()[item.Stage]));
+    });
 }

@@ -1,7 +1,5 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using UglyToad.PdfPig;
-using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
 namespace CVScout.ResumeMaker;
 
@@ -82,7 +80,7 @@ public sealed class ResumeMaker(Store store, string fonts, Action<string> report
             var layout = new Layout(page, typesetter);
             var pdf = PdfFile.Write(layout, page, typesetter);
             if (SizeProblem(layout.Fill, checks.HasMoreToTell(content)) is { } problem) problems.Add(problem);
-            if (layout.Fill <= 100 && UnreadablePart(TextOf(pdf), page) is { } part)
+            if (layout.Fill <= 100 && UnreadablePart(ResumeText.OfOnlyPage(pdf) ?? "", page) is { } part)
                 problems.Add($"The PDF's text can't be read back at \"{part[..Math.Min(60, part.Length)]}\". Try plainer characters there");
             return problems.Count == 0 ? (pdf, layout.Fill, []) : (null, null, problems);
         }
@@ -107,13 +105,6 @@ public sealed class ResumeMaker(Store store, string fonts, Action<string> report
     }
 
     // Reading it back
-
-    /// <summary>The text of a PDF as other software reads it.</summary>
-    internal static string TextOf(byte[] pdf)
-    {
-        using var document = PdfDocument.Open(pdf);
-        return ContentOrderTextExtractor.GetText(document.GetPage(1));
-    }
 
     /// <summary>The first part that hiring software wouldn't get out of the PDF, or not in its place.</summary>
     internal static string? UnreadablePart(string text, ResumePage page)

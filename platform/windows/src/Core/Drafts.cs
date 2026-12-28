@@ -55,8 +55,14 @@ public sealed partial class Store
     {
         void CheckReady(Db db)
         {
-            if (OpenJob(db, job).Progress is JobProgress.NeedsResume or JobProgress.MakingResume or JobProgress.ResumeProblem)
-                throw new Problem("Make this job's resume first");
+            var problem = OpenJob(db, job).Progress switch
+            {
+                JobProgress.NeedsResume or JobProgress.MakingResume or JobProgress.ResumeProblem => "Make this job's resume first",
+                JobProgress.ToScreen => "This job's resume has to be screened first",
+                JobProgress.NeedsRewrite or JobProgress.DecideResume => "This job's resume didn't pass the screening",
+                _ => null,
+            };
+            if (problem is not null) throw new Problem(problem);
         }
         Database.Read(db => { CheckReady(db); return true; });
         formUrl = WebAddress.Clean(formUrl);

@@ -85,7 +85,13 @@ public sealed class FileTests : IDisposable
     public void EverythingSurvivesGoingOutAndIn()
     {
         Store.ImportEverything(portable);
+        Store.Database.Write(db => db.Run(
+            """
+            INSERT INTO resume_screenings (resume_id, verdict, reasons, changes, requirements, overruled_at, created_at)
+              SELECT id, 'improve', '["No \"Go\", or {any}"]', '["Show it"]', '[{"requirement":"Go","required":true,"shown":"no"}]', 5, 4 FROM resumes
+            """));
         var before = app.Contents();
+        Assert.Contains("resume_screenings: ", before);
         var file = Path.Combine(app.Folder, "out.cvscout");
         Store.ExportEverything(file);
         // The other versions' tests import this one.

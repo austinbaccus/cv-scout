@@ -7,12 +7,12 @@ namespace CVScout.Desktop;
 
 /// <summary>
 /// The way of a job from being found to getting an offer: a circle for each stage, with how many jobs are there now, and lines to the stages
-/// that can come after it. A straight line is progress, one that goes up ends there, and one that goes down needs the user.
+/// that can come after it. A straight line is progress, one that goes up ends there, and one that goes down needs more work.
 /// </summary>
 internal sealed partial class Pipeline : Grid
 {
     /// <summary>How far down each circle is.</summary>
-    private const double Progress = 0.5, DeadEnd = 0, NeedsUser = 1;
+    private const double Progress = 0.5, DeadEnd = 0, NeedsWork = 1;
 
     /// <summary>How far two circles of a column are from each other, as a share of the height.</summary>
     private const double Apart = 0.5;
@@ -23,12 +23,13 @@ internal sealed partial class Pipeline : Grid
     /// What fits between two circles: a name on three lines, or one on a line with a command on two. The names that are longer than that with
     /// their command have no circle below them.
     /// </summary>
-    private const double NameHeight = 40, LineHeight = 13;
+    private const double NameHeight = 40, LongestLabel = 56, LineHeight = 13;
 
     private static readonly (JobStage From, JobStage To)[] lines =
     [
         (JobStage.Found, JobStage.Rated), (JobStage.Found, JobStage.NotInterested), (JobStage.Rated, JobStage.ResumeMade), (JobStage.Rated, JobStage.BadFit),
-        (JobStage.ResumeMade, JobStage.ToApprove), (JobStage.ToApprove, JobStage.Approved), (JobStage.ToApprove, JobStage.NeedsAttention),
+        (JobStage.ResumeMade, JobStage.Screened), (JobStage.ResumeMade, JobStage.ResumeNeedsWork), (JobStage.Screened, JobStage.ToApprove),
+        (JobStage.ToApprove, JobStage.Approved), (JobStage.ToApprove, JobStage.NeedsAttention),
         (JobStage.Approved, JobStage.Applied), (JobStage.Applied, JobStage.Interview),
         (JobStage.Applied, JobStage.NoInterview), (JobStage.Applied, JobStage.Withdrawn), (JobStage.Interview, JobStage.Offer), (JobStage.Interview, JobStage.NoOffer),
     ];
@@ -77,18 +78,20 @@ internal sealed partial class Pipeline : Grid
     /// <summary>Where the middle of each circle is: its column, and how far down it is. The jobs that nobody has found yet are in column 0.</summary>
     private IEnumerable<(JobStage Stage, int Column, double Down)> Places()
     {
-        var interview = HasWithdrawn ? 8 : 7;
+        var interview = HasWithdrawn ? 9 : 8;
         yield return (JobStage.Found, 1, Progress);
         yield return (JobStage.NotInterested, 2, DeadEnd);
         yield return (JobStage.Rated, 2, Progress);
         yield return (JobStage.BadFit, 3, DeadEnd);
         yield return (JobStage.ResumeMade, 3, Progress);
-        yield return (JobStage.ToApprove, 4, Progress);
-        yield return (JobStage.NeedsAttention, 5, NeedsUser);
-        yield return (JobStage.Approved, 5, Progress);
-        yield return (JobStage.Applied, 6, Progress);
-        yield return (JobStage.NoInterview, 7, DeadEnd);
-        if (HasWithdrawn) yield return (JobStage.Withdrawn, 8, DeadEnd);
+        yield return (JobStage.ResumeNeedsWork, 4, NeedsWork);
+        yield return (JobStage.Screened, 4, Progress);
+        yield return (JobStage.ToApprove, 5, Progress);
+        yield return (JobStage.NeedsAttention, 6, NeedsWork);
+        yield return (JobStage.Approved, 6, Progress);
+        yield return (JobStage.Applied, 7, Progress);
+        yield return (JobStage.NoInterview, 8, DeadEnd);
+        if (HasWithdrawn) yield return (JobStage.Withdrawn, 9, DeadEnd);
         yield return (JobStage.Interview, interview, Progress);
         yield return (JobStage.NoOffer, interview + 1, DeadEnd);
         yield return (JobStage.Offer, interview + 1, Progress);
@@ -102,15 +105,17 @@ internal sealed partial class Pipeline : Grid
         if (ActualWidth < 200 || ActualHeight < 100) return;
 
         // In a very large window the circles stay close enough to be seen as one picture.
-        var width = Math.Min(ActualWidth - 2 * (Margins + 46), 1400);
+        var width = Math.Min(ActualWidth - 2 * (Margins + 30), 1400);
         var height = Math.Min(ActualHeight, 620);
-        var column = width / (hadWithdrawn ? 9 : 8);
+        var column = width / (hadWithdrawn ? 10 : 9);
         // The largest that leaves room for the name between two circles of a column, and for a line between two columns.
         var name = Gap + NameHeight;
-        var room = Apart * (height - name - 2 * Margins) - name - 2;
+        // The lowest circle can have a name and a command that take two lines each.
+        var label = Gap + LongestLabel;
+        var room = Apart * (height - label - 2 * Margins) - name - 2;
         var size = Math.Round(Math.Min(Math.Clamp(room / (1 + Apart), 30, 96), column * 0.62));
-        var span = height - size - name - 2 * Margins;
-        var (left, top) = ((ActualWidth - width) / 2, (ActualHeight - span - name) / 2);
+        var span = height - size - label - 2 * Margins;
+        var (left, top) = ((ActualWidth - width) / 2, (ActualHeight - span - label) / 2);
 
         var middles = Places().ToDictionary(place => place.Stage, place => new Point(left + place.Column * column, top + place.Down * span));
         var unfound = new Point(left, top + Progress * span);

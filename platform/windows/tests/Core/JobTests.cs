@@ -204,10 +204,14 @@ public sealed class JobTests : IDisposable
         // A job that was picked stays where it is until it has a resume.
         Store.Judge(job, true, Decider.User);
         In(JobStage.Rated);
-        app.MakeResume(job);
+        app.MakeResume(job, null);
         In(JobStage.ResumeMade);
+        app.Screen(job, Verdict.Improve);
+        In(JobStage.ResumeNeedsWork);
+        app.MakeResume(job);
+        In(JobStage.Screened);
         Store.SendBackResume(job, "Shorter");
-        In(JobStage.Rated);
+        In(JobStage.ResumeNeedsWork);
         app.MakeResume(job);
         await app.Prepare(job, null, Notice);
         In(JobStage.NeedsAttention);

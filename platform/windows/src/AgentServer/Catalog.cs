@@ -7,7 +7,8 @@ namespace CVScout.AgentServer;
 /// <summary>
 /// What agents are told: the tools with their arguments, and what the server is for.
 ///
-/// It comes from <c>shared/mcp.json</c>, which is made from the portable version's server, so an agent finds the same in both.
+/// It comes from <c>shared/mcp.json</c>, which every native app reads. An agent finds the same tools in the portable
+/// version, except those for screening.
 /// </summary>
 internal sealed class Catalog
 {

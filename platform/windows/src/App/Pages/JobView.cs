@@ -3,18 +3,18 @@ namespace CVScout.Desktop;
 /// <summary>One job with its description, and what can be done about it.</summary>
 internal sealed partial class JobView : Grid
 {
-    private sealed record Shown(Job Job, Resume? Resume);
+    private sealed record Found(Job Job, Resume? Resume, Screening? Screening);
 
     private readonly AppModel app;
     private readonly long id;
     private readonly Action leaves;
     private readonly Work work;
     private readonly StackPanel parts = Ui.Column(24);
-    private Shown? shown;
+    private Found? shown;
 
     /// <summary>The user probably filled in the form, so "I applied" stands out.</summary>
     private bool hasOpenedForm;
-    private bool isAsking;
+    private bool isAsking, showsDetails;
     private string feedback = "";
 
     /// <summary>With little room, the names of the steps go above them.</summary>
@@ -26,7 +26,11 @@ internal sealed partial class JobView : Grid
         (this.app, this.id, this.leaves, work) = (app, id, leaves, new(app));
         var problem = new ProblemBox();
         Children.Add(Ui.Scrolling(Ui.Column(24, problem, parts).Inset(24)));
-        _ = new Live<Shown>(this, app, () => db => new(app.Store.Job(db, id), app.Store.ResumeFor(db, id)), found => { shown = found; Show(); }, problem);
+        _ = new Live<Found>(this, app, () => db =>
+        {
+            var resume = app.Store.ResumeFor(db, id);
+            return new(app.Store.Job(db, id), resume, resume is null ? null : app.Store.ScreeningOf(db, resume.Id));
+        }, found => { shown = found; Show(); }, problem);
     }
 
     private void Show()
@@ -35,14 +39,15 @@ internal sealed partial class JobView : Grid
         // It's still in the old parts, and can only be in one place.
         (work.Problem.Parent as Panel)?.Children.Remove(work.Problem);
         parts.Children.Clear();
-        foreach (var part in Parts(it.Job, it.Resume))
+        foreach (var part in Parts(it))
         {
             if (part is not null) parts.Children.Add(part);
         }
     }
 
-    private IEnumerable<UIElement?> Parts(Job job, Resume? resume)
+    private IEnumerable<UIElement?> Parts(Found it)
     {
+        var job = it.Job;
         yield return Ui.Column(14, Ui.Label(job.Company), Ui.Heading(job.Title, 24),
             Facts(job.Place, job.Pay ?? "Pay not stated", job.PostedAt is { } posted ? $"Posted {posted.Day(app.Store.Now)}" : null,
                 job.SourceName is { } source ? $"From {source}" : null),
@@ -54,7 +59,7 @@ internal sealed partial class JobView : Grid
             var by = decider switch { Decider.Filter => "Rejected by the filter", Decider.Agent => "Reviewed by an agent", _ => "Decided by you" };
             yield return Ui.Note(by + (job.Rank is { } rank ? $", rank {rank}" : "") + (job.Reason is { } reason ? $": {reason}" : "")).Selectable();
         }
-        yield return work.Guard(Steps(job, resume));
+        yield return work.Guard(Steps(it));
         yield return Ui.Rule();
         yield return Ui.Text(job.Description ?? (job.DecidedBy == Decider.Filter
             ? "The description isn’t kept for jobs the filter rejects. View the posting to read it."
@@ -105,8 +110,9 @@ internal sealed partial class JobView : Grid
 
     // The job's fit and, once the user is interested, how far its resume and application are
 
-    private StackPanel Steps(Job job, Resume? resume)
+    private StackPanel Steps(Found it)
     {
+        var (job, resume, screening) = it;
         Items<int> fits = job.Fit == 0 ? [0, 5, 4, 3, 2, 1] : [5, 4, 3, 2, 1];
         var fit = new Picker<int>("Fit", job.Fit, fits.Select(value => (value, Wording.Fits[value])), value =>
         {
@@ -117,6 +123,7 @@ internal sealed partial class JobView : Grid
         if (job.Status != JobStatus.Accepted || job.ApplicationId is not null) return steps;
 
         steps.Children.Add(Step("Resume", ResumeState(resume), isAsking ? Request() : null));
+        if (resume?.State == Core.ResumeState.Ready) steps.Children.Add(Step("Screening", [.. ScreeningState(job, resume, screening)]));
         steps.Children.Add(Step("Application",
             job.Progress is JobProgress.NeedsYou or JobProgress.ToApprove or JobProgress.Approved or JobProgress.Sending or JobProgress.CheckSent
                 ? Ui.Row(12, Marks.Progress(job.Progress.Value), Ui.Small("Look at it", LookAtIt)) : Ui.Note("Not started")));
@@ -141,6 +148,64 @@ internal sealed partial class JobView : Grid
         Core.ResumeState.SentBack => Ui.Note($"An agent will change it. You asked: {resume.Feedback}"),
         _ => Ui.Note("Not made yet"),
     };
+
+    /// <summary>What an agent said that the employer's software would.</summary>
+    private IEnumerable<UIElement> ScreeningState(Job job, Resume resume, Screening? screening)
+    {
+        if (screening is null)
+        {
+            yield return Ui.Note(job.Progress == JobProgress.ToScreen ? "Not screened yet" : "Not screened");
+            yield break;
+        }
+        yield return Ui.Text(Verdict(job, screening), job.Progress == JobProgress.DecideResume ? Look.BrandInk : Look.Ink, 12).Selectable();
+        foreach (var reason in screening.Reasons) yield return Ui.Note(reason).Selectable();
+        var buttons = Ui.Row(8);
+        if (job.Progress is JobProgress.NeedsRewrite or JobProgress.DecideResume)
+        {
+            var use = Ui.Small("Use it anyway", () => _ = work.Run(store => store.OverruleScreening(id, resume.Id)));
+            use.Tip("Go on to the application with this resume");
+            buttons.Children.Add(use);
+        }
+        if (screening.Requirements.Count > 0)
+            buttons.Children.Add(Ui.Small(showsDetails ? "Hide the details" : "Show the details", () => { showsDetails = !showsDetails; Show(); }));
+        if (buttons.Children.Count > 0) yield return buttons;
+        if (showsDetails) yield return Details(screening);
+    }
+
+    private static string Verdict(Job job, Screening screening) => screening switch
+    {
+        { OverruledAt: not null } => "It didn’t pass, and you’re using it anyway.",
+        { Verdict: Core.Verdict.Interview } => "An employer’s AI would probably pick it for an interview.",
+        { Verdict: Core.Verdict.Unqualified } => "It probably wouldn’t get an interview, because the job requires something it doesn’t show. Use it anyway, ask for changes, or drop the job.",
+        _ when job.Progress == JobProgress.NeedsRewrite => "It probably wouldn’t get an interview yet. An agent will improve it.",
+        _ => $"It probably wouldn’t get an interview, also after {Store.Rewrites} rewrites. Use it anyway, ask for changes, or drop the job.",
+    };
+
+    private static StackPanel Details(Screening screening)
+    {
+        var details = Ui.Column(10);
+        foreach (var item in screening.Requirements)
+        {
+            var (icon, name) = item.Shown switch
+            {
+                Shown.Yes => ("\uE73E", "Shown"),
+                Shown.Weakly => ("\uE738", "Shown weakly"),
+                _ => ("\uE711", "Not shown"),
+            };
+            var mark = new FontIcon
+            {
+                Glyph = icon, FontFamily = Look.Icons, FontSize = 10, Foreground = item.Shown == Shown.Yes ? Look.Muted : Look.BrandInk,
+                Margin = new(0, 4, 0, 0), VerticalAlignment = VerticalAlignment.Top,
+            };
+            details.Children.Add(Ui.Across(10, ("12", mark.Named(name).Tip(name)), ("*", Ui.Column(3,
+                Ui.Text(item.Name + (item.Required ? "" : " (nice to have)"), size: 12).Selectable(),
+                item.Line is { } line ? Ui.Note($"“{line}”").Selectable() : null))));
+        }
+        if (screening.Changes.Count > 0) details.Children.Add(Ui.Label("What would help"));
+        foreach (var change in screening.Changes) details.Children.Add(Ui.Note(change).Selectable());
+        details.Children.Add(Ui.Note("This is an agent’s estimate. Employers use different software."));
+        return details.AtMost(620);
+    }
 
     private StackPanel Request()
     {

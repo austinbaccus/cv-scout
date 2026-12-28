@@ -7,7 +7,6 @@ public static class Wording
     /// <summary>What each rating means, from 0.</summary>
     public static readonly Items<string> Fits = ["0 · Not rated yet", "1 · Long shot", "2 · Hard", "3 · Fair chance", "4 · Likely", "5 · Easy"];
 
-    /// <summary>Such as "1 job" or "2,000 jobs".</summary>
     /// <summary>Such as "2161", "13K" or "1.2M", to fit in a circle.</summary>
     public static string Short(this int number) => number switch
     {
@@ -16,6 +15,7 @@ public static class Wording
         _ => (number / 1_000_000.0).ToString("0.#M", CultureInfo.InvariantCulture),
     };
 
+    /// <summary>Such as "1 job" or "2,000 jobs".</summary>
     public static string Of(this int number, string thing) => $"{number.Grouped()} {thing}{(number == 1 ? "" : "s")}";
 
     /// <summary>Such as "24.1 MB".</summary>
@@ -92,7 +92,8 @@ public static class Wording
         public bool IsBeforeResume => stage is JobStage.Found or JobStage.Rated or JobStage.BadFit;
 
         /// <summary>Whether these jobs are still on their way to being sent.</summary>
-        public bool IsUnderway => stage.IsBeforeResume || stage is JobStage.ResumeMade or JobStage.ToApprove or JobStage.NeedsAttention or JobStage.Approved;
+        public bool IsUnderway => stage.IsBeforeResume || stage is JobStage.ResumeMade or JobStage.ResumeNeedsWork or JobStage.Screened
+            or JobStage.ToApprove or JobStage.NeedsAttention or JobStage.Approved;
 
         public string Label => stage switch
         {
@@ -101,6 +102,8 @@ public static class Wording
             JobStage.Rated => "Rated",
             JobStage.BadFit => "Bad fit",
             JobStage.ResumeMade => "Resume made",
+            JobStage.ResumeNeedsWork => "Resume needs work",
+            JobStage.Screened => "Screened",
             JobStage.NeedsAttention => "Needs attention",
             JobStage.ToApprove => "Applications ready for approval",
             JobStage.Approved => "Approved",
@@ -116,8 +119,9 @@ public static class Wording
         public string? Command => stage switch
         {
             JobStage.Found => "/cv-rate-jobs",
-            JobStage.Rated => "/cv-make-resumes",
-            JobStage.ResumeMade => "/cv-prepare-applications",
+            JobStage.Rated or JobStage.ResumeNeedsWork => "/cv-make-resumes",
+            JobStage.ResumeMade => "/cv-screen-resumes",
+            JobStage.Screened => "/cv-prepare-applications",
             JobStage.Approved => "/cv-submit-applications",
             _ => null,
         };
@@ -126,9 +130,11 @@ public static class Wording
         {
             JobStage.Found => "Not rated yet",
             JobStage.NotInterested => "Turned down by the filter, an agent or you, or taken down before you applied",
-            JobStage.Rated => "A fit of 3 or higher, and no finished resume yet",
-            JobStage.BadFit => "A fit of 1 or 2, and no finished resume",
-            JobStage.ResumeMade => "Has a resume, and no application yet",
+            JobStage.Rated => "A fit of 3 or higher, and no resume yet",
+            JobStage.BadFit => "A fit of 1 or 2, and no resume",
+            JobStage.ResumeMade => "Has a resume that isn’t screened yet",
+            JobStage.ResumeNeedsWork => "The resume wouldn’t get an interview, failed its checks, or was sent back by you",
+            JobStage.Screened => "The resume would get an interview, or you use it anyway, and there is no application yet",
             JobStage.NeedsAttention => "The application waits for an answer or a check from you",
             JobStage.ToApprove => "The application waits for your approval",
             JobStage.Approved => "You approved the application, and it isn’t sent yet",
@@ -146,7 +152,9 @@ public static class Wording
             JobStage.NotInterested => "No job has been turned down.",
             JobStage.Rated => "No job with a fit of 3 or higher is waiting for a resume.",
             JobStage.BadFit => "No job has a fit of 1 or 2.",
-            JobStage.ResumeMade => "No job with a resume is waiting for its application to be prepared.",
+            JobStage.ResumeMade => "No resume is waiting to be screened.",
+            JobStage.ResumeNeedsWork => "No resume needs work.",
+            JobStage.Screened => "No job with a screened resume is waiting for its application to be prepared.",
             JobStage.NeedsAttention => "No application needs anything from you.",
             JobStage.ToApprove => "No application is waiting for your approval.",
             JobStage.Approved => "No approved application is waiting to be sent.",
@@ -166,6 +174,9 @@ public static class Wording
             JobProgress.NeedsResume => "Needs resume",
             JobProgress.MakingResume => "Making resume",
             JobProgress.ResumeProblem => "Resume problem",
+            JobProgress.ToScreen => "To screen",
+            JobProgress.NeedsRewrite => "Needs rewrite",
+            JobProgress.DecideResume => "Your call",
             JobProgress.ResumeReady => "Resume ready",
             JobProgress.NeedsYou => "Needs you",
             JobProgress.ToApprove => "To approve",
@@ -176,7 +187,7 @@ public static class Wording
         };
 
         /// <summary>Whether it waits for the user, not for an agent.</summary>
-        public bool IsYours => progress is JobProgress.NeedsYou or JobProgress.ToApprove or JobProgress.CheckSent;
+        public bool IsYours => progress is JobProgress.DecideResume or JobProgress.NeedsYou or JobProgress.ToApprove or JobProgress.CheckSent;
     }
 
     extension(Outcome outcome)
