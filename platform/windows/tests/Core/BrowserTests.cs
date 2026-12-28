@@ -61,6 +61,16 @@ public sealed class BrowserTests : IDisposable
     }
 
     [Fact]
+    public void TheFilterForWhatTheUserHasToDoStaysInItsCircle()
+    {
+        browser.Open(JobStage.NeedsAttention);
+        browser.Attention = Attention.Questions;
+        Assert.Equal(Attention.Questions, browser.Query.Attention);
+        browser.Open(JobStage.Found);
+        Assert.Null(browser.Query.Attention);
+    }
+
+    [Fact]
     public void TheNextJobOpensAfterADecision()
     {
         browser.Step(1);

@@ -70,6 +70,20 @@ extension JobProgress {
     }
 }
 
+extension Attention {
+    public var name: String {
+        switch self {
+        case .securityCode: "Security code"
+        case .accountNeeded: "Account needed"
+        case .applicationLimit: "Too many applications"
+        case .questions: "Questions to answer"
+        case .antiAI: "Anti-AI challenge"
+        case .other: "Other"
+        case .checkSent: "Check if sent"
+        }
+    }
+}
+
 extension Stage {
     /// The results that make sense for how far an application got.
     public var outcomes: [Outcome] {
@@ -78,6 +92,12 @@ extension Stage {
 }
 
 extension Draft {
+    /// For sorting, in the same order as the list of jobs: by progress, and those that need the same from the user together.
+    public var standing: Int {
+        let progress = progress.flatMap(JobProgress.allCases.firstIndex) ?? JobProgress.allCases.count
+        return progress * 10 + (attention.flatMap(Attention.allCases.firstIndex) ?? 0)
+    }
+
     public var leftToDo: String {
         if progress == .checkSent { return "Find out whether it was sent" }
         guard progress == .needsYou else { return note ?? "" }

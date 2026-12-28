@@ -91,12 +91,13 @@ struct Tools: Sendable {
             return record(
                 try await store.saveDraft(
                     job: given.get("job_id"), formURL: given.get("form_url"), answers: given.get("answers"), missing: given.get("missing"),
-                    blocker: given.find("blocker")))
+                    blocker: given.find("blocker"), blockerKind: given.find("blocker_kind")))
         case .getPreparedApplication: return prepared(try store.draft(forJob: given.get("job_id")), host)
         case .startSubmission: return prepared(try store.startSubmission(job: given.get("job_id")), host)
         case .finishSubmission:
             let draft = try store.finishSubmission(
-                job: given.get("job_id"), given.get("result"), note: given.get("note"), missing: given.get("missing"), blocked: given.get("blocked"))
+                job: given.get("job_id"), given.get("result"), note: given.get("note"), missing: given.get("missing"), blocked: given.get("blocked"),
+                blockerKind: given.find("blocker_kind"))
             return record(draft).only("job_id", "company", "title", "state", "progress")
 
         // Applications

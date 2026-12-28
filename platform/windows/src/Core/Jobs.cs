@@ -22,6 +22,12 @@ internal static class JobSql
           ELSE 'decide_resume' END
         """;
 
+    /// <summary>What the user has to do. Answering the questions isn't enough while there is a blocker, so that goes first.</summary>
+    public const string Attention = $"""
+        CASE {Progress} WHEN 'check_sent' THEN 'check_sent'
+          WHEN 'needs_you' THEN CASE WHEN d.blocker IS NULL THEN 'questions' ELSE coalesce(d.blocker_kind, 'other') END END
+        """;
+
     private const string TimesToImprove = """
         (SELECT count(*) FROM resume_screenings oc JOIN resumes o ON o.id = oc.resume_id WHERE o.job_id = j.id AND oc.verdict = 'improve')
         """;
@@ -56,7 +62,7 @@ internal static class JobSql
     public const string Columns = $"""
         j.id, j.source_id, s.name AS source_name, j.url, j.apply_url, j.company, j.title, j.location, j.workplace,
         j.pay_min, j.pay_max, j.preferred, j.status, j.decided_by, j.rank, j.reason, j.posted_at, j.found_at, j.closed_at,
-        j.fit, j.fit_reason, j.fit_by, a.id AS application_id, {Progress} AS progress
+        j.fit, j.fit_reason, j.fit_by, a.id AS application_id, {Progress} AS progress, {Attention} AS attention
         """;
 
     public const string From = $"FROM jobs j LEFT JOIN drafts d ON d.job_id = j.id {OtherTables}";
@@ -118,8 +124,11 @@ internal static class JobSql
 
     public const string IsRemote = "is_remote(j.workplace, j.location)";
 
-    private static readonly string progressOrder =
-        $"CASE {Progress} {string.Join(' ', Wire.All<JobProgress>().Select((name, place) => $"WHEN '{name}' THEN {place}"))} END";
+    /// <summary>Those that need the same from the user come together.</summary>
+    private static readonly string progressOrder = $"{Place<JobProgress>(Progress)} * 10 + coalesce({Place<Attention>(Attention)}, 0)";
+
+    private static string Place<T>(string value) where T : struct, Enum =>
+        $"CASE {value} {string.Join(' ', Wire.All<T>().Select((name, place) => $"WHEN '{name}' THEN {place}"))} END";
 
     /// <summary>Jobs that don't state something come last both ways. Pay goes up from the bottom of the range, and down from the top.</summary>
     public static string Order(JobSort sort, bool descending)
@@ -169,6 +178,7 @@ public sealed partial class Store
         Filter("j.fit <= $max_fit", "max_fit", query.MaxFit);
         Filter($"{JobSql.Progress} = $progress", "progress", query.Progress?.Name());
         Filter($"{JobSql.Stage} = $stage", "stage", query.Stage?.Name());
+        Filter($"{JobSql.Attention} = $attention", "attention", query.Attention?.Name());
         foreach (var (i, word) in query.Search.ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Index())
             Filter($"instr(fold(concat_ws(' ', j.company, j.title, j.location)), $word{i}) > 0", $"word{i}", word);
 

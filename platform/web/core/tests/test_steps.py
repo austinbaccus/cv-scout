@@ -256,9 +256,11 @@ def test_an_application_that_could_not_be_sent_comes_back(client):
     for job_id in (first, second, third):
         call(client, "start_submission", job_id=job_id)
     call(client, "finish_submission", job_id=first, result="not_sent", note="New question", missing=[MISSING])
-    call(client, "finish_submission", job_id=second, result="not_sent", note="A CAPTCHA", blocked=True)
+    call(client, "finish_submission", job_id=second, result="not_sent", note="A CAPTCHA", blocker_kind="anti_ai")
     call(client, "finish_submission", job_id=third, result="not_sent", note="The site was down")
     assert [progress(j) for j in (first, second, third)] == ["needs_you", "needs_you", "to_approve"]
+    draft = steps.get_draft(second)
+    assert (draft["blocker"], draft["blocker_kind"]) == ("A CAPTCHA", "anti_ai")
     assert store.list_applications("all") == []
     assert client.delete(f"/api/drafts/{second}").status_code == 204
     assert progress(second) == "resume_ready"

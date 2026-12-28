@@ -81,7 +81,7 @@ A job needs no decision and no rating to get a resume. The resume agent's list h
 | Needs rewrite | It didn't pass. The resume agent writes another one, with the reasons in `screening`, at most twice |
 | Your call | It didn't pass, and another version wouldn't help or two didn't. You use it anyway, ask for changes, or drop the job |
 | Resume ready | The applier reads the form and calls `save_prepared_application` |
-| Needs you | You answer what the documents don't cover, or send it by hand if an agent can't |
+| Needs you | You answer what the documents don't cover, or send it by hand if an agent can't. The native apps show what it needs instead, as below |
 | To approve | You approve the batch on the Applications page, or one job in the list of jobs |
 | Approved | The applier calls `start_submission`, sends it, and calls `finish_submission`. Questions that only show up while sending are answered from your documents and earlier answers, and noted on the application |
 | Check if sent | An agent may have sent it but saw no confirmation. You find out |
@@ -93,6 +93,8 @@ The core enforces these, whatever an agent does through MCP:
 - An application can only be prepared with a resume that passed the screening, or that you chose to use anyway. No MCP tool can overrule a verdict.
 - A verdict covers one version of a resume. One that was prepared before there was a screening goes on without it.
 - An approved application is handed out once. If its result is unknown, or the agent stopped for 30 minutes, it isn't handed out again until you have checked.
+
+The native apps say what an application that waits for you needs: a security code, an account, an employer that takes no more applications now, answers to questions, an anti-AI challenge such as a CAPTCHA, or something else. The agent gives it in `blocker_kind`. Without that, the text of the `blocker` decides, and [`shared/cases/blockers.json`](../shared/cases/blockers.json) has the examples that every version must agree on. An application with both a blocker and open questions counts as blocked, because answering isn't enough to send it. "Check if sent" stays its own label. The portable version keeps the kind but doesn't show it.
 
 The portable version has no screening: a finished resume is ready there. [`shared/cases/screenings.json`](../shared/cases/screenings.json) has the examples that the native apps must agree on.
 

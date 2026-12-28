@@ -134,7 +134,7 @@ private struct Steps: View {
                     step("Application") {
                         if let progress = job.progress, [.needsYou, .toApprove, .approved, .sending, .checkSent].contains(progress) {
                             HStack(spacing: 12) {
-                                ProgressLabel(progress: progress)
+                                ProgressLabel(progress: progress, attention: job.attention)
                                 Button("Review…") { look() }
                             }
                         } else {

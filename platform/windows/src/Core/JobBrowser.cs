@@ -23,6 +23,9 @@ public sealed class JobBrowser
 
     public bool? Remote { get; set { if (field != value) { field = value; GoToTop(); } } }
 
+    /// <summary>What the user has to do. It only means something for applications that need attention.</summary>
+    public Attention? Attention { get; set { if (field != value) { field = value; GoToTop(); } } }
+
     /// <summary>Without a column to sort by, the best matches come first.</summary>
     public JobSort Sort { get; private set; }
     public bool IsDescending { get; private set; }
@@ -32,7 +35,7 @@ public sealed class JobBrowser
 
     public JobQuery Query => new(List)
     {
-        Search = Search, Remote = Remote, Sort = Sort, Descending = IsDescending, Stage = Stage,
+        Search = Search, Remote = Remote, Sort = Sort, Descending = IsDescending, Stage = Stage, Attention = Attention,
         // One more than fits, to know which job slides in when the last one is decided.
         Limit = Rows + 1, Offset = PageNumber * Rows,
     };
@@ -61,7 +64,7 @@ public sealed class JobBrowser
     /// <summary>Opens a circle with all of its jobs, or closes the one that's open.</summary>
     public void Open(JobStage? stage)
     {
-        (Stage, List, page) = (stage, JobList.All, null);
+        (Stage, List, Attention, page) = (stage, JobList.All, null, null);
         if (Sort == JobSort.Progress && stage?.IsUnderway != true) (Sort, IsDescending) = (JobSort.Best, false);
         GoToTop();
     }

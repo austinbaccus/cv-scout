@@ -134,7 +134,7 @@ for (n, job) in jobs.suffix(8).enumerated() {
     try store.saveScreening(job: job.id, resume: resume.id, .interview, reasons: ["It shows everything the posting asks for."], requirements: shown)
     let missing = n == 0 ? [MissingAnswer(question: "When can you start?", options: ["Now", "In two weeks"], why: "Only you know this")] : []
     let draft = try await store.saveDraft(
-        job: job.id, formURL: "\(job.url)/apply", answers: answers, missing: missing, blocker: n == 1 ? "The form has a captcha." : nil)
+        job: job.id, formURL: "\(job.url)/apply", answers: answers, missing: missing, blocker: n == 1 ? "The form has a captcha." : nil, blockerKind: n == 1 ? .antiAI : nil)
     if n == 4 { try store.approve([.init(draft)]) }
 }
 print("Filled \(arguments[0])")

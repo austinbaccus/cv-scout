@@ -291,6 +291,17 @@ class Answer(BaseModel):
     )
 
 
+BlockerKind = Annotated[
+    Literal["security_code", "account_needed", "application_limit", "anti_ai", "other"],
+    Field(
+        description='The user sorts by it. "security_code": the form sends a code, such as by email, and needs it to finish.'
+        ' "account_needed": the site wants an account or a sign-in first. "application_limit": the employer takes only so many'
+        ' applications in a period, and the user is at that limit. "anti_ai": a CAPTCHA, another question or test meant to stop AI'
+        ' agents, or a posting that forbids using AI. "other": anything else, such as a form that can\'t be read'
+    ),
+]
+
+
 class MissingAnswer(BaseModel):
     question: str = Field(description="As the form words it")
     required: bool = True
@@ -395,15 +406,22 @@ def save_prepared_application(
     answers: list[Answer],
     missing: list[MissingAnswer] = [],
     blocker: str | None = None,
+    blocker_kind: BlockerKind | None = None,
 ) -> dict[str, Any]:
     """Save every answer for a job's application form, without sending it. The user then approves it on the website.
 
     List what the documents don't answer in `missing`: never guess. Give `blocker`, in one plain sentence, if an agent can't
-    send the form at all, for example because of a CAPTCHA or a login. The user's own answers are kept when you save again.
+    send the form at all, for example because of a CAPTCHA or a login, and always say what kind it is in `blocker_kind`. The user's own answers are kept when you save again.
     Links to GitHub repositories that aren't public are refused: mention those projects by name only.
     """
     return _call(
-        steps.save_draft, job_id, form_url, [a.model_dump() for a in answers], [m.model_dump() for m in missing], blocker
+        steps.save_draft,
+        job_id,
+        form_url,
+        [a.model_dump() for a in answers],
+        [m.model_dump() for m in missing],
+        blocker,
+        blocker_kind=blocker_kind,
     )
 
 
@@ -434,14 +452,15 @@ def finish_submission(
     note: str,
     missing: list[MissingAnswer] = [],
     blocked: bool = False,
+    blocker_kind: BlockerKind | None = None,
 ) -> dict[str, Any]:
     """Report what came of an application you started.
 
     "sent": the site confirmed it, and `note` quotes the confirmation. "unknown": you pressed submit but saw no confirmation.
     "not_sent": you're certain that nothing was sent, and `note` says why. Then list new questions in `missing`, or set
-    `blocked` if only a person can finish the form. Never retry one that is unknown.
+    `blocked` and `blocker_kind` if only a person can finish the form. Never retry one that is unknown.
     """
-    draft = _call(steps.finish_submission, job_id, result, note, [m.model_dump() for m in missing], blocked)
+    draft = _call(steps.finish_submission, job_id, result, note, [m.model_dump() for m in missing], blocked, blocker_kind)
     return {key: draft[key] for key in ("job_id", "company", "title", "state", "progress")}
 
 

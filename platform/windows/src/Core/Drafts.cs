@@ -11,7 +11,7 @@ public sealed partial class Store
 {
     private const string DraftSql = $"""
         SELECT d.*, j.company, j.title, j.location, j.workplace, j.pay_min, j.pay_max, j.url, j.closed_at, j.fit, r.file AS resume,
-          {JobSql.Progress} AS progress
+          {JobSql.Progress} AS progress, {JobSql.Attention} AS attention
         {JobSql.FromDrafts}
         """;
 
@@ -49,9 +49,10 @@ public sealed partial class Store
     }
 
     /// <summary>Keep a prepared application. With nothing missing and no blocker, it waits for the user's approval.</summary>
+    /// <param name="blockerKind">Without it, the text of the blocker decides.</param>
     public async Task<Draft> SaveDraft(
         long job, string formUrl, IReadOnlyCollection<FormAnswer> answers, IReadOnlyCollection<MissingAnswer>? missing = null,
-        string? blocker = null, string? note = null)
+        string? blocker = null, Attention? blockerKind = null, string? note = null)
     {
         void CheckReady(Db db)
         {
@@ -67,6 +68,7 @@ public sealed partial class Store
         Database.Read(db => { CheckReady(db); return true; });
         formUrl = WebAddress.Clean(formUrl);
         (missing, blocker) = (missing ?? [], blocker?.OrNull());
+        if (blockerKind is not null && blocker is null) throw new Problem("Say in blocker what is in the way");
         if (answers.Count == 0 && missing.Count == 0 && blocker is null)
             throw new Problem("Give the form's answers, or say what is missing or in the way");
         var hidden = await links.HiddenRepositories(string.Join('\n', answers.Select(answer => answer.Answer))).ConfigureAwait(false);
@@ -80,14 +82,15 @@ public sealed partial class Store
             var (combined, left) = Combine(FindDraft(db, job)?.Answers ?? [], answers, missing);
             db.Run(
                 """
-                INSERT INTO drafts (job_id, form_url, answers, missing, blocker, note, state, updated_at)
-                  VALUES ($job, $url, $answers, $missing, $blocker, $note, $state, $now)
+                INSERT INTO drafts (job_id, form_url, answers, missing, blocker, blocker_kind, note, state, updated_at)
+                  VALUES ($job, $url, $answers, $missing, $blocker, $kind, $note, $state, $now)
                   ON CONFLICT (job_id) DO UPDATE SET form_url = excluded.form_url, answers = excluded.answers,
-                  missing = excluded.missing, blocker = excluded.blocker, note = excluded.note, state = excluded.state,
-                  version = version + 1, approved_at = NULL, started_at = NULL, updated_at = excluded.updated_at
+                  missing = excluded.missing, blocker = excluded.blocker, blocker_kind = excluded.blocker_kind, note = excluded.note,
+                  state = excluded.state, version = version + 1, approved_at = NULL, started_at = NULL, updated_at = excluded.updated_at
                 """,
                 ("job", job), ("url", formUrl), ("answers", Json.Write(combined)), ("missing", Json.Write(left)), ("blocker", blocker),
-                ("note", note?.OrNull()), ("state", DraftState(left, blocker)), ("now", Now));
+                ("kind", blockerKind?.Name()), ("note", note?.OrNull()), ("state", DraftState(left, blocker)), ("now", Now));
+            db.Run(Schema.SortBlockers);
             return Draft(db, job);
         });
     }
@@ -178,9 +181,12 @@ public sealed partial class Store
     });
 
     /// <summary>What came of sending it. Only Sent makes it an application, and Unknown is never tried again by itself.</summary>
+    /// <param name="blockerKind">Without it, the note decides if it was blocked.</param>
     public Draft FinishSubmission(
-        long job, SubmissionResult result, string note, IReadOnlyCollection<MissingAnswer>? missing = null, bool blocked = false)
+        long job, SubmissionResult result, string note, IReadOnlyCollection<MissingAnswer>? missing = null, bool blocked = false,
+        Attention? blockerKind = null)
     {
+        blocked |= blockerKind is not null;
         var said = note.OrNull() ?? throw new Problem("Say what the site showed");
         if (result != SubmissionResult.NotSent && (missing is { Count: > 0 } || blocked))
             throw new Problem("Only an application that wasn't sent can have missing answers or a blocker");
@@ -194,11 +200,13 @@ public sealed partial class Store
             var blocker = blocked ? said : null;
             db.Run(
                 """
-                UPDATE drafts SET state = $state, note = $note, answers = $answers, missing = $missing, blocker = $blocker, version = version + 1,
-                  updated_at = $now WHERE job_id = $job
+                UPDATE drafts SET state = $state, note = $note, answers = $answers, missing = $missing, blocker = $blocker, blocker_kind = $kind,
+                  version = version + 1, updated_at = $now WHERE job_id = $job
                 """,
                 ("state", result == SubmissionResult.NotSent ? DraftState(left, blocker) : result.Name()), ("note", said),
-                ("answers", Json.Write(answers)), ("missing", Json.Write(left)), ("blocker", blocker), ("now", Now), ("job", job));
+                ("answers", Json.Write(answers)), ("missing", Json.Write(left)), ("blocker", blocker),
+                ("kind", blockerKind?.Name()), ("now", Now), ("job", job));
+            db.Run(Schema.SortBlockers);
             return Draft(db, job);
         });
     }

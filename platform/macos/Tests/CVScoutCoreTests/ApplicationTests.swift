@@ -222,6 +222,32 @@ struct ApplicationTests {
         #expect(try app.progress(jobs[1]) == .resumeReady)
     }
 
+    @Test func everyApplicationThatWaitsSaysWhatItNeeds() async throws {
+        let jobs = try await [app.approved(1), app.approved(2), app.approved(3), app.approved(4), app.approved(5)]
+        for job in jobs.dropLast() { _ = try store.startSubmission(job: job) }
+        try store.finishSubmission(job: jobs[0], .unknown, note: "The page went blank")
+        try store.finishSubmission(job: jobs[1], .notSent, note: "New question", missing: [notice])
+        // The agent's word counts for more than the text, and a blocker for more than a question.
+        try store.finishSubmission(job: jobs[2], .notSent, note: "Sign in first", missing: [notice], blockerKind: .applicationLimit)
+        try store.finishSubmission(job: jobs[3], .notSent, note: "Sign in first", blocked: true)
+        let needs: [Attention?] = [.checkSent, .questions, .applicationLimit, .accountNeeded, nil]
+        #expect(try jobs.map { try store.job($0).attention } == needs && jobs.map { try store.draft(forJob: $0).attention } == needs)
+        await expectRefused("isn't being sent") { try store.finishSubmission(job: jobs[0], .notSent, note: "x", blockerKind: .other) }
+
+        var query = JobQuery(.all)
+        (query.stage, query.sort) = (.needsAttention, .progress)
+        #expect(try app.queue(query) == [4, 3, 2, 1] && store.jobsPerStage()[.needsAttention] == 4)
+        #expect(try store.drafts().sorted { $0.standing < $1.standing }.map(\.jobId) == [3, 2, 1, 4, 0].map { jobs[$0] })
+        query.attention = .questions
+        #expect(try app.queue(query) == [2])
+
+        // Preparing it again takes the old kind away.
+        #expect(try await app.prepare(jobs[3]).attention == nil)
+        await expectRefused("in the way") {
+            try await store.saveDraft(job: jobs[3], formURL: "https://a.com", answers: [answer], blockerKind: .other)
+        }
+    }
+
     @Test func applyingByHandWhileAnAgentSends() async throws {
         let job = try await app.approved()
         _ = try store.startSubmission(job: job)

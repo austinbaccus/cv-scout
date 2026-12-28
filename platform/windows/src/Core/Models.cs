@@ -83,6 +83,19 @@ public enum JobProgress
     ResumeReady, NeedsYou, ToApprove, Approved, Sending, CheckSent, Applied,
 }
 
+/// <summary>Why an application waits for the user, in the order that the lists sort by. An agent says which kind of blocker there is.</summary>
+public enum Attention
+{
+    SecurityCode, AccountNeeded, ApplicationLimit,
+
+    /// <summary>Nothing is in the way but questions, so an agent never says this one.</summary>
+    Questions,
+    AntiAi, Other,
+
+    /// <summary>It may have been sent. That isn't a blocker either.</summary>
+    CheckSent,
+}
+
 /// <summary>What a job, a prepared application and a sent one have in common.</summary>
 public interface IJobFacts
 {
@@ -121,6 +134,9 @@ public sealed record Job : IJobFacts
     public long? ApplicationId { get; init; }
     public JobProgress? Progress { get; init; }
 
+    /// <summary>Only there while its application waits for the user.</summary>
+    public Attention? Attention { get; init; }
+
     /// <summary>Only there when one job is asked for, because it can be long.</summary>
     public string? Description { get; init; }
 
@@ -133,7 +149,7 @@ public sealed record Job : IJobFacts
         Rank = row.NumberOrNull("rank"), Reason = row.TextOrNull("reason"), PostedAt = row.TimeOrNull("posted_at"),
         FoundAt = row.Time("found_at"), ClosedAt = row.TimeOrNull("closed_at"), Fit = row.Number("fit"), FitReason = row.TextOrNull("fit_reason"),
         FitBy = row.ChoiceOrNull<Decider>("fit_by"), ApplicationId = row.IdOrNull("application_id"),
-        Progress = row.ChoiceOrNull<JobProgress>("progress"),
+        Progress = row.ChoiceOrNull<JobProgress>("progress"), Attention = row.ChoiceOrNull<Attention>("attention"),
     };
 }
 
@@ -154,6 +170,7 @@ public sealed record JobQuery(JobList List = JobList.Accepted)
     public int? MaxFit { get; init; }
     public JobProgress? Progress { get; init; }
     public JobStage? Stage { get; init; }
+    public Attention? Attention { get; init; }
 }
 
 public sealed record SavedPosting(string Url, JobStatus Status, bool Open);
@@ -230,6 +247,7 @@ public sealed record Draft : IJobFacts
     public required Items<FormAnswer> Answers { get; init; }
     public required Items<MissingAnswer> Missing { get; init; }
     public string? Blocker { get; init; }
+    public Attention? BlockerKind { get; init; }
     public required DraftState State { get; init; }
     public required int Version { get; init; }
     public string? Note { get; init; }
@@ -247,16 +265,17 @@ public sealed record Draft : IJobFacts
     public int Fit { get; init; }
     public string? Resume { get; init; }
     public JobProgress? Progress { get; init; }
+    public Attention? Attention { get; init; }
 
     internal static Draft From(Row row) => new()
     {
         JobId = row.Id("job_id"), FormUrl = row.Text("form_url"), Answers = row.List<FormAnswer>("answers"), Missing = row.List<MissingAnswer>("missing"),
-        Blocker = row.TextOrNull("blocker"), State = row.Choice<DraftState>("state"), Version = row.Number("version"), Note = row.TextOrNull("note"),
+        Blocker = row.TextOrNull("blocker"), BlockerKind = row.ChoiceOrNull<Attention>("blocker_kind"), State = row.Choice<DraftState>("state"), Version = row.Number("version"), Note = row.TextOrNull("note"),
         ApprovedAt = row.TimeOrNull("approved_at"), StartedAt = row.TimeOrNull("started_at"), UpdatedAt = row.Time("updated_at"),
         Company = row.Text("company"), Title = row.Text("title"), Location = row.TextOrNull("location"),
         Workplace = row.ChoiceOrNull<Workplace>("workplace"), PayMin = row.NumberOrNull("pay_min"), PayMax = row.NumberOrNull("pay_max"),
         Url = row.Text("url"), ClosedAt = row.TimeOrNull("closed_at"), Fit = row.Number("fit"), Resume = row.TextOrNull("resume"),
-        Progress = row.ChoiceOrNull<JobProgress>("progress"),
+        Progress = row.ChoiceOrNull<JobProgress>("progress"), Attention = row.ChoiceOrNull<Attention>("attention"),
     };
 }
 
