@@ -169,6 +169,7 @@ private struct Bubble: View {
     let pick: () -> Void
     /// What the button style puts around the number, so that the whole button gets the size that was asked for.
     @State private var padding: CGFloat = 12
+    @State private var isHovered = false
 
     var body: some View {
         let inside = max(1, size - padding)
@@ -178,7 +179,9 @@ private struct Bubble: View {
                 .foregroundStyle(isOpen ? AnyShapeStyle(.white) : count == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .frame(width: inside, height: inside)
         }
-        .roundGlass(isOn: isOpen)
+        .roundGlass(isOn: isOpen, isHovered: isHovered)
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: 0.15), value: isHovered)
         .onGeometryChange(for: CGFloat.self) { $0.size.width - inside } action: { padding = max(0, $0) }
         .help("\(stage.meaning): \(CVScout.count(count ?? 0, "job"))")
         .accessibilityLabel("\(stage.name), \(CVScout.count(count ?? 0, "job"))")
@@ -192,14 +195,16 @@ private struct Bubble: View {
 }
 
 extension View {
-    /// The system's own round button of Liquid Glass, which also decides how it reacts to the pointer. Before macOS 26 it's a bordered one.
-    @ViewBuilder fileprivate func roundGlass(isOn: Bool) -> some View {
+    /// The system's own round button of Liquid Glass. The system hardly shows that the pointer is over it, so the tint of the glass does.
+    /// Before macOS 26 it's a bordered button.
+    @ViewBuilder fileprivate func roundGlass(isOn: Bool, isHovered: Bool) -> some View {
+        let tint: Color? = isOn ? .accentColor.opacity(isHovered ? 0.8 : 1) : isHovered ? .primary.opacity(0.15) : nil
         if #available(macOS 26, *) {
-            buttonStyle(.glass(isOn ? .regular.tint(.accentColor) : .regular)).buttonBorderShape(.circle)
+            buttonStyle(.glass(.regular.tint(tint))).buttonBorderShape(.circle)
         } else if isOn {
-            buttonStyle(.borderedProminent).buttonBorderShape(.circle)
+            buttonStyle(.borderedProminent).buttonBorderShape(.circle).tint(tint)
         } else {
-            buttonStyle(.bordered).buttonBorderShape(.circle)
+            buttonStyle(.bordered).buttonBorderShape(.circle).tint(tint)
         }
     }
 }
