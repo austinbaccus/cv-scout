@@ -91,11 +91,11 @@ struct ApplicationsPage: View {
             .width(min: 130, ideal: 145, max: 200)
             if width > 1080 { TableColumn("Fit", value: \.fit) { FitTrack(fit: $0.fit) }.width(90) }
             TableColumn("") { application in
-                HStack(spacing: 6) {
+                HStack(spacing: 14) {
                     OutsideButton("Open Site", application.applyUrl ?? application.url)
                     Button("Details…") { opened = application }
                 }
-                .controlSize(.small).frame(maxWidth: .infinity, alignment: .trailing)
+                .inRow().frame(maxWidth: .infinity, alignment: .trailing)
             }
             .width(150)
         }
@@ -189,11 +189,11 @@ private struct ToSend: View {
             TableColumn("Left to Do") { Text($0.leftToDo).lineLimit(2).help($0.leftToDo) }.width(min: 120, ideal: max(160, (width - 520) / 2))
             if width > 860 { TableColumn("Fit") { FitTrack(fit: $0.fit) }.width(90) }
             TableColumn("") { draft in
-                HStack(spacing: 6) {
+                HStack(spacing: 14) {
                     if let file = draft.resume { ResumeButton(store: store, name: "Resume", file: file) }
                     Button("Review…") { opened = draft }
                 }
-                .controlSize(.small).frame(maxWidth: .infinity, alignment: .trailing)
+                .inRow().frame(maxWidth: .infinity, alignment: .trailing)
             }
             .width(150)
         }

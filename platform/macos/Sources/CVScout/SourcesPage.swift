@@ -91,7 +91,7 @@ struct SourcesPage: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(source.name).fontWeight(.medium).lineLimit(1)
                     if let url = webLink(source.url) {
-                        Link(source.shortURL, destination: url).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).help(source.url)
+                        Button(source.shortURL) { NSWorkspace.shared.open(url) }.buttonStyle(.plain).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).help(source.url)
                     }
                 }
                 .padding(.vertical, 3).opacity(source.enabled ? 1 : 0.5)
@@ -128,8 +128,8 @@ struct SourcesPage: View {
 
     /// The same menu as a right click on the row.
     private func more(_ source: Source) -> some View {
-        Menu { menu(source) } label: { Image(systemName: "ellipsis") }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(work.isBusy)
+        Menu { menu(source) } label: { Image(systemName: "ellipsis").frame(width: 22, height: 22).contentShape(Rectangle()) }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().disabled(work.isBusy)
             .help("More").accessibilityLabel("More for \(source.name)")
     }
 

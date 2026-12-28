@@ -297,7 +297,7 @@ private struct IconButton: View {
         } label: {
             Image(systemName: icon).frame(width: 20, height: 20).contentShape(Rectangle())
         }
-        .buttonStyle(.borderless).help(help).accessibilityLabel(label)
+        .buttonStyle(.plain).foregroundStyle(.secondary).help(help).accessibilityLabel(label)
     }
 }
 

@@ -6,22 +6,11 @@ on:
 permissions:
   contents: read
 jobs:
-  cells:
-    runs-on: macos-26
-    timeout-minutes: 15
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@v7
-      - run: xcrun swiftc -O -swift-version 5 -o cells .github/speed/cells.swift
-      - run: ./cells
   measure:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: before the restyle, from: e76fc4aa16a60ba2f2827835128561118472ea2d }
-          - { name: before the menus, from: 9b76feffad42cd6f60314f821814d91ad41d2157 }
           - { name: now, from: "" }
     name: ${{ matrix.name }}
     runs-on: macos-26

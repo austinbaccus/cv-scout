@@ -146,11 +146,14 @@ struct StageTrack: View {
     let outcome: Outcome
 
     var body: some View {
-        LevelIndicator(
-            style: .discreteCapacity, value: Stage.allCases.count { $0.step <= stage.step }, most: Stage.allCases.count,
-            color: outcome.isActive || outcome == .offer ? .controlAccentColor : .systemGray
-        )
-        .frame(width: 112, height: 12)
+        let color = RowColor(outcome.isActive || outcome == .offer ? .accentColor : .gray)
+        // Not NSLevelIndicator, because tables have one in each row. See RowChoices.
+        HStack(spacing: 2) {
+            ForEach(Stage.allCases, id: \.self) { one in
+                RoundedRectangle(cornerRadius: 2).fill(one.step <= stage.step ? AnyShapeStyle(color) : AnyShapeStyle(.quaternary))
+            }
+        }
+        .frame(width: 112, height: 10)
         .help(stage.name)
         .accessibilityElement()
         .accessibilityLabel("Got to: \(stage.name)")
