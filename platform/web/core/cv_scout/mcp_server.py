@@ -417,7 +417,8 @@ def get_prepared_application(job_id: int, ctx: Context) -> dict[str, Any]:
 def start_submission(job_id: int, ctx: Context) -> dict[str, Any]:
     """Get an approved application to send now. It fails for anything the user hasn't approved: then don't send it.
 
-    Send exactly these answers and this resume. Each application is handed out once, so always call finish_submission after.
+    Send these answers and this resume unchanged. For questions they don't cover, get_instructions for submit-applications says where
+    to look up the answer. Each application is handed out once, so always call finish_submission after.
     Get the resume with get_resume_file, or open `resume_download` with the playwright browser. Other browsers can stop to ask a
     person where to save it.
     """

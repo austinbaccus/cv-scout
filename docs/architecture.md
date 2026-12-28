@@ -83,7 +83,7 @@ A job needs no decision and no rating to get a resume. The resume agent's list h
 | Resume ready | The applier reads the form and calls `save_prepared_application` |
 | Needs you | You answer what the documents don't cover, or send it by hand if an agent can't |
 | To approve | You approve the batch on the Applications page, or one job in the list of jobs |
-| Approved | The applier calls `start_submission`, sends it, and calls `finish_submission` |
+| Approved | The applier calls `start_submission`, sends it, and calls `finish_submission`. Questions that only show up while sending are answered from your documents and earlier answers, and noted on the application |
 | Check if sent | An agent may have sent it but saw no confirmation. You find out |
 
 The core enforces these, whatever an agent does through MCP:

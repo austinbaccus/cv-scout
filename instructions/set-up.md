@@ -59,7 +59,7 @@ If it refuses, fix the layout yourself and save again. That isn't the user's pro
 Call `read_document("application-answers-template")`. Its parts on texts and emails, demographic questions and quick questions are sensible defaults: tell the user what they do in a sentence
 or two, and change what they don't like. Ask for the rest, a few at a time:
 
-1. Whether they can legally work in the US, and whether they'll need a visa sponsored.
+1. Whether they're at least 18, whether they can legally work in the US, and whether they'll need a visa sponsored.
 2. When they could start, and whether they'd move for a job.
 3. What pay to ask for when a posting doesn't say.
 4. Whether they've been convicted of a felony. Say that many forms ask, and that they can leave it out. Forms that ask will then wait for them.

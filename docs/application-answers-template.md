@@ -13,6 +13,7 @@ The user's answers to questions that most application forms ask. Use them for fi
 
 | Question | Answer |
 |---|---|
+| Are you at least 18 years old? This covers any younger minimum too | <Yes or No> |
 | Are you a U.S. citizen? | <Yes or No> |
 | Are you eligible or authorized to work in the U.S.? | <Yes or No> |
 | Will you now or in the future require visa sponsorship? | <Yes or No> |
@@ -63,10 +64,13 @@ Only link a GitHub repository that anyone can open without signing in. Mention a
 
 These only slow an application down. Answer them and move on: never leave them for the user, and never hold an application back over them.
 
+The same goes for any other everyday detail that doesn't matter for getting the job, also when it isn't listed here. Give the ordinary answer that fits what the documents say, and never ask the user.
+
 | Question | Answer |
 |---|---|
+| What type of phone or device is your number? | Mobile, or the closest choice, such as "Cell" |
 | How did you hear about this job, or about us? | A job board. If that isn't a choice, pick the closest one, such as "Online" or "Other". If it asks which one, write "Job board" |
-| Have you ever worked for this company, or for any company it names? | No, unless it's an employer listed in the document `experience`. Then Yes, because the resume shows it |
+| Do you work for this company now, or have you ever, or for any company it names? This covers employee, contractor, temporary and intern work | No, unless it's an employer listed in the document `experience`. Then Yes, because the resume shows it |
 | Do you have relatives, friends or anyone else you know working here? This covers every variant | No |
 
 ## Texts and emails
