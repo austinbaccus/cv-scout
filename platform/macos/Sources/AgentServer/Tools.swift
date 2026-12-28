@@ -64,7 +64,7 @@ struct Tools: Sendable {
             let job = try store.judge(given.get("job_id"), accept: accept, by: .agent, reason: given.get("reason"), rank: rank)
             return record(job).only("id", "company", "title", "status", "rank", "reason")
 
-        // The steps after a job is accepted
+        // The steps from a found job to a sent application
         case .listJobsNeeding:
             let step = try given.get("step", as: AgentStep.self)
             let found = try store.jobsNeeding(step, limit: given.get("limit"))

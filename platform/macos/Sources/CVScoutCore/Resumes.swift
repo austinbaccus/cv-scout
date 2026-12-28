@@ -9,12 +9,12 @@ public struct ResumeFile: Sendable, Equatable {
 }
 
 extension Store {
-    /// The jobs that are ready for a step, best first. Only rating includes jobs still to review, after the accepted ones.
+    /// The jobs that are ready for a step, in the order to do them.
     public func jobsNeeding(_ step: AgentStep, limit: Int = 25) throws -> (total: Int, items: [ReadyJob]) {
         let ready =
             switch step {
             case .rate: "j.fit = 0 AND a.id IS NULL AND (j.status = 'accepted' OR (j.status = 'new' AND \(JobSQL.inTurn)))"
-            case .resume: "\(JobSQL.progress) IN ('needs_resume', 'resume_problem', 'needs_rewrite')"
+            case .resume: JobSQL.needsResume
             case .screen: "\(JobSQL.progress) = 'to_screen'"
             case .prepare: "\(JobSQL.progress) = 'resume_ready'"
             case .submit: "\(JobSQL.progress) = 'approved'"
@@ -30,7 +30,7 @@ extension Store {
                         WHERE o.id <> j.id AND o.company_key = j.company_key AND (oa.applied_at > :month
                           OR (oa.id IS NULL AND od.job_id IS NOT NULL AND o.status = 'accepted' AND o.closed_at IS NULL)))
                         AS others_at_company
-                    \(whole) ORDER BY j.status = 'accepted' DESC, \(JobSQL.bestFirst) LIMIT :limit
+                    \(whole) ORDER BY \(JobSQL.workOrder) LIMIT :limit
                     """, arguments: self.moments &+ ["limit": max(1, min(limit, 100))])
             if step == .resume { for i in items.indices { items[i].screening = try self.lastRejection(db, job: items[i].job.id) } }
             return (total, items)
@@ -42,7 +42,7 @@ extension Store {
     func openJob(_ db: Database, _ id: Int64) throws -> Job {
         let job = try job(db, id)
         if job.applicationId != nil { throw Problem.invalid("The user already applied to this job") }
-        if job.status != .accepted { throw Problem.invalid("This job isn't on the Interested list") }
+        if job.status == .rejected { throw Problem.invalid("This job was turned down. The user can press Interested to bring it back") }
         if job.closedAt != nil { throw Problem.invalid("This posting was taken down") }
         if job.progress == .sending || job.progress == .checkSent {
             throw Problem.invalid("This application is being sent, or may have been. Leave it alone")
@@ -68,6 +68,8 @@ extension Store {
                       (SELECT feedback FROM resumes WHERE job_id = :job AND state <> 'ready' ORDER BY id DESC LIMIT 1))
                     """, arguments: ["job": jobID, "content": content, "now": self.now.micros])
             let id = db.lastInsertedRowID
+            // Work has started, so it isn't waiting for a decision any more. Nobody decided on it, so `decided_by` stays empty.
+            try db.execute(sql: "UPDATE jobs SET status = 'accepted' WHERE id = ? AND status = 'new'", arguments: [jobID])
             try self.resumeChanged(db, job: jobID)
             return try self.resume(db, id)
         }
