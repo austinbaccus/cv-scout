@@ -2,48 +2,45 @@ import CVScoutCore
 import SwiftUI
 
 struct MainWindow: View {
-    /// How tall the bar at the top is that the window buttons sit in.
-    static let bar: CGFloat = 28
-
     @Environment(AppModel.self) private var model
-    @State private var isFullScreen = false
 
     var body: some View {
-        content
-            .frame(minWidth: 960, maxWidth: .infinity, minHeight: 500, maxHeight: .infinity)
-            .background(Color.page)
-            .foregroundStyle(Color.ink)
-            .font(.mono())
-            .tint(.brand)
-            .ignoresSafeArea()
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { _ in isFullScreen = true }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { _ in isFullScreen = false }
+        content.frame(minWidth: 960, maxWidth: .infinity, minHeight: 440, maxHeight: .infinity)
     }
 
     @ViewBuilder private var content: some View {
         switch model.state {
         case .failed(let problem):
-            Text(problem).lineSpacing(5).frame(maxWidth: 540).textSelection(.enabled)
+            Nothing("CV Scout Can’t Open", "exclamationmark.triangle", problem).textSelection(.enabled)
         case .ready(let store):
-            HStack(spacing: 0) {
-                if model.isSidebarShown {
-                    Sidebar()
-                    Rectangle().fill(Color.hairline).frame(width: 1)
+            NavigationSplitView(columnVisibility: sidebar) {
+                List(selection: page) {
+                    ForEach(Page.allCases) { Label($0.name, systemImage: $0.icon).tag($0).accessibilityIdentifier("page-\($0.rawValue)") }
                 }
-                VStack(spacing: 0) {
-                    UpdateBanner(updates: model.updates)
-                    SetUpBanner(store: store)
-                    PageView(page: model.page, store: store)
-                        // A page that doesn't fit is cut off on the right, and doesn't push the sidebar out of the window.
-                        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).clipped()
-                }
-                .padding(.top, Self.bar)
-            }
-            .overlay(alignment: .topLeading) {
-                // Right of the window buttons, which full screen doesn't have.
-                SidebarButton().padding(.leading, isFullScreen ? 12 : 82).frame(height: Self.bar)
+                .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 260)
+            } detail: {
+                PageView(page: model.page, store: store)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        VStack(spacing: 0) {
+                            UpdateBanner(updates: model.updates)
+                            SetUpBanner(store: store)
+                        }
+                    }
+                    // Without a least size of 0, the split view gets as tall as the page says that it needs, also when that's taller than
+                    // the window. Text that wraps says so for the narrowest it can be, and the top of the sidebar then leaves the window.
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+                    .navigationTitle(model.page.name)
             }
         }
+    }
+
+    private var sidebar: Binding<NavigationSplitViewVisibility> {
+        Binding { model.isSidebarShown ? .all : .detailOnly } set: { model.isSidebarShown = $0 != .detailOnly }
+    }
+
+    /// A click beside the pages leaves the open one open.
+    private var page: Binding<Page?> {
+        Binding { model.page } set: { if let page = $0 { model.page = page } }
     }
 }
 
@@ -54,7 +51,6 @@ private struct PageView: View {
     var body: some View {
         switch page {
         case .stats: StatsPage(store: store)
-        case .settings: SettingsPage(store: store)
         case .sources: SourcesPage(store: store)
         case .jobs: JobsPage(store: store)
         case .applications: ApplicationsPage(store: store)
@@ -64,62 +60,24 @@ private struct PageView: View {
     }
 }
 
-private struct SidebarButton: View {
-    @Environment(AppModel.self) private var model
-    @State private var isHovered = false
+/// A message above the page, with what can be done about it.
+struct TopBanner<Buttons: View>: View {
+    let icon: String
+    let text: String
+    @ViewBuilder let buttons: Buttons
 
     var body: some View {
-        Button {
-            model.isSidebarShown.toggle()
-        } label: {
-            Image(systemName: "sidebar.left").font(.system(size: 14)).foregroundStyle(isHovered ? Color.ink : .muted)
-                .frame(width: 26, height: 24).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .help(model.isSidebarShown ? "Hide the sidebar" : "Show the sidebar")
-        .accessibilityLabel(model.isSidebarShown ? "Hide the sidebar" : "Show the sidebar")
-    }
-}
-
-private struct Sidebar: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 12) {
-                Mark().frame(width: 28, height: 28)
-                Heading("CV SCOUT")
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.title2).foregroundStyle(.tint).accessibilityHidden(true)
+                Text(text).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                buttons
             }
-            .padding(.horizontal, 8).padding(.top, 14)
-            VStack(spacing: 4) { ForEach(Page.allCases) { SidebarItem(page: $0) } }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            Divider()
         }
-        .padding(.horizontal, 12).padding(.top, MainWindow.bar).padding(.bottom, 16)
-        .frame(width: 208)
-    }
-}
-
-private struct SidebarItem: View {
-    let page: Page
-    @Environment(AppModel.self) private var model
-    @State private var isHovered = false
-
-    var body: some View {
-        let isCurrent = model.page == page
-        let shape = RoundedRectangle(cornerRadius: 6)
-        Button {
-            model.page = page
-        } label: {
-            Text(page.name).font(.mono(12)).tracking(0.96).textCase(.uppercase)
-                .foregroundStyle(isCurrent ? Color.primaryInk : isHovered ? .ink : .muted)
-                .padding(.horizontal, 11).frame(maxWidth: .infinity, minHeight: 33, alignment: .leading)
-                .background(isCurrent ? Color.primaryFill : isHovered ? .rowHover : .clear, in: shape)
-                .contentShape(shape)
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .background(.bar)
     }
 }
 
@@ -133,16 +91,13 @@ private struct SetUpBanner: View {
         // Not a Group, because a task on nothing at all never starts.
         VStack(spacing: 0) {
             if missing.value?.isEmpty == false, model.page != .aboutMe, model.page != .mcp {
-                HStack(spacing: 8) {
-                    Text("Welcome! Before jobs can be found for you, your agent has to know about you. Connect it on the MCP page, then paste the set-up prompt. To bring over what you have from another CV Scout, import it in the settings.")
-                        .note()
-                    Spacer(minLength: 0)
-                    Button("Open MCP") { model.page = .mcp }.buttonStyle(.scout)
-                    if model.page != .settings { Button("Open settings") { model.page = .settings }.buttonStyle(.scout) }
+                TopBanner(
+                    icon: "hand.wave",
+                    text: "Welcome! Before jobs can be found for you, your agent has to know about you. Connect it on the MCP page, then paste the set-up prompt. To bring over what you have from another CV Scout, import it in the settings."
+                ) {
+                    SettingsLink { Text("Open Settings…") }
+                    Button("Open MCP") { model.page = .mcp }.buttonStyle(.borderedProminent)
                 }
-                .padding(12)
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.hairline))
-                .padding(.horizontal, 24).padding(.top, 12)
             }
         }
         .task { await missing.follow(store) { db in try store.missingDocuments(db) } }

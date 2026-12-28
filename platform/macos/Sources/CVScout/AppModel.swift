@@ -8,7 +8,7 @@ import SystemConfiguration
 
 /// The pages, in the order of the sidebar.
 enum Page: String, CaseIterable, Identifiable {
-    case jobs, stats, applications, sources, aboutMe, mcp, settings
+    case jobs, stats, applications, sources, aboutMe, mcp
 
     var id: Self { self }
 
@@ -20,7 +20,17 @@ enum Page: String, CaseIterable, Identifiable {
         case .sources: "Sources"
         case .aboutMe: "About Me"
         case .mcp: "MCP"
-        case .settings: "Settings"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .jobs: "briefcase"
+        case .stats: "chart.bar"
+        case .applications: "paperplane"
+        case .sources: "globe"
+        case .aboutMe: "person.crop.circle"
+        case .mcp: "point.3.connected.trianglepath.dotted"
         }
     }
 }
