@@ -102,12 +102,15 @@ private struct Reached: View {
         Card("How Far They Got") {
             Chart(Stage.allCases, id: \.self) { stage in
                 let reached = stats.reached[stage] ?? 0
-                BarMark(x: .value("Applications", reached), y: .value("Stage", stage.name))
+                BarMark(x: .value("Applications", reached), y: .value("Stage", stage.name), height: .fixed(14))
                     .annotation(position: .trailing) { Text(reached.formatted()).font(.callout).monospacedDigit() }
             }
             .chartXAxis(.hidden)
-            .chartXScale(domain: 0...max(1, stats.applications))
-            .frame(height: 230)
+            // The longest bar leaves room for its number.
+            .chartXScale(domain: 0...max(1, stats.applications), range: .plotDimension(endPadding: 52))
+            // The names stand beside the bars, without lines between the rows.
+            .chartYAxis { AxisMarks(preset: .aligned, position: .leading) { _ in AxisValueLabel().font(.callout) } }
+            .frame(height: 256)
             Text("Each bar counts the applications that got at least that far.").note()
         }
     }
