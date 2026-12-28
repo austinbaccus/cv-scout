@@ -156,7 +156,8 @@ final class AppModel {
         while !Task.isCancelled {
             do {
                 let running = try await AgentServer(
-                    store: store, catalog: DataFolder.catalog, version: AppVersion.current, settings: settings, report: { Log.write($0, $1) })
+                    store: store, catalog: DataFolder.catalog, version: AppVersion.current, settings: settings,
+                    claude: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude"), report: { Log.write($0, $1) })
                 server = .listening(port: running.port)
                 Log.write("The MCP server listens on port \(running.port)")
                 while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }

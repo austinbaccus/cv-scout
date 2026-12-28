@@ -95,6 +95,12 @@ curl -fs "$site/api/mcp/tools" | grep -q get_instructions
 curl -fs "$site/mcp" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | grep -q get_profile
 
+echo "Claude Code gets the slash commands when it connects"
+mkdir -p ~/.claude
+curl -fsS -A "claude-code/2.1.358 (cli)" -H "Accept: application/json, text/event-stream" -H "Content-Type: application/json" "$site/mcp" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"prompts/list","params":{}}' >/dev/null
+grep -q 'get_instructions("find-jobs")' ~/.claude/skills/cv-find-jobs/SKILL.md
+
 echo "The finder and the resume maker reach the core"
 tries=0
 until grep -q "GET /api/sources/due.* 200" "$data/logs/core.log" && grep -q "GET /api/resume-requests.* 200" "$data/logs/core.log"; do

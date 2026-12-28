@@ -5,6 +5,9 @@ import NIOCore
 import NIOHTTP1
 import NIOPosix
 
+/// Set on requests from the computer that the server runs on, and removed from any other.
+let sameComputerHeader = "CV-Scout-Same-Computer"
+
 /// The small web server in front of the MCP server. It also gives out resumes, for agents that upload them with a browser.
 final class WebServer: Sendable {
     private let threads: MultiThreadedEventLoopGroup
@@ -143,8 +146,11 @@ private final class Connection: ChannelInboundHandler {
         case .end:
             guard let head else { return }
             self.head = nil
+            var headers = head.headers
+            headers.remove(name: sameComputerHeader)
+            if let client = context.remoteAddress?.ipAddress, client == context.localAddress?.ipAddress { headers.add(name: sameComputerHeader, value: "yes") }
             let request = HTTPRequest(
-                method: head.method.rawValue, headerFields: Array(head.headers), body: body.readableBytes > 0 ? Data(body.readableBytesView) : nil,
+                method: head.method.rawValue, headerFields: Array(headers), body: body.readableBytes > 0 ? Data(body.readableBytesView) : nil,
                 path: String(head.uri.prefix { $0 != "?" }))
             body = ByteBuffer()
             work = Self.answer(request, head, isTooLarge: isTooLarge, router, on: context.channel)

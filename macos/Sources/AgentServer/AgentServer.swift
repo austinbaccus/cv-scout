@@ -28,9 +28,11 @@ public final class AgentServer: Sendable {
     ///
     /// - Parameters:
     ///   - catalog: `shared/mcp.json`.
+    ///   - claude: Claude Code's own folder, to add the slash commands to when an agent connects from this computer. Without it, they aren't.
     ///   - report: Gets what went wrong inside the server, without anything about the user or their jobs.
     public init(
-        store: Store, catalog: URL, version: String, settings: Settings = Settings(), report: @escaping @Sendable (String, any Error) -> Void = { _, _ in }
+        store: Store, catalog: URL, version: String, settings: Settings = Settings(), claude: URL? = nil,
+        report: @escaping @Sendable (String, any Error) -> Void = { _, _ in }
     ) async throws {
         let tools = Tools(store: store, catalog: try Catalog(catalog))
         server = Server(
@@ -38,7 +40,21 @@ public final class AgentServer: Sendable {
         // The web server checks Host and Origin, for every address.
         transport = StatelessHTTPServerTransport(validators: [ContentTypeValidator(), ProtocolVersionValidator()])
 
-        await server.setHandler(for: ListTools.self) { _, _ in .init(tools: tools.catalog.tools) }
+        // Agents ask for the tools and prompts when they connect, so that is when Claude Code on this computer gets its slash commands.
+        // Claude Desktop connects through mcp-remote, which doesn't say who it's for, so they are added whichever agent asks.
+        let addCommands: @Sendable (HTTPRequest?) -> Bool = { request in
+            guard let claude, request?.value(forHeader: sameComputerHeader) != nil else { return false }
+            do {
+                return try CommandSkill.add(try store.instructions(), to: claude)
+            } catch {
+                report("The slash commands couldn't be added to Claude Code", error)
+                return false
+            }
+        }
+        await server.setHandler(for: ListTools.self) { _, context in
+            _ = addCommands(context.httpRequest)
+            return .init(tools: tools.catalog.tools)
+        }
         await server.setHandler(for: CallTool.self) { call, context in
             do {
                 return try await tools.call(call.name, call.arguments, host: context.httpRequest?.value(forHeader: "Host") ?? "localhost:8080")
@@ -53,9 +69,12 @@ public final class AgentServer: Sendable {
         }
         // The same commands for harnesses that show a server's prompts in a menu. Not all do, so get_instructions is the way that always works.
         await server.setHandler(for: ListPrompts.self) { _, context in
-            // Claude Code would list them as /mcp__cv-scout__cv-find-jobs. It gets /cv-find-jobs from the skills on the MCP page.
-            if context.httpRequest?.value(forHeader: "User-Agent")?.hasPrefix("claude-code/") == true { return .init(prompts: []) }
-            return .init(prompts: try store.instructions().map { Prompt(name: Instructions.prefix + $0.name, description: $0.description, arguments: []) })
+            let commands = try store.instructions()
+            // Claude Code would list them as /mcp__cv-scout__cv-find-jobs, next to /cv-find-jobs.
+            if addCommands(context.httpRequest), context.httpRequest?.value(forHeader: "User-Agent")?.hasPrefix("claude-code/") == true {
+                return .init(prompts: [])
+            }
+            return .init(prompts: commands.map { Prompt(name: Instructions.prefix + $0.name, description: $0.description, arguments: []) })
         }
         await server.setHandler(for: GetPrompt.self) { prompt, _ in
             do {

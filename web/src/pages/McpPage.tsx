@@ -29,11 +29,13 @@ const HARNESSES: Harness[] = [
     id: "claude-code",
     label: "Claude Code",
     steps: [
-      { text: "Run this once in a terminal. It makes the server available in every folder.", code: `claude mcp add --transport http --scope user ${NAME} ${ADDRESS}`, label: "command" },
+      { text: "Run this once in a terminal. It connects Claude Code everywhere, also in the Code tab of the Claude Desktop app.", code: `claude mcp add --transport http --scope user ${NAME} ${ADDRESS}`, label: "command" },
       { text: BROWSER_NOTE, code: `claude mcp add --scope user playwright -- ${BROWSER_COMMAND}`, label: "browser command" },
-      { text: <>Add the slash commands, such as <code>/cv-find-jobs</code>. Type <code>/cv</code> in Claude Code to see all six.</>, code: SLASH_COMMANDS, label: "slash commands" },
-      { text: <>Check it with <code>/mcp</code> inside Claude Code.</> },
+      { text: <>Start a new session and type <code>/cv</code>. It lists six commands, such as <code>/cv-find-jobs</code>, which CV Scout adds when Claude Code connects. If they aren't there, check the connection with <code>/mcp</code>.</> },
+      { text: <>Run <code>/cv-set-up</code> once, so it knows what you want. After that, <code>/cv-find-jobs</code> starts finding jobs.</> },
+      ...(LOCAL_ONLY ? [] : [{ text: "Only if Claude Code is on another computer than CV Scout: run this there too, because CV Scout can only add the commands on its own computer.", code: SLASH_COMMANDS, label: "slash commands" }]),
     ],
+    note: <>If the terminal says it can't find <code>claude</code>, you only have the desktop app. Use the Claude Desktop tab above instead.</>,
     guide: "https://code.claude.com/docs/en/mcp",
   },
   {
@@ -53,8 +55,8 @@ const HARNESSES: Harness[] = [
     label: "Claude Desktop",
     steps: [
       { text: <>Install <a href="https://nodejs.org" target="_blank" rel="noreferrer">Node.js</a> if you don't have it. Claude Desktop only starts local programs, so the small <code>mcp-remote</code> package passes messages on to this server.</> },
-      { text: "Open Settings, Developer, Edit Config, and add this to the file. If it already has an mcpServers section, add only the two parts inside it. The second one is a browser, which finding jobs and applying need.", code: json({ mcpServers: { [NAME]: { command: "npx", args: ["-y", "mcp-remote", ADDRESS, "--allow-http"] }, playwright: BROWSER_SERVER } }), label: "config" },
-      { text: "Quit Claude Desktop completely and open it again." },
+      { text: "Open Settings. Under Desktop app, choose Extensions. Under Local MCP servers, press Edit config, and add this to the file. If it already has an mcpServers section, add only the two parts inside it. The second one is a browser, which finding jobs and applying need.", code: json({ mcpServers: { [NAME]: { command: "npx", args: ["-y", "mcp-remote", ADDRESS, "--allow-http"] }, playwright: BROWSER_SERVER } }), label: "config" },
+      { text: <>Quit Claude Desktop completely and open it again. In its Code tab, type <code>/cv</code> to see six commands, such as <code>/cv-find-jobs</code>. Run <code>/cv-set-up</code> first.</> },
     ],
     note: "Don't use “Add custom connector”. Those connect from Anthropic's cloud, which can't reach your network.",
     guide: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
