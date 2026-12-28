@@ -9,6 +9,7 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="../src/Core/CVScout.Core.csproj" />
+    <ProjectReference Include="../src/JobFinder/CVScout.JobFinder.csproj" />
     <Using Include="Xunit" />
     <Using Include="CVScout.Core" />
     <AssemblyMetadata Include="Repository" Value="$([System.IO.Path]::GetFullPath('$(Repository)'))" />
