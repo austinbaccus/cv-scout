@@ -118,24 +118,22 @@ tell application "System Events" to tell window 1 of (first process whose bundle
 end tell
 END
 }
-circle() { # <name of a stage> clicks its circle on the Jobs page
+circle() { # <a stage, as in JobStage> clicks its circle on the Jobs page
   place="$(osascript <<END
 tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
   set seen to ""
   repeat with part in (get entire contents)
-    set labels to ""
-    repeat with kind in {"AXDescription", "AXTitle", "AXLabel"}
-      try
-        set labels to labels & linefeed & (value of attribute (contents of kind) of part)
-      end try
-    end repeat
-    if labels contains (linefeed & "$1, ") then
+    set found to ""
+    try
+      set found to (value of attribute "AXIdentifier" of part) as text
+    end try
+    if found is "stage-$1" then
       set {placeX, placeY} to position of part
       set {sizeX, sizeY} to size of part
       return ((placeX + sizeX div 2) as integer as text) & " " & ((placeY + sizeY div 2) as integer as text)
     end if
     try
-      set seen to seen & (role of part) & labels & linefeed
+      set seen to seen & (role of part) & " " & found & " " & ((name of attributes of part) as text) & linefeed
     end try
   end repeat
   return "none" & linefeed & seen
@@ -158,15 +156,15 @@ go Stats
 # Little enough room for the list to take a few pages.
 ask "set size of window 1 to {1024, 480}" >/dev/null
 go Jobs
-circle New
+circle new
 turns "As the list opened" e 2
 ask "set size of window 1 to {1024, 683}" >/dev/null
 sleep 1
 picture jobs-small-window
 # A click on the open circle closes it.
-circle New
+circle new
 [ -z "$(shown_page)" ] || { echo "The list didn't close"; exit 1; }
-circle New
+circle new
 turns "After opening the list again" e 2
 press 280 429 1
 turns "After a click on a job" e 3
@@ -190,7 +188,7 @@ look_closer() {
   press 376 95 1; picture applications-active
   press 320 240 2; picture dialog-application; escape
   go Jobs
-  circle "Resume created"; picture jobs-resume-created
+  circle resume_created; picture jobs-resume-created
   # A window can't be larger than the screen, so the screen takes its largest size first.
   swift -e 'import CoreGraphics
 let modes = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as! [CGDisplayMode]
@@ -214,7 +212,7 @@ END
     screencapture -x -o -l "$window" "dist/pictures/wide-$(echo "$page" | tr 'A-Z ' 'a-z-').png"
   done
   go Jobs
-  circle "Fit rated"
+  circle fit_rated
   picture wide-jobs-open
 }
 look_closer || echo "Some pictures are missing"
@@ -224,7 +222,7 @@ sleep 2
 picture stats-other-appearance
 go Jobs
 picture jobs-other-appearance
-circle New
+circle new
 picture jobs-open-other-appearance
 osascript -e "tell application id \"$id\" to quit"
 wait_until "It didn't quit at the end" is_stopped

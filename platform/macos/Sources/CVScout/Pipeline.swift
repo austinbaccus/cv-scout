@@ -88,6 +88,8 @@ private struct Bubble: View {
         .help("\(stage.meaning): \(CVScout.count(count ?? 0, "job"))")
         .accessibilityLabel("\(stage.name), \(CVScout.count(count ?? 0, "job"))")
         .accessibilityAddTraits(isOpen ? .isSelected : [])
+        // The smoke test finds the circles by it.
+        .accessibilityIdentifier("stage-\(stage.rawValue)")
     }
 
     /// Such as "2161" or "13K", to fit in the circle.
