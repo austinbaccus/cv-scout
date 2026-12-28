@@ -9,6 +9,7 @@ public sealed class BrowserTests : IDisposable
     {
         app.Store.SavePostings(Enumerable.Range(1, 7).Select(n =>
             new Posting($"https://a.com/{n}", $"Job {n}") { Company = $"Company {n}", PostedAt = DateTimeOffset.UtcNow.AddDays(-n) }));
+        browser.Open(JobStage.Found);
         browser.Fit(3);
         Load();
     }
@@ -98,9 +99,18 @@ public sealed class BrowserTests : IDisposable
         browser.Search = "company 7";
         Load();
         Assert.Equal("7", Now.Shown);
-        browser.Open(JobList.Accepted);
+        browser.Search = "";
+        browser.NarrowTo(JobList.Held);
+        Load();
+        Assert.Equal("", Now.Shown);
+        browser.Open(JobStage.Found);
+        Assert.Null(browser.Jobs);
+        Load();
+        Assert.Equal((JobList.All, 7), (browser.List, browser.Total));
         browser.SortBy(JobSort.Progress);
-        browser.Open(JobList.Rejected);
+        browser.Open(JobStage.Rated);
+        Assert.Equal(JobSort.Progress, browser.Sort);
+        browser.Open(JobStage.NotInterested);
         Assert.Equal(JobSort.Best, browser.Sort);
     }
 
@@ -112,6 +122,10 @@ public sealed class BrowserTests : IDisposable
         Load();
         Assert.Contains("4", Now.Shown);
     }
+
+    [Theory]
+    [InlineData(0, "0"), InlineData(9_999, "9999"), InlineData(13_240, "13K"), InlineData(1_240_000, "1.2M")]
+    public void NumbersFitInACircle(int number, string text) => Assert.Equal(text, number.Short());
 
     [Fact]
     public void PlacesAndPay()

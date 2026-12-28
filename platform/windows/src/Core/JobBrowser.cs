@@ -1,7 +1,7 @@
 namespace CVScout.Core;
 
 /// <summary>
-/// Where the user is in the lists of jobs: which list, which page of it and which job. The page asks for <see cref="Query"/> and hands over
+/// Where the user is in the jobs: which circle, which of its jobs, which page of them and which job. The page asks for <see cref="Query"/> and hands over
 /// what it gets.
 /// </summary>
 public sealed class JobBrowser
@@ -15,7 +15,9 @@ public sealed class JobBrowser
     private Edge? enters;
     private enum Edge { First, Last }
 
-    public JobList List { get; private set; } = JobList.New;
+    /// <summary>null while no circle is open.</summary>
+    public JobStage? Stage { get; private set; }
+    public JobList List { get; private set; } = JobList.All;
 
     public string Search { get; set { if (field != value) { field = value; GoToTop(); } } } = "";
 
@@ -30,7 +32,7 @@ public sealed class JobBrowser
 
     public JobQuery Query => new(List)
     {
-        Search = Search, Remote = Remote, Sort = Sort, Descending = IsDescending,
+        Search = Search, Remote = Remote, Sort = Sort, Descending = IsDescending, Stage = Stage,
         // One more than fits, to know which job slides in when the last one is decided.
         Limit = Rows + 1, Offset = PageNumber * Rows,
     };
@@ -56,11 +58,18 @@ public sealed class JobBrowser
 
     public void Fit(int rows) => Rows = Math.Clamp(rows, 1, 199);
 
-    public void Open(JobList list)
+    /// <summary>Opens a circle with all of its jobs, or closes the one that's open.</summary>
+    public void Open(JobStage? stage)
+    {
+        (Stage, List, page) = (stage, JobList.All, null);
+        if (Sort == JobSort.Progress && stage?.IsUnderway != true) (Sort, IsDescending) = (JobSort.Best, false);
+        GoToTop();
+    }
+
+    /// <summary>Shows only the jobs of the circle that are on this list too.</summary>
+    public void NarrowTo(JobList list)
     {
         List = list;
-        // Only jobs the user is interested in have progress.
-        if (Sort == JobSort.Progress && list != JobList.Accepted) (Sort, IsDescending) = (JobSort.Best, false);
         GoToTop();
     }
 

@@ -35,6 +35,9 @@ internal static class Look
     public static readonly SolidColorBrush Brand = New(0xFF951F, 0xFF951F, UIElementType.Highlight);
     public static readonly SolidColorBrush BrandInk = New(0xA35400, 0xFF951F, UIElementType.WindowText);
 
+    /// <summary>What's on the orange. It's the same in light and dark too.</summary>
+    public static readonly SolidColorBrush OnBrand = New(0x101010, 0x101010, UIElementType.HighlightText);
+
     /// <summary>How busy a day was, from nothing to the most.</summary>
     public static readonly Items<Brush> Activity =
     [
@@ -120,13 +123,13 @@ internal static class Look
         (string, Brush)[] own =
         [
             ("ScoutInk", Ink), ("ScoutMuted", Muted), ("ScoutBorderStrong", BorderStrong), ("ScoutPrimaryFillHover", PrimaryFillHover),
-            ("ScoutRowHover", RowHover),
+            ("ScoutRowHover", RowHover), ("ScoutBrand", Brand),
         ];
         foreach (var (name, brush) in own) resources[name] = brush;
     }
 
     /// <summary>What happens to a button under the pointer. Its colors are set on the button itself.</summary>
-    public enum Hover { Border, Fill, Text }
+    public enum Hover { Border, Fill, Text, Circle }
 
     private static readonly Dictionary<Hover, ControlTemplate> templates = [];
 
@@ -136,6 +139,7 @@ internal static class Look
         var over = hover switch
         {
             Hover.Border => """<Setter Target="Face.BorderBrush" Value="{ThemeResource ScoutBorderStrong}" />""",
+            Hover.Circle => """<Setter Target="Face.BorderBrush" Value="{ThemeResource ScoutBrand}" /><Setter Target="Face.Background" Value="{ThemeResource ScoutRowHover}" />""",
             Hover.Fill => """<Setter Target="Face.Background" Value="{ThemeResource ScoutPrimaryFillHover}" />""",
             _ => """<Setter Target="Words.Foreground" Value="{ThemeResource ScoutInk}" /><Setter Target="Face.Background" Value="{ThemeResource ScoutRowHover}" />""",
         };

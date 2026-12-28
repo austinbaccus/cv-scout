@@ -54,7 +54,22 @@ public sealed record FinderProgress(int Waiting, DateTimeOffset? LastReadAt, Ite
 
 public enum JobStatus { New, Accepted, Rejected }
 
-/// <summary>The lists on the Jobs page, and All. Accepted is the "Interested" list: jobs still to apply to.</summary>
+/// <summary>
+/// The circles on the Jobs page, in the order it happens. Every job is in exactly one of them, and those that are parts of
+/// <see cref="Prepared"/> are in there too.
+/// </summary>
+public enum JobStage
+{
+    Found, NotInterested, Rated, BadFit, ResumeMade, Prepared, NeedsAttention, ToApprove, Approved, Applied, NoInterview, Interview, NoOffer, Offer, Withdrawn,
+}
+
+/// <summary>How many jobs are in each circle.</summary>
+public sealed record StageCounts(Items<int> Numbers)
+{
+    public int this[JobStage stage] => Numbers[(int)stage];
+}
+
+/// <summary>Ways to look at the jobs of a circle, and All. Accepted is the "Interested" list: jobs still to apply to.</summary>
 public enum JobList { New, Held, Accepted, Rejected, All }
 
 /// <summary>Where an interesting job stands on its way to being sent, in the order it happens.</summary>
@@ -130,6 +145,7 @@ public sealed record JobQuery(JobList List = JobList.Accepted)
     public int? MinFit { get; init; }
     public int? MaxFit { get; init; }
     public JobProgress? Progress { get; init; }
+    public JobStage? Stage { get; init; }
 }
 
 public sealed record SavedPosting(string Url, JobStatus Status, bool Open);

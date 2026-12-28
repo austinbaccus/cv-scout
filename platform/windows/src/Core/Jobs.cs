@@ -19,6 +19,27 @@ internal static class JobSql
           ELSE 'resume_ready' END
         """;
 
+    /// <summary>
+    /// The circle that a job is in, never one with parts. Until a resume is good enough, the job stays where its fit puts it. A fit of 2 still
+    /// counts as bad: see docs/job-fit.md.
+    /// </summary>
+    public const string Stage = $"""
+        CASE
+          WHEN a.outcome IN ('offer', 'no_offer', 'no_interview', 'withdrawn') THEN a.outcome
+          WHEN a.outcome = 'interviewing' OR a.stage <> 'applied' THEN 'interview'
+          WHEN a.id IS NOT NULL THEN 'applied'
+          WHEN j.status = 'rejected' THEN 'not_interested'
+          WHEN {Progress} = 'check_sent' THEN 'needs_attention'
+          WHEN j.closed_at IS NOT NULL THEN 'not_interested'
+          WHEN {Progress} = 'needs_you' THEN 'needs_attention'
+          WHEN {Progress} = 'to_approve' THEN 'to_approve'
+          WHEN {Progress} IN ('approved', 'sending') THEN 'approved'
+          WHEN {Progress} IN ('making_resume', 'resume_ready') THEN 'resume_made'
+          WHEN j.fit = 0 THEN 'found'
+          WHEN j.fit <= 2 THEN 'bad_fit'
+          ELSE 'rated' END
+        """;
+
     public const string Columns = $"""
         j.id, j.source_id, s.name AS source_name, j.url, j.apply_url, j.company, j.title, j.location, j.workplace,
         j.pay_min, j.pay_max, j.preferred, j.status, j.decided_by, j.rank, j.reason, j.posted_at, j.found_at, j.closed_at,
@@ -120,6 +141,7 @@ public sealed partial class Store
         Filter("j.fit >= $min_fit", "min_fit", query.MinFit);
         Filter("j.fit <= $max_fit", "max_fit", query.MaxFit);
         Filter($"{JobSql.Progress} = $progress", "progress", query.Progress?.Name());
+        if (query.Stage is { } stage) filters.Add($"{JobSql.Stage} IN ({string.Join(", ", stage.Parts.Select(part => $"'{part.Name()}'"))})");
         foreach (var (i, word) in query.Search.ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Index())
             Filter($"instr(fold(concat_ws(' ', j.company, j.title, j.location)), $word{i}) > 0", $"word{i}", word);
 
@@ -130,6 +152,15 @@ public sealed partial class Store
             $"SELECT {JobSql.Columns} {whole} ORDER BY {JobSql.Order(query.Sort, query.Descending)} LIMIT $limit OFFSET $offset",
             Core.Job.From, [.. values, ("limit", Math.Clamp(query.Limit, 1, 200)), ("offset", offset)]);
         return new(total, offset, items);
+    }
+
+    public StageCounts JobsPerStage() => Database.Read(JobsPerStage);
+
+    public StageCounts JobsPerStage(Db db)
+    {
+        var counts = db.All($"SELECT {JobSql.Stage} AS stage, count(*) AS n {JobSql.From} GROUP BY 1",
+            row => (Stage: row.Choice<JobStage>("stage"), Count: row.Number("n")), Moments).ToDictionary(row => row.Stage, row => row.Count);
+        return new(Enum.GetValues<JobStage>().Select(stage => stage.Parts.Sum(part => counts.GetValueOrDefault(part))).ToItems());
     }
 
     public Job Job(long id) => Database.Read(db => Job(db, id));

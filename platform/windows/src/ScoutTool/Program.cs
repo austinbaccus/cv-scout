@@ -56,6 +56,11 @@ foreach (var (n, job) in jobs.Take(46).Index())
     if (n % 8 == 0) store.ChangeApplication(application.Id, outcome: n == 24 ? Outcome.Offer : Outcome.NoOffer);
     if (n % 4 == 1) store.ChangeApplication(application.Id, outcome: Outcome.NoInterview);
 }
+foreach (var (n, job) in jobs.Skip(46).Take(20).Index())
+{
+    if (n < 6) store.Judge(job.Id, accept: false, Decider.Agent, "Asks for ten years of experience");
+    else store.Rate(job.Id, 1 + n % 5, Decider.Agent, "Misses one requirement");
+}
 foreach (var job in jobs.TakeLast(12)) store.Judge(job.Id, accept: true, Decider.Agent, "Fits", rank: 2);
 
 // Prepared applications in each state, so every page has something to show.

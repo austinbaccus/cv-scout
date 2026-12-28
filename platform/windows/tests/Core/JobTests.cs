@@ -183,11 +183,71 @@ public sealed class JobTests : IDisposable
     }
 
     [Fact]
+    public async Task EveryJobIsInOneCircle()
+    {
+        JobStage[] Circles(int n) => [.. Enum.GetValues<JobStage>().Where(stage => stage != JobStage.Prepared && app.Queue(new JobQuery(JobList.All) { Stage = stage }).Contains(n))];
+        void In(JobStage stage, int n = 1) => Assert.Equal([stage], Circles(n));
+        string Counts()
+        {
+            var counts = Store.JobsPerStage();
+            return string.Join(", ", Enum.GetValues<JobStage>().Where(stage => counts[stage] > 0).Select(stage => $"{stage} {counts[stage]}"));
+        }
+        var source = Acme();
+        Store.SavePostings([Posting(1), Posting(2, rejection: "Outside the US"), Posting(3), Posting(4)], source, complete: true);
+        In(JobStage.Found);
+        In(JobStage.NotInterested, 2);
+        var job = app.Id(1);
+        Store.Rate(job, 2, Decider.Agent);
+        In(JobStage.BadFit);
+        Store.Rate(job, 3, Decider.Agent);
+        In(JobStage.Rated);
+        // A job that was picked stays where it is until it has a resume.
+        Store.Judge(job, true, Decider.User);
+        In(JobStage.Rated);
+        app.MakeResume(job);
+        In(JobStage.ResumeMade);
+        Store.SendBackResume(job, "Shorter");
+        In(JobStage.Rated);
+        app.MakeResume(job);
+        await app.Prepare(job, null, Notice);
+        In(JobStage.NeedsAttention);
+        var draft = await app.Prepare(job);
+        In(JobStage.ToApprove);
+        Store.Approve([new(draft)]);
+        In(JobStage.Approved);
+        Assert.Equal("Found 2, NotInterested 1, Prepared 1, Approved 1", Counts());
+        // Sending it stopped halfway, so the user has to check.
+        Store.StartSubmission(job);
+        In(JobStage.Approved);
+        app.Wait(TimeSpan.FromMinutes(31));
+        In(JobStage.NeedsAttention);
+
+        var application = Store.AddApplication(job).Id;
+        In(JobStage.Applied);
+        Store.ChangeApplication(application, outcome: Outcome.Withdrawn);
+        In(JobStage.Withdrawn);
+        Store.ChangeApplication(application, outcome: Outcome.NoInterview);
+        In(JobStage.NoInterview);
+        Store.ChangeApplication(application, stage: Stage.PhoneScreen, outcome: Outcome.Interviewing);
+        In(JobStage.Interview);
+        Store.ChangeApplication(application, outcome: Outcome.Offer);
+        In(JobStage.Offer);
+        Store.ChangeApplication(application, outcome: Outcome.NoOffer);
+        In(JobStage.NoOffer);
+        // Taken down before anything was decided. An application stays.
+        Store.SavePostings([Posting(4)], source, complete: true);
+        In(JobStage.NotInterested, 3);
+        In(JobStage.NoOffer);
+        Assert.Equal("Found 1, NotInterested 2, NoOffer 1", Counts());
+    }
+
+    [Fact]
     public void ItStaysFastWithManyJobs()
     {
         Store.SavePostings(Enumerable.Range(1, 20_000).Select(n => Posting(n, title: $"Engineer {n}", company: $"Company {n % 3000}", score: n % 5)));
         var time = Stopwatch.StartNew();
         Store.Jobs(new(JobList.New));
+        Store.JobsPerStage();
         Store.Stats();
         Assert.True(time.Elapsed < TimeSpan.FromSeconds(3), $"{time.Elapsed}");
     }

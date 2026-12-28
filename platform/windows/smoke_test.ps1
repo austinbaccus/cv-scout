@@ -92,7 +92,7 @@ function Press([string]$Pattern) {
 }
 function Assert-Named([string]$Pattern) { if (-not (Find-Named $Pattern)) { throw "The window doesn't show `"$Pattern`"" } }
 function Assert-Well { if ((Read-Log) -match "went wrong|crashed|can't start|can't read") { throw 'Something went wrong in the app' } }
-$pages = 'stats', 'jobs', 'applications', 'sources', 'about-me', 'mcp', 'settings'
+$pages = 'jobs', 'stats', 'applications', 'sources', 'about-me', 'mcp', 'settings'
 
 try {
     Write-Host "The screen takes another size: $([Screen2]::Resize(1920, 1080))"
@@ -135,28 +135,39 @@ try {
     Start-Sleep 1
     Remove-Item "$data\logs" -Recurse
     $app1 = Start-App
-    Save-Picture stats
+    Save-Picture jobs
     foreach ($n in 2..7) { Send-Keys "^$n"; Save-Picture $pages[$n - 1] }
     Assert-Well
 
     Write-Host 'Keys move through the jobs'
     [Screen2]::SetWindowPos((Find-Window).Current.NativeWindowHandle, 0, 0, 0, 1100, 620, 4) | Out-Null
-    Send-Keys '^2'
+    Send-Keys '^1'
+    Press 'Found, *'
     Assert-Named 'Page 1 of *'
     Send-Keys 'e'; Assert-Named 'Page 2 of *'
     Save-Picture jobs-small
     Send-Keys 'q'; Assert-Named 'Page 1 of *'
     Send-Keys '^f'; Send-Keys 'e'; Assert-Named 'Page 1 of *'
     Send-Keys '{ESC}'; Send-Keys 'e'; Assert-Named 'Page 2 of *'
-    foreach ($n in 1, 3, 4, 5, 6, 7) { Send-Keys "^$n"; Save-Picture "small-$($pages[$n - 1])" }
+    # A click on the open circle closes it, and so does Escape.
+    Press 'Found, *'
+    if (Find-Named 'Page 2 of *') { throw "The circle didn't close" }
+    Save-Picture small-jobs
+    Press 'Rated, *'; Assert-Named 'Page 1 of *'
+    Send-Keys '{ESC}'
+    if (Find-Named 'Page 1 of *') { throw "Escape didn't close the circle" }
+    foreach ($n in 2..7) { Send-Keys "^$n"; Save-Picture "small-$($pages[$n - 1])" }
     [Screen2]::SetWindowPos((Find-Window).Current.NativeWindowHandle, 0, 0, 0, 1440, 900, 4) | Out-Null
     Assert-Well
 
     Write-Host 'Lists, menus and dialogs open'
-    Send-Keys '^2'
-    Press 'Interested'; Save-Picture jobs-interested
-    Press 'Remote: *'; Save-Picture menu; Send-Keys '{ESC}'
+    Send-Keys '^1'
+    Press 'Application prepared, *'; Save-Picture jobs-prepared
+    Press 'Not interested, *'; Save-Picture jobs-not-interested
+    Press 'Found, *'; Save-Picture jobs-found
+    Press 'Which jobs: *'; Save-Picture menu; Send-Keys '{ESC}'
     Press 'Add a job'; Save-Picture dialog-add-job; Send-Keys '{ESC}'
+    Assert-Named 'Page 1 of *'
     Send-Keys '^3'
     Press 'To send*'; Press 'Look'; Save-Picture dialog-application; Send-Keys '{ESC}'
     Press 'All *'; Save-Picture applications-all; Press 'Details'; Save-Picture dialog-details; Send-Keys '{ESC}'
@@ -172,6 +183,7 @@ try {
     Set-ItemProperty $theme AppsUseLightTheme ([int](-not $isLight)) -Type DWord
     Start-Sleep 2
     foreach ($n in 1..7) { Send-Keys "^$n"; Save-Picture "other-$($pages[$n - 1])" }
+    Send-Keys '^1'; Press 'Rated, *'; Save-Picture other-jobs-rated
     Send-Keys '^4'; Press 'Edit'; Save-Picture other-dialog; Send-Keys '{ESC}'
     Assert-Well
     $app1 | Stop-Process -Force
