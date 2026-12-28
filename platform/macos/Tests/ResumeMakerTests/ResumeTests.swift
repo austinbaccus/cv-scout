@@ -111,14 +111,16 @@ struct ResumeTests {
     @Test func hiringSoftwareHasToGetEverythingInOrder() {
         let page = cases.pages[0].page
         let text = "Sam Doe Reno, NV | (555) 010-0000 | sam@example.com Summary \(page.summary) Experience Acme, Software Engineer May 2022 – January 2025"
-            + page.experience[0].bullets.joined(separator: "\n") + "Projects Chess bot \(page.projects[0].bullets[0]) Skills Go, C# Kubernetes (K3s)"
+            + page.experience[0].bullets.joined(separator: "\n") + "Projects Chess bot (github.com/samdoe/chess) \(page.projects[0].bullets[0]) Skills Go, C# Kubernetes (K3s)"
         #expect(ResumeMaker.unreadablePart(of: text, page) == "Education")
-        #expect(ResumeMaker.unreadablePart(of: "\(text) Education State University", page) == nil)
-        // The dates may come last, but not be missing.
-        let dates = "May 2022 – January 2025", undated = "\(text) Education State University".replacing(dates, with: "")
-        #expect(ResumeMaker.unreadablePart(of: "\(undated) \(dates)", page) == nil)
-        #expect(ResumeMaker.unreadablePart(of: undated, page) == dates)
-        #expect(ResumeMaker.unreadablePart(of: "\(text) Education State University".replacing("three", with: "\u{fffd}"), page) == page.experience[0].bullets[0])
+        let whole = "\(text) Education State University, B.S. Computer Science 2018 – 2022"
+        #expect(ResumeMaker.unreadablePart(of: whole, page) == nil)
+        // The dates have to be next to the title. After the bullets, they could be taken for the next job's.
+        let dates = "May 2022 – January 2025", job = "Acme Software Engineer \(dates)", undated = whole.replacing(dates, with: "")
+        for wrong in [undated, "\(undated) \(dates)", undated.replacing("Projects", with: "\(dates) Projects")] {
+            #expect(ResumeMaker.unreadablePart(of: wrong, page) == job)
+        }
+        #expect(ResumeMaker.unreadablePart(of: whole.replacing("three", with: "\u{fffd}"), page) == page.experience[0].bullets[0])
     }
 
     // MARK: From what an agent wrote to a file
@@ -133,18 +135,58 @@ struct ResumeTests {
         try store.savePostings([Posting(url: "https://acme.com/1", title: "Engineer", company: "Acme")])
         let job = try store.judge(try store.jobs(JobQuery(.new)).items[0].id, accept: true, by: .user)
         try store.saveResume(job: job.id, content: content)
-        #if canImport(CoreText)
-        let maker = try ResumeMaker(store: store, fonts: repository.appending(path: "shared/fonts"))
-        #else
-        let maker = ResumeMaker(store: store, typesetter: PretendTypesetter()) { layout, _ in
-            Data("%PDF \(layout.texts.flatMap(\.runs).map(\.text).joined(separator: "\n"))".utf8)
-        }
-        #endif
+        let maker = try Self.maker(store)
         #expect(try await maker.makeWaiting() == 1)
         #expect(try await maker.makeWaiting() == 0)
         let resume = try #require(try store.resume(forJob: job.id))
         let file = resume.file.flatMap { try? Data(contentsOf: folder.appending(path: "resumes/\($0)")) }
         return (resume, file.flatMap(ResumeText.ofOnlyPage) ?? "")
+    }
+
+    private static func maker(_ store: Store) throws -> ResumeMaker {
+        #if canImport(CoreText)
+        try ResumeMaker(store: store, fonts: repository.appending(path: "shared/fonts"))
+        #else
+        ResumeMaker(store: store, typesetter: PretendTypesetter()) { layout, _ in
+            Data("%PDF \(layout.texts.flatMap(\.runs).map(\.text).joined(separator: "\n"))".utf8)
+        }
+        #endif
+    }
+
+    @Test func finishedResumesAreDrawnAgainOnce() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "cv-scout-resume-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = try Store(
+            .init(database: folder.appending(path: "data.sqlite"), resumes: folder.appending(path: "resumes"), shared: folder),
+            links: LinkChecker { _ in 200 })
+        try store.saveDocument(.experience, text: cases.experience)
+        try store.savePostings([Posting(url: "https://acme.com/1", title: "Engineer", company: "Acme")])
+        let job = try store.judge(try store.jobs(JobQuery(.new)).items[0].id, accept: true, by: .user).id
+        try store.saveResume(job: job, content: try content(lines: 34))
+        let maker = try Self.maker(store), mark = folder.appending(path: "resumes/.dates-next-to-titles")
+        try await maker.makeWaiting()
+        let resume = try #require(try store.resume(forJob: job)), file = try store.resumeFile(try #require(resume.file))
+        try store.saveScreening(job: job, resume: resume.id, .interview, reasons: ["Fits"])
+        // The same words with a space more at the end, so that a new drawing can be told from it.
+        let old = try Data(contentsOf: file) + Data("\n".utf8)
+        func isDrawnAgain() async throws -> Bool {
+            try old.write(to: file)
+            try await maker.redrawOnce()
+            return try Data(contentsOf: file) != old
+        }
+
+        #expect(try await isDrawnAgain())
+        #expect(try store.resume(forJob: job) == resume && store.jobsNeeding(.prepare).items.map(\.job.id) == [job])
+        #expect(try await !isDrawnAgain())
+        // The user approved other words than these.
+        try FileManager.default.removeItem(at: mark)
+        try store.saveDocument(.experience, text: cases.experience.replacing("(555) 010-0000", with: "(555) 010-9999"))
+        #expect(try await !isDrawnAgain())
+        // This job won't get an application.
+        try FileManager.default.removeItem(at: mark)
+        try store.saveDocument(.experience, text: cases.experience)
+        try store.judge(job, accept: false, by: .user)
+        #expect(try await !isDrawnAgain())
     }
 
     private func content(lines: Int, group: String = "Languages") throws -> String {
