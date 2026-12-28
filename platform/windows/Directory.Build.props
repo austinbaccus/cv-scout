@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <Version Condition="'$(Version)' == ''">0.3.0</Version>
+    <!-- What isn't only for Windows. The app ships with all of it. -->
+    <Repository>$(MSBuildThisFileDirectory)../../</Repository>
+    <SharedFolder>$(Repository)shared/</SharedFolder>
+    <FontsFolder>$(SharedFolder)fonts/</FontsFolder>
+    <CompaniesFile>$(SharedFolder)companies.csv</CompaniesFile>
+    <IconPicture>$(SharedFolder)icon.png</IconPicture>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="CVScout.Tests" />
+  </ItemGroup>
+</Project>

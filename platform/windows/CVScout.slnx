@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Core/CVScout.Core.csproj" />
+  <Project Path="tests/CVScout.Tests.csproj" />
+</Solution>
