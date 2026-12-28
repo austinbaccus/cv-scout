@@ -175,6 +175,51 @@ END
   # Without quotes, because these are two numbers.
   press $place 1
 }
+point_at() { # <x> <y>
+  osascript -l JavaScript >/dev/null <<END
+ObjC.import("CoreGraphics"); ObjC.import("Foundation")
+for (const x of [$1 - 2, $1 - 1, $1]) {
+  $.CGEventPost(0, $.CGEventCreateMouseEvent(null, 5, {x: x, y: $2}, 0))
+  $.NSThread.sleepForTimeInterval(0.05)
+}
+END
+  sleep 1
+}
+brightness() { # <x> <y>, of a few points around it
+  screencapture -x -R "$(($1 - 2)),$(($2 - 2)),4,4" dist/spot.png
+  sips -s format bmp dist/spot.png --out dist/spot.bmp >/dev/null
+  python3 -c 'import sys
+data = open("dist/spot.bmp", "rb").read()
+start, size = int.from_bytes(data[10:14], "little"), int.from_bytes(data[28:30], "little") // 8
+dots = [data[i:i + 3] for i in range(start, len(data) - size + 1, size)]
+print(round(sum(sum(dot) / 3 for dot in dots) / len(dots)))'
+}
+check_hover() { # <stage>
+  place="$(osascript <<END
+tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
+  repeat with part in (get entire contents)
+    try
+      if value of attribute "AXIdentifier" of part is "stage-$1" then
+        set {placeX, placeY} to position of part
+        set {sizeX, sizeY} to size of part
+        return ((placeX + sizeX div 2) as integer as text) & " " & ((placeY + sizeY div 5) as integer as text)
+      end if
+    end try
+  end repeat
+end tell
+END
+)"
+  x="${place% *}"; y="${place#* }"
+  point_at 5 400
+  resting="$(brightness "$x" "$y")"
+  point_at "$x" "$y"
+  hovered="$(brightness "$x" "$y")"
+  picture jobs-hover
+  point_at 5 400
+  echo "A circle's brightness is $resting, and $hovered under the pointer"
+  change=$((hovered - resting))
+  [ "${change#-}" -ge 8 ] || { echo "A circle doesn't show that the pointer is over it"; exit 1; }
+}
 circle() { press_part "value of attribute \"AXIdentifier\" of part is \"stage-$1\""; } # <a stage, as in JobStage>
 turns() { # <when> <key> <the page it should show>
   ask "keystroke \"$2\"" >/dev/null
@@ -183,6 +228,8 @@ turns() { # <when> <key> <the page it should show>
   echo "$1, $2: $now"
   case "$now" in "page $3 of "*) ;; *) stuck=yes ;; esac
 }
+go Jobs
+check_hover screened
 stuck=no
 go Stats
 # Little enough room for the list to take a few pages.

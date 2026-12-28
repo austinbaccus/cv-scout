@@ -8,6 +8,10 @@ struct Pipeline: View {
     let counts: [JobStage: Int]?
     let open: JobStage?
     let pick: (JobStage) -> Void
+    /// The circle under the pointer.
+    @State private var hovered: JobStage?
+    @Environment(\.colorScheme) private var colorScheme
+    private var isDark: Bool { colorScheme == .dark }
 
     /// How far down each circle is: progress is in the middle, dead ends above it, and what needs more work below it.
     private static let progress: CGFloat = 0.5
@@ -93,6 +97,13 @@ struct Pipeline: View {
                             .position(labelPlace(under: middle, circle: circle))
                     }
                 }
+                // Glass takes its look from what is behind it, and on a plain background there would be nothing to see.
+                ForEach(JobStage.allCases, id: \.self) { stage in
+                    if let middle = middles[stage] {
+                        Circle().fill(Color.primary.opacity(isDark ? 0.18 : 0.06).gradient).frame(width: circle, height: circle).position(middle)
+                    }
+                }
+                .accessibilityHidden(true)
                 GlassGroup {
                     ForEach(JobStage.allCases, id: \.self) { stage in
                         if let middle = middles[stage] {
@@ -101,6 +112,22 @@ struct Pipeline: View {
                         }
                     }
                 }
+                // The system's glass buttons don't show on a Mac that the pointer is over them. This lies on top of the glass, because
+                // the glass didn't show a change of its tint.
+                if let hovered, let middle = middles[hovered] {
+                    Circle().fill(Color.primary.opacity(isDark ? 0.18 : 0.1)).frame(width: circle, height: circle).position(middle)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                let new: JobStage? =
+                    if case .active(let pointer) = phase {
+                        middles.first { hypot($0.value.x - pointer.x, $0.value.y - pointer.y) <= circle / 2 }?.key
+                    } else {
+                        nil
+                    }
+                if new != hovered { withAnimation(.easeOut(duration: 0.12)) { hovered = new } }
             }
         }
         // The names have it behind them too, so it has to be the same.
@@ -169,7 +196,6 @@ private struct Bubble: View {
     let pick: () -> Void
     /// What the button style puts around the number, so that the whole button gets the size that was asked for.
     @State private var padding: CGFloat = 12
-    @State private var isHovered = false
 
     var body: some View {
         let inside = max(1, size - padding)
@@ -179,9 +205,7 @@ private struct Bubble: View {
                 .foregroundStyle(isOpen ? AnyShapeStyle(.white) : count == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .frame(width: inside, height: inside)
         }
-        .roundGlass(isOn: isOpen, isHovered: isHovered)
-        .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .roundGlass(isOn: isOpen)
         .onGeometryChange(for: CGFloat.self) { $0.size.width - inside } action: { padding = max(0, $0) }
         .help("\(stage.meaning): \(CVScout.count(count ?? 0, "job"))")
         .accessibilityLabel("\(stage.name), \(CVScout.count(count ?? 0, "job"))")
@@ -195,16 +219,14 @@ private struct Bubble: View {
 }
 
 extension View {
-    /// The system's own round button of Liquid Glass. The system hardly shows that the pointer is over it, so the tint of the glass does.
-    /// Before macOS 26 it's a bordered button.
-    @ViewBuilder fileprivate func roundGlass(isOn: Bool, isHovered: Bool) -> some View {
-        let tint: Color? = isOn ? .accentColor.opacity(isHovered ? 0.8 : 1) : isHovered ? .primary.opacity(0.15) : nil
+    /// The system's own round button of Liquid Glass. Before macOS 26 it's a bordered one.
+    @ViewBuilder fileprivate func roundGlass(isOn: Bool) -> some View {
         if #available(macOS 26, *) {
-            buttonStyle(.glass(.regular.tint(tint))).buttonBorderShape(.circle)
+            buttonStyle(.glass(isOn ? .regular.tint(.accentColor) : .regular)).buttonBorderShape(.circle)
         } else if isOn {
-            buttonStyle(.borderedProminent).buttonBorderShape(.circle).tint(tint)
+            buttonStyle(.borderedProminent).buttonBorderShape(.circle)
         } else {
-            buttonStyle(.bordered).buttonBorderShape(.circle).tint(tint)
+            buttonStyle(.bordered).buttonBorderShape(.circle)
         }
     }
 }
