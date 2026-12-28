@@ -16,19 +16,15 @@ internal static class Marks
         };
     }
 
-    /// <summary>The app's own mark: nine octagons.</summary>
-    public static Canvas Logo(double size)
+    /// <summary>The app's own logo. Its name is always next to it.</summary>
+    public static Image Logo(double size)
     {
-        bool[] orange = [false, false, true, false, true, true, true, true, true];
-        var gray = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(0x87, 0x87, 0x87, 0x87));
-        var logo = new Canvas { Width = size, Height = size };
-        foreach (var (i, isOrange) in orange.Index())
+        var picture = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage
         {
-            var cell = Octagon(size * 0.3, isOrange ? Look.Brand : gray, 40.0 / 300);
-            Canvas.SetLeft(cell, size * (0.02 + 0.33 * (i % 3)));
-            Canvas.SetTop(cell, size * (0.02 + 0.33 * (i / 3)));
-            logo.Children.Add(cell);
-        }
+            DecodePixelType = Microsoft.UI.Xaml.Media.Imaging.DecodePixelType.Logical, DecodePixelWidth = (int)size, UriSource = new("ms-appx:///logo.png"),
+        };
+        var logo = new Image { Source = picture, Width = size, Height = size };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(logo, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         return logo;
     }
 
