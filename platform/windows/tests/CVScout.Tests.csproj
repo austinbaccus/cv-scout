@@ -8,9 +8,11 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="../src/AgentServer/CVScout.AgentServer.csproj" />
     <ProjectReference Include="../src/Core/CVScout.Core.csproj" />
     <ProjectReference Include="../src/JobFinder/CVScout.JobFinder.csproj" />
     <ProjectReference Include="../src/ResumeMaker/CVScout.ResumeMaker.csproj" />
+    <ProjectReference Include="../src/Updater/CVScout.Updater.csproj" />
     <Using Include="Xunit" />
     <Using Include="CVScout.Core" />
     <AssemblyMetadata Include="Repository" Value="$([System.IO.Path]::GetFullPath('$(Repository)'))" />

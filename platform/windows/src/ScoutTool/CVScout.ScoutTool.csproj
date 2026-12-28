@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CVScout.ScoutTool</RootNamespace>
+    <AssemblyName>ScoutTool</AssemblyName>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AgentServer/CVScout.AgentServer.csproj" />
+    <ProjectReference Include="../Core/CVScout.Core.csproj" />
+    <AssemblyMetadata Include="Repository" Value="$([System.IO.Path]::GetFullPath('$(Repository)'))" />
+  </ItemGroup>
+</Project>

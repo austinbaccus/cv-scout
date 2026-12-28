@@ -88,6 +88,8 @@ public static class Json
             (reader.TokenType == JsonTokenType.String ? Wire.Find<T>(reader.GetString()) : null) ?? throw new JsonException();
 
         public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) => writer.WriteStringValue(value.Name());
+
+        public override void WriteAsPropertyName(Utf8JsonWriter writer, T value, JsonSerializerOptions options) => writer.WritePropertyName(value.Name());
     }
 
     private sealed class ItemsConverters() : Converters(typeof(ItemsConverter<>))
