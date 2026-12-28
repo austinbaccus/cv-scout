@@ -92,6 +92,37 @@ struct ApplicationTests {
         #expect(try app.progress(job) == .toApprove)
     }
 
+    @Test func aJobNeedsNoDecisionOrRatingToBeSent() async throws {
+        try store.savePostings([posting(1)])
+        let job = try app.id(1)
+        #expect(try store.job(job).status == .new && app.needing(.resume) == [job])
+        try app.makeResume(job)
+        // It isn't to review any more, so no agent turns it down halfway. Nobody decided on it either.
+        #expect(try app.queue(.new) == [] && store.job(job).status == .accepted && store.job(job).decidedBy == nil)
+        #expect(try app.needing(.prepare) == [job])
+        let draft = try await app.prepare(job)
+        await expectRefused("hasn't approved") { _ = try store.startSubmission(job: job) }
+        try store.approve([.init(draft)])
+        #expect(try app.needing(.submit) == [job])
+        _ = try store.startSubmission(job: job)
+        #expect(try store.finishSubmission(job: job, .sent, note: "Thanks").progress == .applied && store.job(job).fit == 0)
+    }
+
+    @Test func resumesAreMadeForTheBestFitFirst() async throws {
+        try store.savePostings((1...8).map { posting($0, company: "Company \($0)") } + (11...14).map { posting($0, company: "Big") })
+        let ids = try (0...14).map { [9, 10, 0].contains($0) ? 0 : try app.id($0) }
+        for (n, fit) in [(1, 3), (2, 5), (3, 2), (4, 4), (5, 1), (6, 5), (7, 4)] { try store.rate(ids[n], fit: fit, by: .agent) }
+        try store.judge(ids[5], accept: true, by: .user)
+        try store.judge(ids[2], accept: true, by: .agent, rank: 4)
+        try store.judge(ids[6], accept: false, by: .user)
+        // The user's pick comes first, bad fits stay out, and of a company's unrated jobs only two are in play.
+        #expect(try app.needing(.resume) == [5, 2, 7, 4, 1, 14, 13, 8].map { ids[$0] })
+        await expectRefused("turned down") { try store.saveResume(job: ids[6], content: "{}") }
+        // What was started goes before everything, and a bad fit can have a resume when the user asks for one.
+        try app.makeResume(ids[3], .improve)
+        #expect(try app.needing(.resume).first == ids[3])
+    }
+
     @Test func theUserAnswersWhatIsMissing() async throws {
         let job = try app.accepted()
         try app.makeResume(job)
@@ -141,7 +172,7 @@ struct ApplicationTests {
         await expectRefused("Too late") { try store.takeBackApproval(job: jobs[0]) }
         try store.judge(jobs[1], accept: false, by: .user)
         #expect(try app.needing(.submit) == [])
-        await expectRefused("Interested") { _ = try store.startSubmission(job: jobs[1]) }
+        await expectRefused("turned down") { _ = try store.startSubmission(job: jobs[1]) }
     }
 
     @Test func anUnknownResultIsNeverSentAgainByAnAgent() async throws {

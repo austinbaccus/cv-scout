@@ -1,4 +1,4 @@
-"""Records for the steps an agent does after a job is accepted: rating it, its resume, and its application.
+"""Records for the steps an agent does for a job: rating it, its resume, and its application.
 
 The core doesn't write resumes or fill in forms. It hands out what is ready for each step, keeps what comes back, and
 makes sure nothing is sent that the user didn't approve.
@@ -18,17 +18,24 @@ from .store import Invalid, NotFound
 # The employer sees this name. It names the company too, so that nobody uploads another job's resume by mistake.
 RESUME_FILE = "{person}-Resume-{company}.pdf"
 
-# What makes a job ready for each step.
+_BAD_FIT = 2  # The highest fit that still counts as bad: see docs/job-fit.md.
+_USER_PICKED = "(j.status = 'accepted' AND j.decided_by IS NOT DISTINCT FROM 'user')"
+
+# What makes a job ready for each step. Agents write resumes by themselves for what was started, what the user picked, and what
+# isn't a bad fit. A company's jobs that nobody has rated wait for their turn, or one that posts hundreds would get hundreds of resumes.
 _READY_FOR = {
     "rate": f"j.fit = 0 AND a.id IS NULL AND (j.status = 'accepted' OR (j.status = 'new' AND {store._IN_TURN}))",
-    "resume": f"{store._PROGRESS} IN ('needs_resume', 'resume_problem')",
+    "resume": f"({store._PROGRESS} = 'resume_problem' OR ({store._PROGRESS} = 'needs_resume' AND (r.id IS NOT NULL OR {_USER_PICKED}"
+    f" OR j.fit > {_BAD_FIT} OR (j.fit = 0 AND (j.status = 'accepted' OR {store._IN_TURN})))))",
     "prepare": f"{store._PROGRESS} = 'resume_ready'",
     "submit": f"{store._PROGRESS} = 'approved'",
 }
+# What was started, what the user picked, and then the best fit. Jobs without a rating come last.
+_WORK_ORDER = f"r.id IS NOT NULL DESC, {_USER_PICKED} DESC, j.fit DESC, j.status = 'accepted' DESC, {store._BEST_FIRST}"
 
 
 def jobs_needing(step: str, limit: int = 25) -> dict:
-    """The jobs that are ready for a step, best first. Only rating includes jobs still to review, after the accepted ones."""
+    """The jobs that are ready for a step, in the order to do them."""
     if step not in _READY_FOR:
         raise Invalid(f"step must be one of {', '.join(_READY_FOR)}")
     where = f"{_READY_FOR[step]} AND j.closed_at IS NULL"
@@ -41,7 +48,7 @@ def jobs_needing(step: str, limit: int = 25) -> dict:
             "   WHERE o.id <> j.id AND lower(o.company) = lower(j.company) AND (oa.applied_at > now() - interval '30 days'"
             "     OR (oa.id IS NULL AND od.job_id IS NOT NULL AND o.status = 'accepted' AND o.closed_at IS NULL)))"
             "   AS others_at_company"
-            f" {store._JOB_FROM} WHERE {where} ORDER BY j.status = 'accepted' DESC, {store._BEST_FIRST} LIMIT %s",
+            f" {store._JOB_FROM} WHERE {where} ORDER BY {_WORK_ORDER} LIMIT %s",
             (max(1, min(limit, 100)),),
         ).fetchall()
     return {"total": total, "items": items}
@@ -52,8 +59,8 @@ def _open_job(job_id: int) -> dict:
     job = store.get_job(job_id)
     if job["application_id"]:
         raise Invalid("The user already applied to this job")
-    if job["status"] != "accepted":
-        raise Invalid("This job isn't on the Interested list")
+    if job["status"] == "rejected":
+        raise Invalid("This job was turned down. The user can press Interested to bring it back")
     if job["closed_at"]:
         raise Invalid("This posting was taken down")
     if job["progress"] in ("sending", "check_sent"):
@@ -75,6 +82,8 @@ def save_resume(job_id: int, content: dict) -> dict:
             " RETURNING id",
             {"job": job_id, "content": Jsonb(content)},
         ).fetchone()
+        # Work has started, so it isn't waiting for a decision any more. Nobody decided on it, so `decided_by` stays empty.
+        conn.execute("UPDATE jobs SET status = 'accepted' WHERE id = %s AND status = 'new'", (job_id,))
         _resume_changed(conn, job_id)
     return get_resume(row["id"])
 

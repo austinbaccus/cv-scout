@@ -287,7 +287,7 @@ def finish_candidate(candidate_id: int, url: str, matches: int, name: str | None
 
 # ── Jobs ─────────────────────────────────────────────────────────────────────
 
-# Where an interested job stands on its way to being sent, in the order it happens.
+# Where a job that wasn't turned down stands on its way to being sent, in the order it happens.
 PROGRESS = [
     "needs_resume", "making_resume", "resume_problem", "resume_ready", "needs_you", "to_approve", "approved", "sending",
     "check_sent", "applied",
@@ -298,7 +298,7 @@ _PROGRESS = f"""CASE
   WHEN a.id IS NOT NULL THEN 'applied'
   WHEN {_LOST} THEN 'check_sent'
   WHEN d.state = 'sending' THEN 'sending'
-  WHEN j.status <> 'accepted' THEN NULL
+  WHEN j.status = 'rejected' THEN NULL
   WHEN r.state = 'waiting' THEN 'making_resume'
   WHEN r.state = 'failed' THEN 'resume_problem'
   WHEN r.state IS DISTINCT FROM 'ready' THEN 'needs_resume'
@@ -337,7 +337,8 @@ _IN_TURN = f"""j.id IN (
      GROUP BY 1
   ) busy USING (company) WHERE t.place + coalesce(busy.n, 0) <= {PER_COMPANY})"""
 
-# What each list on the jobs page holds. "accepted" is the "Interested" tab: jobs still to apply to.
+# What each list on the jobs page holds. "accepted" is the "Interested" tab: jobs still to apply to that someone picked
+# or that have a resume.
 _JOB_LISTS = {
     "new": f"{_TO_REVIEW} AND {_IN_TURN}",
     "held": f"{_TO_REVIEW} AND NOT {_IN_TURN}",
