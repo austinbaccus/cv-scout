@@ -42,6 +42,9 @@ jobs:
         run: platform/macos/build.sh "$VERSION"
       - name: Open the app and check that it works
         run: platform/macos/smoke_test.sh
+      - name: See that it's fast with many applications
+        # In milliseconds. These Macs differ a lot in speed, so it leaves room: 825 and 694 was the slowest on 2026-12-28.
+        run: platform/macos/speed_test.sh 2000 1500
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

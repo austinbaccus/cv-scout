@@ -34,8 +34,10 @@ struct Choices<Choice: Hashable>: View {
     }
 }
 
-/// The Mac's own pop-up button, for a table row. SwiftUI's picker makes all choices of all rows before anyone looks at them.
-struct RowChoices<Choice: Hashable>: NSViewRepresentable {
+/// A menu to choose from in a table row. A bordered picker is an AppKit view, and those are what makes a table slow: each one that
+/// scrolls into view lays out the window again. This menu is drawn by SwiftUI, and has no choices until it opens.
+/// speed_test.sh measures it.
+struct RowChoices<Choice: Hashable>: View {
     let label: String
     @Binding var choice: Choice
     let choices: [Choice]
@@ -45,75 +47,19 @@ struct RowChoices<Choice: Hashable>: NSViewRepresentable {
         (self.label, _choice, self.choices, self.name) = (label, choice, choices, name)
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeNSView(context: Context) -> NSPopUpButton {
-        let button = NSPopUpButton(frame: .zero, pullsDown: false)
-        button.controlSize = .small
-        button.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
-        (button.target, button.action) = (context.coordinator, #selector(Coordinator.pick))
-        button.menu?.delegate = context.coordinator
-        context.coordinator.button = button
-        return button
-    }
-
-    func updateNSView(_ button: NSPopUpButton, context: Context) {
-        context.coordinator.row = self
-        context.coordinator.show(in: button)
-        if button.accessibilityLabel() != label { button.setAccessibilityLabel(label) }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSPopUpButton, context: Context) -> CGSize? {
-        CGSize(width: proposal.replacingUnspecifiedDimensions(by: CGSize(width: 130, height: 0)).width, height: nsView.intrinsicContentSize.height)
-    }
-
-    @MainActor final class Coordinator: NSObject, NSMenuDelegate {
-        var row: RowChoices
-        weak var button: NSPopUpButton?
-
-        init(_ row: RowChoices) { self.row = row }
-
-        /// Until the menu opens, only the current choice is in it.
-        func show(in button: NSPopUpButton) {
-            let current = row.name(row.choice)
-            guard button.titleOfSelectedItem != current else { return }
-            button.removeAllItems()
-            button.addItem(withTitle: current)
+    var body: some View {
+        Menu {
+            Picker(label, selection: $choice) { ForEach(choices, id: \.self) { Text(name($0)).tag($0) } }
+                .pickerStyle(.inline).labelsHidden()
+        } label: {
+            HStack(spacing: 5) {
+                Text(name(choice)).lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 22).contentShape(Rectangle())
         }
-
-        func menuNeedsUpdate(_ menu: NSMenu) {
-            menu.removeAllItems()
-            for choice in row.choices { menu.addItem(withTitle: row.name(choice), action: nil, keyEquivalent: "") }
-            button?.selectItem(at: row.choices.firstIndex(of: row.choice) ?? -1)
-        }
-
-        @objc func pick(_ button: NSPopUpButton) {
-            let picked = button.titleOfSelectedItem
-            if let choice = row.choices.first(where: { row.name($0) == picked }), choice != row.choice { row.choice = choice }
-        }
-    }
-}
-
-/// The Mac's own level indicator, which SwiftUI has no view for.
-struct LevelIndicator: NSViewRepresentable {
-    let style: NSLevelIndicator.Style
-    let value: Int
-    let most: Int
-    var color = NSColor.controlAccentColor
-
-    func makeNSView(context: Context) -> NSLevelIndicator {
-        let view = NSLevelIndicator()
-        view.isEditable = false
-        view.placeholderVisibility = .always
-        return view
-    }
-
-    func updateNSView(_ view: NSLevelIndicator, context: Context) {
-        (view.levelIndicatorStyle, view.minValue, view.maxValue) = (style, 0, Double(most))
-        view.doubleValue = Double(value)
-        // A selected row has the accent color behind it.
-        let fill = context.environment.backgroundProminence == .increased ? NSColor.alternateSelectedControlTextColor : color
-        (view.fillColor, view.warningFillColor, view.criticalFillColor) = (fill, fill, fill)
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        .accessibilityLabel(label).accessibilityValue(name(choice))
     }
 }
 
@@ -124,7 +70,13 @@ struct FitTrack: View {
 
     var body: some View {
         let label = fit == 0 ? "not rated yet" : "\(fit) of 5"
-        LevelIndicator(style: .rating, value: fit, most: 5).frame(width: 68, height: 14)
+        // Not NSLevelIndicator, because tables have one in each row. See RowChoices.
+        HStack(spacing: 1) {
+            ForEach(1...5, id: \.self) { n in
+                Image(systemName: n <= fit ? "star.fill" : "star").foregroundStyle(n <= fit ? AnyShapeStyle(RowColor(.accentColor)) : AnyShapeStyle(.tertiary))
+            }
+        }
+        .font(.system(size: 11))
             .help(fit == 0 ? "Not rated yet" : [label, reason].compactMap { $0 }.joined(separator: ": "))
             .accessibilityElement().accessibilityLabel("Fit: \(label)")
     }
@@ -180,6 +132,11 @@ struct Copyable: View {
             isCopied = false
         }
     }
+}
+
+extension View {
+    /// Buttons in a table row, drawn by SwiftUI for the same reason as RowChoices.
+    func inRow() -> some View { buttonStyle(.plain).font(.subheadline).foregroundStyle(.secondary) }
 }
 
 /// Opens a page in the user's browser.
