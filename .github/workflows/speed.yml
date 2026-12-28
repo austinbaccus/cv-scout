@@ -1,0 +1,62 @@
+# Temporary: compares how long the window is held up in three versions of the interface.
+name: Speed
+on:
+  push:
+    branches: [claude/project-thread-ws8f9m]
+permissions:
+  contents: read
+jobs:
+  cells:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - run: xcrun swiftc -O -swift-version 5 -o cells .github/speed/cells.swift
+      - run: ./cells
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: before the restyle, from: e76fc4aa16a60ba2f2827835128561118472ea2d }
+          - { name: before the menus, from: 9b76feffad42cd6f60314f821814d91ad41d2157 }
+          - { name: now, from: "" }
+    name: ${{ matrix.name }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      FROM: ${{ matrix.from }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/cache/restore@v6
+        with:
+          path: platform/macos/.build
+          key: swift-26.3-${{ runner.os }}-${{ hashFiles('platform/macos/Package.resolved') }}-${{ github.sha }}
+          restore-keys: swift-26.3-${{ runner.os }}-${{ hashFiles('platform/macos/Package.resolved') }}-
+      - name: Take the interface of that version
+        if: ${{ matrix.from != '' }}
+        working-directory: platform/macos/Sources/CVScout
+        run: |
+          cp Stalls.swift "$RUNNER_TEMP/"
+          rm *.swift
+          git checkout "$FROM" -- .
+          cp "$RUNNER_TEMP/Stalls.swift" .
+          grep -q Stalls.watch CVScoutApp.swift || sed -i '' 's/^        model.open()$/        model.open(); Stalls.watch()/' CVScoutApp.swift
+          grep Stalls.watch CVScoutApp.swift
+      - run: platform/macos/build.sh 0.4.1
+      - run: cd platform/macos && swift build --product ScoutTool
+      - run: PROFILE=yes platform/macos/speed_test.sh
+      - name: Where the time went
+        if: ${{ !cancelled() }}
+        working-directory: platform/macos/dist
+        run: |
+          for file in switching scrolling; do
+            echo "== $file"
+            grep -n "Sort by top of stack" -A25 $file.txt || true
+            awk '/^Call graph/ { on = 1 } /^Total number/ { on = 0 } on { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+$/) { if ($i >= 60) print substr($0, 1, 260); break } }' $file.txt | head -500
+          done

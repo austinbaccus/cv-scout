@@ -79,7 +79,10 @@ held() { # <what was done> <limit> <command> the times that the window was held 
   what="$1"; limit="$2"; shift 2
   before="$(wc -l < "$log")"
   "$@"
-  sleep 2
+  sleep 0.5
+  # The app can only answer this once it's done.
+  ask "count windows" >/dev/null
+  sleep 1
   times="$(tail -n "+$((before + 1))" "$log" | sed -n 's/.*held up for \([0-9]*\) ms/\1/p' | sort -rn)"
   longest="$(echo "$times" | head -1)"
   echo "$what: longest ${longest:-0} ms, $(echo "$times" | awk '{ sum += $1 } END { print sum + 0 }') ms in all ($(echo "$times" | head -8 | tr '\n' ' '))"
@@ -109,7 +112,7 @@ screencapture -x dist/pictures/many-applications.png
 for page in Sources Stats Jobs Applications; do held "Opening $page" "$click_limit" go "$page"; done
 if [ -n "${PROFILE:-}" ]; then
   sample "$(pgrep -f "CV Scout.app/Contents/MacOS")" 8 -mayDie -file dist/switching.txt >/dev/null &
-  for n in 1 2 3; do click $active; sleep 1; click $all; sleep 1; done
+  sleep 3; for n in 1 2 3; do click $active; sleep 1; click $all; sleep 1; done
   wait
   click $all; sleep 1
   sample "$(pgrep -f "CV Scout.app/Contents/MacOS")" 5 -mayDie -file dist/scrolling.txt >/dev/null &
