@@ -44,6 +44,8 @@ struct Pipeline: View {
     private static let nameHeight: CGFloat = 45
     private static let longestLabel: CGFloat = 58
     private static let gap: CGFloat = 5
+    /// What a command leaves free next to it for a line that goes up or down.
+    private static let lane: CGFloat = 40
     private static let margin: CGFloat = 10
 
     var body: some View {
@@ -61,14 +63,16 @@ struct Pipeline: View {
                 Path { path in
                     for (from, to) in ends {
                         guard let from, let to else { continue }
-                        let start = CGPoint(x: from.x + circle / 2, y: from.y)
-                        let end = CGPoint(x: to.x - circle / 2, y: to.y)
+                        // They go on a little below the glass, which bends them.
+                        let reach = circle * 0.42
+                        let start = CGPoint(x: from.x + reach, y: from.y)
+                        let end = CGPoint(x: to.x - reach, y: to.y)
                         // A line that passes a column stays level until it's past the circle there.
-                        let bend = max(start.x, to.x - column + circle / 2)
-                        let halfway = (bend + end.x) / 2
+                        let bend = max(start.x, to.x - column + reach)
                         path.move(to: start)
                         path.addLine(to: CGPoint(x: bend, y: start.y))
-                        path.addCurve(to: end, control1: CGPoint(x: halfway, y: start.y), control2: CGPoint(x: halfway, y: end.y))
+                        // Nearly upright in the middle, so it stays between the names of the two columns.
+                        path.addCurve(to: end, control1: CGPoint(x: end.x, y: start.y), control2: CGPoint(x: bend, y: end.y))
                     }
                 }
                 .stroke(.tertiary, lineWidth: 1.5)
@@ -76,18 +80,25 @@ struct Pipeline: View {
                 if let unfound {
                     // There is no list to open, so it's no button.
                     Text("?").font(numbers(circle)).foregroundStyle(.secondary).frame(width: circle, height: circle)
+                        .background(.background, in: Circle())
                         .overlay(Circle().strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])))
                         .contentShape(Circle()).help("Jobs that are out there, and not found yet").accessibilityLabel("Jobs not found yet")
                         .position(unfound)
-                    label(["Jobs not", "found"], command: "/cv-find-jobs", isOpen: false, width: column - 6)
+                    label(["Jobs not", "found"], command: "/cv-find-jobs", isOpen: false, width: column - Self.lane)
                         .position(labelPlace(under: unfound, circle: circle))
                 }
                 ForEach(JobStage.allCases, id: \.self) { stage in
                     if let middle = middles[stage] {
-                        Bubble(stage: stage, count: counts.map { $0[stage] ?? 0 }, size: circle, isOpen: stage == open) { pick(stage) }
-                            .position(middle)
-                        label(stage.lines, command: stage.command, isOpen: stage == open, width: column - 6)
+                        label(stage.lines, command: stage.command, isOpen: stage == open, width: column - Self.lane)
                             .position(labelPlace(under: middle, circle: circle))
+                    }
+                }
+                GlassGroup {
+                    ForEach(JobStage.allCases, id: \.self) { stage in
+                        if let middle = middles[stage] {
+                            Bubble(stage: stage, count: counts.map { $0[stage] ?? 0 }, size: circle, isOpen: stage == open) { pick(stage) }
+                                .position(middle)
+                        }
                     }
                 }
             }
@@ -156,20 +167,15 @@ private struct Bubble: View {
     let size: CGFloat
     let isOpen: Bool
     let pick: () -> Void
-    @State private var isHovered = false
 
     var body: some View {
         Button(action: pick) {
             Text(count.map(short) ?? "").font(numbers(size)).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.1)
+                .contentTransition(.numericText(value: Double(count ?? 0))).animation(.smooth, value: count)
                 .foregroundStyle(isOpen ? AnyShapeStyle(.white) : count == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .frame(width: size, height: size)
-                .background(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary.opacity(isHovered ? 1 : 0.5)), in: Circle())
-                // The lines end at the circle, and don't show through it.
-                .background(.background, in: Circle())
-                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .buttonStyle(GlassCircle(isOn: isOpen))
         .help("\(stage.meaning): \(CVScout.count(count ?? 0, "job"))")
         .accessibilityLabel("\(stage.name), \(CVScout.count(count ?? 0, "job"))")
         .accessibilityAddTraits(isOpen ? .isSelected : [])
@@ -179,4 +185,54 @@ private struct Bubble: View {
 
     /// Such as "2161" or "13K", to fit in the circle.
     private func short(_ n: Int) -> String { n.formatted(n < 10_000 ? .number.grouping(.never) : .number.notation(.compactName)) }
+}
+
+/// A round button of Liquid Glass, which grows under the pointer and gives way when it's pressed. Before macOS 26 it's a frosted one.
+private struct GlassCircle: ButtonStyle {
+    let isOn: Bool
+
+    func makeBody(configuration: Configuration) -> some View { Face(isOn: isOn, configuration: configuration) }
+
+    private struct Face: View {
+        let isOn: Bool
+        let configuration: Configuration
+        @State private var isHovered = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            glass
+                .contentShape(Circle())
+                .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? 0.92 : isHovered ? 1.08 : 1)
+                .brightness(isHovered && !configuration.isPressed ? 0.04 : 0)
+                .animation(.spring(duration: 0.3, bounce: 0.4), value: isHovered)
+                .animation(.spring(duration: 0.25, bounce: 0.5), value: configuration.isPressed)
+                .animation(.smooth(duration: 0.25), value: isOn)
+                .onHover { isHovered = $0 }
+        }
+
+        @ViewBuilder private var glass: some View {
+            if #available(macOS 26, *) {
+                configuration.label.glassEffect(.regular.tint(isOn ? .accentColor : nil).interactive(), in: .circle)
+            } else {
+                configuration.label
+                    .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.regularMaterial), in: Circle())
+                    .overlay(Circle().strokeBorder(.separator))
+                    .shadow(color: .black.opacity(isHovered ? 0.2 : 0.1), radius: isHovered ? 5 : 2, y: 1)
+            }
+        }
+    }
+}
+
+/// Draws the glass in it in one go, which is faster.
+private struct GlassGroup<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(macOS 26, *) {
+            // Without spacing, circles that are close don't flow into each other.
+            GlassEffectContainer(spacing: 0) { ZStack { content } }
+        } else {
+            ZStack { content }
+        }
+    }
 }
