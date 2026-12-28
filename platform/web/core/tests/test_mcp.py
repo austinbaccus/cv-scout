@@ -11,6 +11,7 @@ NOT_TOOLS = {"resume_problems",
     "source_id", "last_read_at", "resume_feedback", "others_at_company", "page_fill", "apply_url", "form_url", "not_sent",
     "resume_download", "browser_navigate",
     "phone_screen", "no_interview", "no_offer",
+    "blocker_kind", "security_code", "account_needed", "application_limit", "anti_ai",
 }
 
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
