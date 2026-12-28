@@ -24,7 +24,7 @@ def lock():
     """Make sure that only one app uses the data folder. Keep what this returns until the end."""
     _take_over_old_data()
     settings.DATA_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
-    return _lock(settings.DATA_DIR, "CV Scout is already open.")
+    return _lock(settings.DATA_DIR, "CV Scout Portable is already open.")
 
 
 def _lock(folder: Path, problem: str):
@@ -42,7 +42,7 @@ def _take_over_old_data() -> None:
     old = settings.DATA_DIR.with_name("Career Blops")
     if settings.DATA_DIR.exists() or not old.exists():
         return
-    with _lock(old, "Career Blops, the old version of this app, is still open. Quit it, and then open CV Scout again."):
+    with _lock(old, "Career Blops, the old version of this app, is still open. Quit it, and then open CV Scout Portable again."):
         old.rename(settings.DATA_DIR)
 
 
@@ -135,7 +135,7 @@ class Services:
                 return
             except OSError:
                 if self._programs["core"].poll() is not None or time.monotonic() > end:
-                    raise Problem("CV Scout couldn't start. The file core.log, in the logs folder of the data folder, says why.") from None
+                    raise Problem("CV Scout Portable couldn't start. The file core.log, in the logs folder of the data folder, says why.") from None
             time.sleep(0.2)
 
     def _keep_running(self) -> None:

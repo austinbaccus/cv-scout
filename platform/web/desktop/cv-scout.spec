@@ -23,7 +23,7 @@ program = EXE(PYZ(analysis.pure), analysis.scripts, exclude_binaries=True, name=
 files = COLLECT(program, analysis.binaries, analysis.datas, name="cv-scout")
 BUNDLE(
     files,
-    name="CV Scout.app",
+    name="CV Scout Portable.app",
     icon="../../../shared/icon.png",
     bundle_identifier="com.austinbaccus.cv-scout",
     version=VERSION,

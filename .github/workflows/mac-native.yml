@@ -1,5 +1,5 @@
 # Builds and tests the native Mac app in platform/macos/, and publishes it as a release each time a change to it is merged into main.
-# Its releases are marked as previews, so the portable version stays the latest release, which is where that one looks for updates.
+# The portable version stays the latest release on GitHub, because that is where it looks for its updates.
 name: Native Mac app
 
 on:
@@ -21,7 +21,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     env:
-      VERSION: 0.3.${{ github.run_number }}
+      VERSION: 0.4.${{ github.run_number }}
       # The MCP SDK needs Swift 6.2.3, which is newer than what this runner uses by itself.
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
@@ -45,7 +45,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: native-mac-app
-          path: platform/macos/dist/CV-Scout-Preview-*.dmg
+          path: platform/macos/dist/CV-Scout-*.dmg
           retention-days: 7
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -63,7 +63,7 @@ jobs:
     permissions:
       contents: write
     env:
-      VERSION: 0.3.${{ github.run_number }}
+      VERSION: 0.4.${{ github.run_number }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@v8
@@ -71,5 +71,5 @@ jobs:
           name: native-mac-app
       - name: Publish
         run: >
-          gh release create "mac-v$VERSION" CV-Scout-Preview-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "CV Scout Preview $VERSION" --prerelease --generate-notes
+          gh release create "mac-v$VERSION" CV-Scout-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "CV Scout $VERSION" --latest=false --generate-notes

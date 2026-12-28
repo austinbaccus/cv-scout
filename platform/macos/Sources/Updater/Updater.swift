@@ -81,7 +81,7 @@ public struct Updater: Sendable {
         try Self.check(image, is: release)
         try await Self.run("/usr/bin/hdiutil", "attach", image.path, "-nobrowse", "-readonly", "-mountpoint", disk.path)
         do {
-            try await Self.run("/usr/bin/ditto", disk.appending(path: app.lastPathComponent).path, new.path)
+            try await Self.run("/usr/bin/ditto", disk.appending(path: Name.now).path, new.path)
         } catch {
             try? await Self.run("/usr/bin/hdiutil", "detach", disk.path, "-force")
             throw error
