@@ -13,6 +13,7 @@ import Testing
         try app.store.savePostings((1...7).map {
             Posting(url: "https://a.com/\($0)", title: "Job \($0)", company: "Company \($0)", postedAt: .now.addingTimeInterval(-Double($0) * 86400))
         })
+        browser.open(.new)
         browser.fit(rows: 3)
         try load()
     }
