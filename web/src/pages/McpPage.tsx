@@ -55,7 +55,7 @@ const HARNESSES: Harness[] = [
     label: "Claude Desktop",
     steps: [
       { text: <>Install <a href="https://nodejs.org" target="_blank" rel="noreferrer">Node.js</a> if you don't have it. Claude Desktop only starts local programs, so the small <code>mcp-remote</code> package passes messages on to this server.</> },
-      { text: "Open Settings, Developer, Edit Config, and add this to the file. If it already has an mcpServers section, add only the two parts inside it. The second one is a browser, which finding jobs and applying need.", code: json({ mcpServers: { [NAME]: { command: "npx", args: ["-y", "mcp-remote", ADDRESS, "--allow-http"] }, playwright: BROWSER_SERVER } }), label: "config" },
+      { text: "Open Settings. Under Desktop app, choose Extensions. Under Local MCP servers, press Edit config, and add this to the file. If it already has an mcpServers section, add only the two parts inside it. The second one is a browser, which finding jobs and applying need.", code: json({ mcpServers: { [NAME]: { command: "npx", args: ["-y", "mcp-remote", ADDRESS, "--allow-http"] }, playwright: BROWSER_SERVER } }), label: "config" },
       { text: <>Quit Claude Desktop completely and open it again. In its Code tab, type <code>/cv</code> to see six commands, such as <code>/cv-find-jobs</code>. Run <code>/cv-set-up</code> first.</> },
     ],
     note: "Don't use “Add custom connector”. Those connect from Anthropic's cloud, which can't reach your network.",

@@ -171,7 +171,7 @@ private enum Harness: CaseIterable {
                 Step(
                     text: "Install Node.js from nodejs.org if you don’t have it. Claude Desktop only starts local programs, so the small mcp-remote package passes messages on to this server."),
                 Step(
-                    text: "Open Settings, Developer, Edit Config, and add this to the file. If it already has an mcpServers section, add only the two parts inside it. The second one is a browser, which finding jobs and applying need.",
+                    text: "Open Settings. Under Desktop app, choose Extensions. Under Local MCP servers, press Edit config, and add this to the file. If it already has an mcpServers section, add only the two parts inside it. The second one is a browser, which finding jobs and applying need.",
                     code: Self.config(#"{ "command": "npx", "args": ["-y", "mcp-remote", "\#(address)", "--allow-http"] }"#), label: "config"),
                 Step(text: "Quit Claude Desktop completely and open it again. In its Code tab, type /cv to see six commands, such as /cv-find-jobs. Run /cv-set-up first."),
             ]
