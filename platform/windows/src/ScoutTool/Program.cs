@@ -40,15 +40,15 @@ string[] places = ["Remote, US", "Denver, CO", "Austin, TX", "Reno, NV"];
 foreach (var (n, company) in companies.Index())
 {
     var source = store.AddSource($"https://jobs.lever.co/{company.ToLowerInvariant().Replace(' ', '-')}", company);
-    var postings = Enumerable.Range(n * 12, 12).Select(id => new Posting($"{source.Url}/{id}", $"{titles[id % titles.Length]} {id}")
+    var postings = Enumerable.Range(n * 24, 24).Select(id => new Posting($"{source.Url}/{id}", $"{titles[id % titles.Length]} {id}")
     {
         Location = places[id % places.Length], PayMin = id % 3 == 0 ? null : 90_000 + id * 500, PayMax = id % 3 == 0 ? null : 140_000 + id * 500,
-        Description = $"We build things at {company}.\n\nYou'll work on them with us.", PostedAt = store.Now.AddHours(-7 * id), Preferred = id % 4 == 0,
+        Description = $"We build things at {company}.\n\nYou'll work on them with us.", PostedAt = store.Now.AddHours(-4 * id), Preferred = id % 4 == 0,
         Score = id % 4,
     }).ToList();
     store.SavePostings(postings, source.Id, complete: true, listed: postings.Count);
 }
-var jobs = store.Jobs(new(JobList.All) { Limit = 200 }).Items;
+var jobs = store.Jobs(new(JobList.All) { Limit = 400 }).Items;
 foreach (var (n, job) in jobs.Take(46).Index())
 {
     var application = store.AddApplication(job.Id, appliedAt: store.Now.AddDays(-(n * n * 7 % 300)));

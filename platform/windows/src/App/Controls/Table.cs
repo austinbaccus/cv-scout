@@ -47,7 +47,8 @@ internal sealed partial class Table<T> : Grid where T : class
     public Func<T, MenuFlyout>? Menu { get; init; }
 
     /// <param name="key">What stays the same when a row changes, such as its number.</param>
-    public Table(string name, Func<T, object> key, double rowHeight, bool scrolls = true)
+    /// <param name="spoken">What a screen reader calls a row.</param>
+    public Table(string name, Func<T, object> key, Func<T, string> spoken, double rowHeight, bool scrolls = true)
     {
         (this.key, this.rowHeight) = (key, rowHeight);
         list = new()
@@ -57,7 +58,12 @@ internal sealed partial class Table<T> : Grid where T : class
         };
         ScrollViewer.SetVerticalScrollMode(list, scrolls ? ScrollMode.Auto : ScrollMode.Disabled);
         ScrollViewer.SetVerticalScrollBarVisibility(list, scrolls ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden);
-        list.ContainerContentChanging += (_, change) => { if (!change.InRecycleQueue) Fill((Grid)change.ItemContainer.ContentTemplateRoot, (T)change.Item); };
+        list.ContainerContentChanging += (_, change) =>
+        {
+            if (change.InRecycleQueue) return;
+            Fill((Grid)change.ItemContainer.ContentTemplateRoot, (T)change.Item);
+            change.ItemContainer.Named(spoken((T)change.Item));
+        };
         list.SelectionChanged += (_, _) =>
         {
             if (isChanging || list.SelectedItem is not T row) return;

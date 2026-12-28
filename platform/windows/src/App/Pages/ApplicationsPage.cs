@@ -25,7 +25,7 @@ internal sealed partial class ApplicationsPage : Grid
     {
         (this.app, work) = (app, new(app));
         toSend = new(app);
-        table = new("Applications", application => application.Id, 48)
+        table = new("Applications", application => application.Id, application => $"{application.Title} at {application.Company}", 48)
         {
             Opened = Open, Sorted = SortBy, Menu = application => ContextMenu.Of(("Details…", () => Open(application)), ("Open site", () => Ui.OpenPage(Site(application)))),
         };
@@ -171,7 +171,7 @@ internal sealed partial class ToSend : Grid
     public ToSend(AppModel app)
     {
         (this.app, work) = (app, new(app));
-        table = new("Applications to send", draft => draft.JobId, 48)
+        table = new("Applications to send", draft => draft.JobId, draft => $"{draft.Title} at {draft.Company}", 48)
         {
             Opened = Open, Menu = draft => ContextMenu.Of(("Look…", () => Open(draft)), ("Open form", () => Ui.OpenPage(draft.FormUrl))),
         };

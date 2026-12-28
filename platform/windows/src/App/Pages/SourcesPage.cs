@@ -22,7 +22,7 @@ internal sealed partial class SourcesPage : Grid
     public SourcesPage(AppModel app)
     {
         (this.app, work) = (app, new(app));
-        table = new("Sources", source => source.Id, 48)
+        table = new("Sources", source => source.Id, source => source.Name, 48)
         {
             Opened = Edit, Menu = Offer, Sorted = column => { order = order.Clicked((SourceColumn)column); Show(); },
         };

@@ -25,7 +25,7 @@ internal sealed partial class JobsPage : Grid, IHearsKeys
     public JobsPage(AppModel app)
     {
         (this.app, work) = (app, new(app));
-        table = new("Jobs", job => job.Id, RowHeight, scrolls: false)
+        table = new("Jobs", job => job.Id, job => $"{job.Title} at {job.Company}", RowHeight, scrolls: false)
         {
             Sorted = column => Change(() => browser.SortBy((JobSort)column)), Picked = job => { browser.Pick(job.Id); ShowOpened(); }, Margin = new(8, 0, 8, 0),
         };
