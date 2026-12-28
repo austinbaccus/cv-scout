@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         settleName()
         model.open()
+        Stalls.watch()
     }
 
     /// If the name can't change, the app works as it is.
