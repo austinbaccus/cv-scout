@@ -1,9 +1,11 @@
 import Foundation
 
-/// Where the user is in the lists of jobs: which list, which page of it and which job. The page asks for `query` and hands over
-/// what it gets.
+/// Where the user is in the jobs: which stage, which of its jobs, which page of them and which job. The page asks for `query` and
+/// hands over what it gets.
 public struct JobBrowser: Sendable {
-    public private(set) var list = JobList.new
+    /// nil while no circle is open.
+    public private(set) var stage: JobStage?
+    public private(set) var list = JobList.all
     public var search = "" { didSet { if search != oldValue { goToTop() } } }
     public var remote: Bool? { didSet { if remote != oldValue { goToTop() } } }
     /// Without a column to sort by, the best matches come first.
@@ -23,7 +25,7 @@ public struct JobBrowser: Sendable {
 
     public var query: JobQuery {
         var query = JobQuery(list)
-        (query.search, query.remote, query.sort, query.descending) = (search, remote, sort, isDescending)
+        (query.search, query.remote, query.sort, query.descending, query.stage) = (search, remote, sort, isDescending, stage)
         // One more than fits, to know which job slides in when the last one is decided.
         (query.limit, query.offset) = (rows + 1, pageNumber * rows)
         return query
@@ -48,10 +50,16 @@ public struct JobBrowser: Sendable {
 
     public mutating func fit(rows new: Int) { rows = min(max(new, 1), 199) }
 
-    public mutating func open(_ list: JobList) {
+    /// Opens a stage with all of its jobs, or closes the one that's open.
+    public mutating func open(_ stage: JobStage?) {
+        (self.stage, list) = (stage, .all)
+        if sort == .progress, stage?.isUnderway != true { (sort, isDescending) = (.best, false) }
+        goToTop()
+    }
+
+    /// Shows only the jobs of the stage that are on this list too.
+    public mutating func narrow(to list: JobList) {
         self.list = list
-        // Only jobs the user is interested in have progress.
-        if sort == .progress, list != .accepted { (sort, isDescending) = (.best, false) }
         goToTop()
     }
 

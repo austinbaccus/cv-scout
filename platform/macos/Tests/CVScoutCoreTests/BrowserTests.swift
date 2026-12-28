@@ -87,9 +87,18 @@ import Testing
         browser.search = "company 7"
         try load()
         #expect(shown == ["Job 7"])
-        browser.open(.accepted)
+        browser.search = ""
+        browser.narrow(to: .held)
+        try load()
+        #expect(shown == [])
+        browser.open(.new)
+        try load()
+        #expect(browser.list == .all && browser.total == 7)
         browser.sort(by: .progress)
-        browser.open(.rejected)
+        browser.open(.fitRated)
+        try load()
+        #expect(browser.sort == .progress && shown == [])
+        browser.open(.notInterested)
         #expect(browser.sort == .best)
     }
 

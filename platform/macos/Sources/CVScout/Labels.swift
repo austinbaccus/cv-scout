@@ -29,6 +29,44 @@ extension Outcome {
     }
 }
 
+extension JobStage {
+    var name: String {
+        switch self {
+        case .new: "New"
+        case .notInterested: "Not interested"
+        case .fitRated: "Fit rated"
+        case .lowFit: "Low fit"
+        case .resumeCreated: "Resume created"
+        case .resumeNeedsWork: "CV needs work"
+        case .applied: "Applied"
+        }
+    }
+
+    var meaning: String {
+        switch self {
+        case .new: "Found, and not rated yet"
+        case .notInterested: "Turned down by the filter, an agent or you"
+        case .fitRated: "A fit of 3 or higher, and no resume yet"
+        case .lowFit: "A fit of 1 or 2, and no resume yet"
+        case .resumeCreated: "Has a resume, and isn’t sent yet"
+        case .resumeNeedsWork: "The resume has a problem, or you asked for changes"
+        case .applied: "Sent"
+        }
+    }
+
+    var whenEmpty: String {
+        switch self {
+        case .new: "Every job found so far has been rated."
+        case .notInterested: "No job has been turned down."
+        case .fitRated: "No job with a fit of 3 or higher is waiting for a resume."
+        case .lowFit: "No job has a fit of 1 or 2."
+        case .resumeCreated: "No resumes yet. Once you or an agent pick a job, an agent can write its resume."
+        case .resumeNeedsWork: "No resume needs changes."
+        case .applied: "No applications yet."
+        }
+    }
+}
+
 /// Such as "1 job" or "2,000 jobs".
 func count(_ n: Int, _ thing: String) -> String { "\(n.formatted()) \(thing)\(n == 1 ? "" : "s")" }
 

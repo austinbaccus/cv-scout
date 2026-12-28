@@ -82,17 +82,16 @@ start
 wait_until "The window didn't open after a forced quit" has_windows 1
 sleep 3
 [ "$(sqlite3 "$data/cv-scout.sqlite" 'PRAGMA integrity_check')" = ok ]
-picture stats
+picture opened
 ask "click menu item \"Hide Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
 sleep 1
 picture no-sidebar
 ask "click menu item \"Show Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
-for page in Jobs Applications Sources "About Me" MCP Settings; do
+for page in Jobs Stats Applications Sources "About Me" MCP Settings; do
   go "$page"
   picture "$(echo "$page" | tr 'A-Z ' 'a-z-')"
 done
 
-# These are only for a person to look at, so they check nothing.
 press() { # <x> <y> <clicks>, from the top left of the screen
   osascript -l JavaScript >/dev/null <<END
 ObjC.import("CoreGraphics"); ObjC.import("Foundation")
@@ -119,6 +118,24 @@ tell application "System Events" to tell window 1 of (first process whose bundle
 end tell
 END
 }
+circle() { # <name of a stage> clicks its circle on the Jobs page
+  place="$(osascript <<END
+tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
+  repeat with part in (get entire contents)
+    try
+      if role of part is "AXButton" and description of part starts with "$1, " then
+        set {x, y} to position of part
+        set {w, h} to size of part
+        return ((x + w div 2) as integer as text) & " " & ((y + h div 2) as integer as text)
+      end if
+    end try
+  end repeat
+end tell
+END
+)"
+  [ -n "$place" ] || { echo "There is no circle for $1"; exit 1; }
+  press $place 1
+}
 turns() { # <when> <key> <the page it should show>
   ask "keystroke \"$2\"" >/dev/null
   sleep 1.5
@@ -131,12 +148,17 @@ go Stats
 # Little enough room for the list to take a few pages.
 ask "set size of window 1 to {1024, 480}" >/dev/null
 go Jobs
-turns "As the page opened" e 2
+circle New
+turns "As the list opened" e 2
 ask "set size of window 1 to {1024, 683}" >/dev/null
 sleep 1
-press 352 91 1
-turns "After choosing a list" e 2
-press 280 250 1
+picture jobs-small-window
+# A click on the open circle closes it.
+circle New
+[ -z "$(shown_page)" ] || { echo "The list didn't close"; exit 1; }
+circle New
+turns "After opening the list again" e 2
+press 280 429 1
 turns "After a click on a job" e 3
 press 850 660 1
 turns "After a click beside the job's description" q 2
@@ -144,12 +166,13 @@ press 800 520 1
 turns "After a click on the job's description" q 1
 press 676 682 1
 turns "After a click on Next" e 3
-press 320 134 1
+press 300 318 1
 turns "While typing in the search" e 1
 ask "key code 53" >/dev/null
 picture jobs-keys
 [ $stuck = no ] || { echo "The keys don't turn the page"; exit 1; }
 
+# These are only for a person to look at, so they check nothing.
 look_closer() {
   go Applications
   press 500 240 2; picture dialog-questions; escape
@@ -157,7 +180,7 @@ look_closer() {
   press 376 95 1; picture applications-active
   press 320 240 2; picture dialog-application; escape
   go Jobs
-  press 432 91 1; picture jobs-interested
+  circle "Resume created"; picture jobs-resume-created
   # A window can't be larger than the screen, so the screen takes its largest size first.
   swift -e 'import CoreGraphics
 let modes = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as! [CGDisplayMode]
@@ -180,12 +203,19 @@ END
 )"
     screencapture -x -o -l "$window" "dist/pictures/wide-$(echo "$page" | tr 'A-Z ' 'a-z-').png"
   done
+  go Jobs
+  circle "Fit rated"
+  picture wide-jobs-open
 }
 look_closer || echo "Some pictures are missing"
 go Stats
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode'
 sleep 2
 picture stats-other-appearance
+go Jobs
+picture jobs-other-appearance
+circle New
+picture jobs-open-other-appearance
 osascript -e "tell application id \"$id\" to quit"
 wait_until "It didn't quit at the end" is_stopped
 

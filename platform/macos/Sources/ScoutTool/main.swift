@@ -61,6 +61,10 @@ for (n, job) in jobs.prefix(46).enumerated() {
     if n % 8 == 0 { try store.changeApplication(application.id, outcome: n == 24 ? .offer : .noOffer) }
     if n % 4 == 1 { try store.changeApplication(application.id, outcome: .noInterview) }
 }
+for (n, job) in jobs.dropFirst(46).prefix(20).enumerated() {
+    if n < 6 { try store.judge(job.id, accept: false, by: .agent, reason: "Asks for ten years of experience") }
+    else { try store.rate(job.id, fit: 1 + n % 5, by: .agent, reason: "Misses one requirement") }
+}
 for job in jobs.suffix(12) { try store.judge(job.id, accept: true, by: .agent, reason: "Fits", rank: 2) }
 // Prepared applications in each state, so every page has something to show.
 try store.saveDocument(

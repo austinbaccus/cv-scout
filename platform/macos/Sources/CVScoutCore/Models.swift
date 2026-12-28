@@ -86,6 +86,24 @@ public enum JobStatus: String, Codable, Sendable { case new, accepted, rejected 
 /// The lists on the Jobs page, and `all`. `accepted` is the "Interested" list: jobs still to apply to.
 public enum JobList: String, Codable, Sendable, CaseIterable { case new, held, accepted, rejected, all }
 
+/// The circles on the Jobs page. A job is in one of them at most: a posting that was taken down before the user applied or decided
+/// against it is in none.
+public enum JobStage: String, Codable, Sendable, CaseIterable {
+    case new
+    case notInterested = "not_interested"
+    case fitRated = "fit_rated"
+    case lowFit = "low_fit"
+    case resumeCreated = "resume_created"
+    case resumeNeedsWork = "resume_needs_work"
+    case applied
+
+    /// Whether the user can still be deciding about these jobs, so they can be to review, held or interesting.
+    public var isBeforeResume: Bool { [.new, .fitRated, .lowFit].contains(self) }
+
+    /// Whether these jobs are still on their way to being sent.
+    public var isUnderway: Bool { self != .notInterested && self != .applied }
+}
+
 /// Where an interesting job stands on its way to being sent, in the order it happens.
 public enum JobProgress: String, Codable, Sendable, CaseIterable {
     case needsResume = "needs_resume"
@@ -154,6 +172,7 @@ public struct JobQuery: Sendable, Equatable {
     public var minFit: Int?
     public var maxFit: Int?
     public var progress: JobProgress?
+    public var stage: JobStage?
 
     public init(_ list: JobList = .accepted) { self.list = list }
 }

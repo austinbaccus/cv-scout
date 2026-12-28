@@ -161,11 +161,46 @@ struct JobTests {
         #expect(try store.job(first).fit == 4)
     }
 
+    @Test func everyJobIsInOneStage() async throws {
+        func stages(of n: Int) throws -> [JobStage] {
+            try JobStage.allCases.filter { stage in
+                var query = JobQuery(.all)
+                query.stage = stage
+                return try app.queue(query).contains(n)
+            }
+        }
+        let source = try store.addSource(url: "https://jobs.lever.co/acme").id
+        try store.savePostings([posting(1), posting(2, rejection: "Outside the US"), posting(3), posting(4)], source: source, complete: true)
+        #expect(try stages(of: 1) == [.new] && stages(of: 2) == [.notInterested])
+        let job = try app.id(1)
+        try store.rate(job, fit: 2, by: .agent)
+        #expect(try stages(of: 1) == [.lowFit])
+        try store.rate(job, fit: 3, by: .agent)
+        #expect(try stages(of: 1) == [.fitRated])
+        // A job that was picked stays where it is until it has a resume.
+        try store.judge(job, accept: true, by: .user)
+        #expect(try stages(of: 1) == [.fitRated])
+        try app.makeResume(job)
+        #expect(try stages(of: 1) == [.resumeCreated])
+        try store.sendBackResume(job: job, feedback: "Shorter")
+        #expect(try stages(of: 1) == [.resumeNeedsWork])
+        try app.makeResume(job)
+        try store.approve([.init(try await app.prepare(job))])
+        #expect(try stages(of: 1) == [.resumeCreated])
+        #expect(try store.jobsPerStage() == [.new: 2, .notInterested: 1, .resumeCreated: 1])
+        try store.addApplication(job: job)
+        #expect(try stages(of: 1) == [.applied])
+        // Taken down before anything was decided. An application stays.
+        try store.savePostings([posting(4)], source: source, complete: true)
+        #expect(try stages(of: 3) == [] && store.jobsPerStage() == [.new: 1, .notInterested: 1, .applied: 1])
+    }
+
     @Test func itStaysFastWithManyJobs() throws {
         try store.savePostings((1...20_000).map { posting($0, title: "Engineer \($0)", company: "Company \($0 % 3000)", score: $0 % 5) })
         let clock = ContinuousClock()
         let time = try clock.measure {
             _ = try store.jobs(JobQuery(.new))
+            _ = try store.jobsPerStage()
             _ = try store.stats()
         }
         #expect(time < .seconds(3), "\(time)")

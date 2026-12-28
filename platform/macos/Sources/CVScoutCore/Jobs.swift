@@ -19,6 +19,23 @@ enum JobSQL {
           ELSE 'resume_ready' END
         """
 
+    /// The highest fit that still counts as low: see docs/job-fit.md.
+    static let lowFit = 2
+
+    /// The circle on the Jobs page that a job is in.
+    static let stage = """
+        CASE
+          WHEN a.id IS NOT NULL THEN 'applied'
+          WHEN j.status = 'rejected' THEN 'not_interested'
+          WHEN j.closed_at IS NOT NULL THEN NULL
+          WHEN d.state IN ('sending', 'unknown') THEN 'resume_created'
+          WHEN j.status = 'accepted' AND r.state IN ('failed', 'sent_back') THEN 'resume_needs_work'
+          WHEN j.status = 'accepted' AND r.id IS NOT NULL THEN 'resume_created'
+          WHEN j.fit = 0 THEN 'new'
+          WHEN j.fit <= \(lowFit) THEN 'low_fit'
+          ELSE 'fit_rated' END
+        """
+
     static let columns = """
         j.id, j.source_id, s.name AS source_name, j.url, j.apply_url, j.company, j.title, j.location, j.workplace,
         j.pay_min, j.pay_max, j.preferred, j.status, j.decided_by, j.rank, j.reason, j.posted_at, j.found_at, j.closed_at,
@@ -106,6 +123,10 @@ extension Store {
             filters.append("\(JobSQL.progress) = :progress")
             arguments += ["progress": progress.rawValue]
         }
+        if let stage = query.stage {
+            filters.append("\(JobSQL.stage) = :stage")
+            arguments += ["stage": stage.rawValue]
+        }
         for (i, word) in query.search.lowercased().split(whereSeparator: \.isWhitespace).enumerated() {
             filters.append("instr(fold(concat_ws(' ', j.company, j.title, j.location)), :word\(i)) > 0")
             arguments += ["word\(i)": String(word)]
@@ -120,6 +141,15 @@ extension Store {
                 LIMIT :limit OFFSET :offset
                 """, arguments: arguments)
         return JobPage(total: total, offset: max(0, query.offset), items: items)
+    }
+
+    /// How many jobs are in each circle of the Jobs page.
+    public func jobsPerStage() throws -> [JobStage: Int] { try database.read { try self.jobsPerStage($0) } }
+
+    public func jobsPerStage(_ db: Database) throws -> [JobStage: Int] {
+        struct Counted: StoredRow { let stage: JobStage?, n: Int }
+        let counted = try Counted.fetchAll(db, sql: "SELECT \(JobSQL.stage) AS stage, count(*) AS n \(JobSQL.from) GROUP BY 1")
+        return counted.reduce(into: [:]) { counts, row in if let stage = row.stage { counts[stage] = row.n } }
     }
 
     public func job(_ id: Int64) throws -> Job { try database.read { try self.job($0, id) } }
