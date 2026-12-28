@@ -10,6 +10,17 @@ public sealed partial class Store
 
     public Items<Application> Applications(ApplicationList list = ApplicationList.Active) => Database.Read(db => Applications(db, list));
 
+    /// <summary>For agents. Every word has to be in the company, the title or the notes.</summary>
+    public Items<Application> SearchApplications(string query, ApplicationList list = ApplicationList.Active)
+    {
+        var words = query.ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return Applications(list).Where(application =>
+        {
+            var text = $"{application.Company} {application.Title} {application.Notes}".ToLowerInvariant();
+            return words.All(text.Contains);
+        }).ToItems();
+    }
+
     public Items<Application> Applications(Db db, ApplicationList list)
     {
         var filter = list switch

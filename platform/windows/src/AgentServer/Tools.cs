@@ -107,7 +107,7 @@ internal sealed class Tools
                 .Only("job_id", "company", "title", "state", "progress"),
 
             // Applications
-            ["list_applications"] = request => List(store.Applications(request.Given.Get<ApplicationList>("state")), Record),
+            ["list_applications"] = request => List(store.SearchApplications(request.Given.Get<string>("query"), request.Given.Get<ApplicationList>("state")), Record),
             ["record_application"] = request => Record(store.AddApplication(request.Job, request.Text("resume"), request.Given.Get<string>("notes"))),
             ["update_application"] = request => Record(store.ChangeApplication(
                 request.Given.Get<long>("application_id"), request.Given.FindValue<Stage>("stage"), request.Given.FindValue<Outcome>("outcome"),

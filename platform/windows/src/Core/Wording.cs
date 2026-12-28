@@ -123,6 +123,7 @@ public static class Wording
             JobStage.ResumeMade => "/cv-screen-resumes",
             JobStage.Screened => "/cv-prepare-applications",
             JobStage.Approved => "/cv-submit-applications",
+            JobStage.Applied => "/cv-check-email",
             _ => null,
         };
 

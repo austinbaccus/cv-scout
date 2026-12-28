@@ -62,6 +62,7 @@ extension JobStage {
         case .resumeMade: "/cv-screen-resumes"
         case .screened: "/cv-prepare-applications"
         case .approved: "/cv-submit-applications"
+        case .applied: "/cv-check-email"
         default: nil
         }
     }
