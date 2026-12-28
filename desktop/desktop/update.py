@@ -17,8 +17,9 @@ from . import settings
 from .services import Problem
 
 RELEASES = os.getenv("CV_SCOUT_RELEASES", "https://api.github.com/repos/austinbaccus/cv-scout/releases/latest")
-NAME = "CV Scout.app"
-OLD_NAME = "Career Blops.app"
+NAME = "CV Scout Portable.app"
+# Up to 0.2.5 and up to 0.2.24. The native Mac app has the second one now.
+OLD_NAMES = ("Career Blops.app", "CV Scout.app")
 _installing = threading.Lock()
 
 # Runs on its own once the app has quit: $1 is the app's process, $2 the app, $3 the new one, and $4 where the old one goes.
@@ -101,8 +102,8 @@ def install(release: Release) -> None:
         app = _this_app()
         # macOS runs an app that wasn't moved out of its download from a hidden, read-only place.
         if "AppTranslocation" in app.parts or not os.access(app.parent, os.W_OK):
-            raise Problem("The app can't replace itself where it is now. Move CV Scout to the Applications folder, and open it there.")
-        new = app.with_name(".CV Scout.new.app")
+            raise Problem("The app can't replace itself where it is now. Move it to the Applications folder, and open it there.")
+        new = app.with_name(".CV Scout Portable.new.app")
         shutil.rmtree(new, ignore_errors=True)
         try:
             _unpack(release, new)
@@ -148,9 +149,9 @@ def download(release: Release, target: Path) -> None:
 
 
 def take_new_name() -> bool:
-    """An update from when the app was called Career Blops is put in that app's place, under that name. This gives it the new
-    name and opens it again. Returns whether this app has to quit for that. If the name can't change, the app works as it is."""
-    if not settings.FROZEN or _this_app().name != OLD_NAME:
+    """An update from when the app had another name is put in that app's place, under that name. This gives it the new name and
+    opens it again. Returns whether this app has to quit for that. If the name can't change, the app works as it is."""
+    if not settings.FROZEN or _this_app().name not in OLD_NAMES:
         return False
     app = _this_app()
     new = app.with_name(NAME)
@@ -165,7 +166,7 @@ def take_new_name() -> bool:
 
 
 def switch(process: int, app: Path, new: Path) -> subprocess.Popen:
-    return _run_alone(SWITCH, str(process), app, new, app.with_name(".CV Scout.old.app"))
+    return _run_alone(SWITCH, str(process), app, new, app.with_name(".CV Scout Portable.old.app"))
 
 
 def _run_alone(script: str, *arguments) -> subprocess.Popen:

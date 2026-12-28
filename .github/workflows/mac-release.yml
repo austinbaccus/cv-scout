@@ -1,4 +1,4 @@
-# Builds the Mac app and publishes it as a release each time a change to it is merged into main.
+# Builds the portable version of the Mac app and publishes it as a release each time a change to it is merged into main.
 # A pull request that changes the app is built and tested the same way, but not published.
 name: Mac release
 
@@ -78,5 +78,5 @@ jobs:
           name: mac-app
       - name: Publish
         run: >
-          gh release create "v$VERSION" CV-Scout-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "CV Scout $VERSION" --generate-notes
+          gh release create "v$VERSION" CV-Scout-Portable-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "CV Scout Portable $VERSION" --latest --generate-notes

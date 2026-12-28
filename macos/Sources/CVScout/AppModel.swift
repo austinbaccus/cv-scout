@@ -95,7 +95,7 @@ final class AppModel {
             Log.write("CV Scout \(AppVersion.current) starts")
             guard let lock = InstanceLock(DataFolder.url.appending(path: "lock")) else {
                 Log.write("Another copy uses the data folder")
-                if let other = otherCopy() {
+                if let other = Self.otherCopy() {
                     other.activate()
                     exit(0)
                 }
@@ -163,7 +163,7 @@ final class AppModel {
                 await running.stop()
             } catch {
                 if case .starting = server { Log.write("The MCP server can't use port \(settings.port) yet", error) }
-                server = .failed("Agents can't connect, because another program uses port \(settings.port). It may be the portable CV Scout.")
+                server = .failed("Agents can't connect, because another program uses port \(settings.port). It may be CV Scout Portable.")
                 try? await Task.sleep(for: .seconds(10))
             }
         }
@@ -175,7 +175,7 @@ final class AppModel {
         Log.write("CV Scout quits")
     }
 
-    private func otherCopy() -> NSRunningApplication? {
+    static func otherCopy() -> NSRunningApplication? {
         guard let id = Bundle.main.bundleIdentifier else { return nil }
         return NSRunningApplication.runningApplications(withBundleIdentifier: id).first { $0 != .current }
     }

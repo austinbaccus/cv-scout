@@ -25,7 +25,6 @@ public struct Release: Sendable, Equatable {
 
     /// The newest release in GitHub's list, if it's newer than `version`.
     public static func newest(in list: Data, after version: String) throws -> Release? {
-        let mine = numbers(version)
         return try JSONDecoder().decode([Listed].self, from: list).compactMap { release -> Release? in
             guard release.draft != true, release.tag_name.hasPrefix(tag), let file = release.assets.first(where: { $0.name.hasSuffix(".dmg") }),
                 let digest = file.digest, digest.hasPrefix("sha256:")
@@ -34,11 +33,11 @@ public struct Release: Sendable, Equatable {
                 version: String(release.tag_name.dropFirst(tag.count)), page: release.html_url, file: file.browser_download_url,
                 sha256: String(digest.dropFirst("sha256:".count)))
         }
-        .filter { isOrdered(mine, numbers($0.version)) }
-        .max { isOrdered(numbers($0.version), numbers($1.version)) }
+        .filter { isNewer($0.version, than: version) }
+        .max { isNewer($1.version, than: $0.version) }
     }
 
     /// "0.3.10" is newer than "0.3.9".
+    static func isNewer(_ version: String, than other: String) -> Bool { numbers(other).lexicographicallyPrecedes(numbers(version)) }
     private static func numbers(_ version: String) -> [Int] { version.split(separator: ".").map { Int($0) ?? 0 } }
-    private static func isOrdered(_ a: [Int], _ b: [Int]) -> Bool { a.lexicographicallyPrecedes(b) }
 }

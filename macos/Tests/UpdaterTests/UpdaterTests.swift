@@ -3,7 +3,7 @@ import Testing
 
 @testable import Updater
 
-private func listed(_ tag: String, file: String = "CV-Scout-Preview.dmg", digest: String? = "sha256:ab", draft: Bool = false) -> [String: Any] {
+private func listed(_ tag: String, file: String = "CV-Scout.dmg", digest: String? = "sha256:ab", draft: Bool = false) -> [String: Any] {
     [
         "tag_name": tag, "html_url": "https://example.com/\(tag)", "draft": draft,
         "assets": [["name": file, "browser_download_url": "https://example.com/\(tag).dmg", "digest": digest as Any? ?? NSNull()]],
@@ -32,6 +32,50 @@ private func listed(_ tag: String, file: String = "CV-Scout-Preview.dmg", digest
         }
         try Updater.check(file, is: release("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"))
         #expect(throws: UpdateProblem("The download was damaged on the way. Try again.")) { try Updater.check(file, is: release("00")) }
+    }
+
+    /// Makes apps with these versions, settles the name of the first one, and says what is left.
+    private func settle(_ apps: (name: String, id: String, version: String)...) throws -> (moved: String?, left: [String], discarded: [String]) {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appending(path: "name \(UUID().uuidString)")
+        defer { try? files.removeItem(at: folder) }
+        for app in apps {
+            let contents = folder.appending(path: "\(app.name).app/Contents")
+            try files.createDirectory(at: contents, withIntermediateDirectories: true)
+            try PropertyListSerialization.data(
+                fromPropertyList: ["CFBundleIdentifier": app.id, "CFBundleShortVersionString": app.version], format: .xml, options: 0
+            ).write(to: contents.appending(path: "Info.plist"))
+        }
+        var discarded: [String] = []
+        let moved = try Name.settle(folder.appending(path: "\(apps[0].name).app")) {
+            discarded.append($0.lastPathComponent)
+            try files.removeItem(at: $0)
+        }
+        return (moved?.lastPathComponent, try files.contentsOfDirectory(atPath: folder.path).sorted(), discarded)
+    }
+
+    @Test func theAppTakesItsNewName() throws {
+        let alone = try settle(("CV Scout Preview", "mac", "0.4.1"))
+        #expect(alone == ("CV Scout.app", ["CV Scout.app"], []))
+        let named = try settle(("CV Scout", "mac", "0.4.1"))
+        #expect(named == (nil, ["CV Scout.app"], []))
+    }
+
+    @Test func onlyOneCopyStays() throws {
+        let updated = try settle(("CV Scout Preview", "mac", "0.4.2"), ("CV Scout", "mac", "0.4.1"))
+        #expect(updated == ("CV Scout.app", ["CV Scout.app"], ["CV Scout.app"]))
+        let downloaded = try settle(("CV Scout", "mac", "0.4.1"), ("CV Scout Preview", "mac", "0.3.15"))
+        #expect(downloaded == (nil, ["CV Scout.app"], ["CV Scout Preview.app"]))
+    }
+
+    @Test func newerCopiesAndThePortableVersionStay() throws {
+        let both = ["CV Scout Preview.app", "CV Scout.app"]
+        let portable = try settle(("CV Scout Preview", "mac", "0.4.1"), ("CV Scout", "portable", "0.2.24"))
+        #expect(portable == (nil, both, []))
+        let newer = try settle(("CV Scout Preview", "mac", "0.4.1"), ("CV Scout", "mac", "0.4.10"))
+        #expect(newer == (nil, both, []))
+        let newerPreview = try settle(("CV Scout", "mac", "0.4.1"), ("CV Scout Preview", "mac", "0.4.2"))
+        #expect(newerPreview == (nil, both, []))
     }
 
     @Test(arguments: [true, false]) func theNewAppTakesOverOnceTheOldOneQuits(isThere: Bool) async throws {

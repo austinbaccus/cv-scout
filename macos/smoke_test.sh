@@ -4,10 +4,10 @@
 set -eu
 cd "$(dirname "$0")"
 id=com.austinbaccus.cv-scout-mac
-app="$PWD/dist/CV Scout Preview.app"
+app="$PWD/dist/CV Scout.app"
 data="$(mktemp -d)/data"
 mkdir -p dist/pictures
-trap 'status=$?; [ $status = 0 ] || { screencapture -x dist/pictures/problem.png; cat "$data/logs/app.log"; }; exit $status' EXIT
+trap 'status=$?; [ $status = 0 ] || { screencapture -x dist/pictures/problem.png; cat "$data/logs/app.log" "${kept:-$data}/logs/app.log"; }; exit $status' EXIT
 
 start() { open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off "$app"; }
 ask() { osascript -e "tell application \"System Events\" to tell (first process whose bundle identifier is \"$id\") to $1"; }
@@ -21,7 +21,7 @@ wait_until() { # <what it says when it fails> <command>
   done
 }
 has_windows() { [ "$(count_windows)" = "$1" ]; }
-is_running() { pgrep -f "CV Scout Preview.app/Contents/MacOS" >/dev/null; }
+is_running() { pgrep -f "/CV Scout( Preview)?.app/Contents/MacOS" >/dev/null; }
 is_stopped() { ! is_running; }
 go() { ask "click menu item \"$1\" of menu 1 of menu bar item \"Go\" of menu bar 1" >/dev/null; sleep 2; }
 picture() { screencapture -x "dist/pictures/$1.png"; }
@@ -56,7 +56,7 @@ echo "A second copy leaves the data alone"
 open -n --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off "$app"
 wait_until "The second copy didn't notice the first" grep -q "Another copy uses the data folder" "$data/logs/app.log"
 sleep 2
-[ "$(pgrep -f "CV Scout Preview.app/Contents/MacOS" | wc -l | tr -d ' ')" = 1 ]
+[ "$(pgrep -f "CV Scout.app/Contents/MacOS" | wc -l | tr -d ' ')" = 1 ]
 
 echo "Quitting stops it"
 osascript -e "tell application id \"$id\" to quit"
@@ -69,7 +69,7 @@ rm -rf "$data"
 start
 wait_until "The window didn't open with data" has_windows 1
 sleep 3
-pkill -9 -f "CV Scout Preview.app/Contents/MacOS"
+pkill -9 -f "CV Scout.app/Contents/MacOS"
 wait_until "It didn't stop" is_stopped
 sleep 2
 start
@@ -169,7 +169,7 @@ print("The screen becomes", largest.width, "by", largest.height, CGCompleteDispl
     window="$(osascript -l JavaScript <<END
 ObjC.import("CoreGraphics")
 const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)))
-all.filter(w => w.kCGWindowOwnerName === "CV Scout Preview" && w.kCGWindowLayer === 0)[0].kCGWindowNumber
+all.filter(w => w.kCGWindowOwnerName === "CV Scout" && w.kCGWindowLayer === 0)[0].kCGWindowNumber
 END
 )"
     screencapture -x -o -l "$window" "dist/pictures/wide-$(echo "$page" | tr 'A-Z ' 'a-z-').png"
@@ -183,30 +183,69 @@ picture stats-other-appearance
 osascript -e "tell application id \"$id\" to quit"
 wait_until "It didn't quit at the end" is_stopped
 
-echo "It replaces itself with a newer release"
 mkdir -p dist/release/image
-installed="/Applications/CV Scout Preview.app"
-[ ! -e "$installed" ] || { echo "Stopped: $installed is there already"; exit 1; }
-cp -R "$app" "$installed"
-cp -R "$app" dist/release/image/
-plutil -replace CFBundleShortVersionString -string 99.0.0 "dist/release/image/CV Scout Preview.app/Contents/Info.plist"
-codesign --force --sign - "dist/release/image/CV Scout Preview.app"
-hdiutil create -volname "CV Scout Preview" -srcfolder dist/release/image -format UDZO -ov dist/release/new.dmg
-cat > dist/release/list <<END
-[{"tag_name": "mac-v99.0.0", "html_url": "https://example.com", "draft": false, "assets": [{"name": "new.dmg",
+installed="/Applications/CV Scout.app"
+preview="/Applications/CV Scout Preview.app"
+kept="$HOME/Library/Application Support/CV Scout for Mac"
+for place in "$installed" "$preview" "$kept"; do [ ! -e "$place" ] || { echo "Stopped: $place is there already"; exit 1; }; done
+# What GitHub would say about a release: serve_release <version> <disk image>
+serve_release() {
+  [ "$2" = dist/release/new.dmg ] || cp "$2" dist/release/new.dmg
+  cat > dist/release/list <<END
+[{"tag_name": "mac-v$1", "html_url": "https://example.com", "draft": false, "assets": [{"name": "new.dmg",
   "browser_download_url": "http://127.0.0.1:8090/new.dmg", "digest": "sha256:$(shasum -a 256 dist/release/new.dmg | cut -d' ' -f1)"}]}]
 END
+}
+press_update() {
+  ask "click menu item \"Check for Updates…\" of menu 1 of menu bar item 2 of menu bar 1" >/dev/null &
+  sleep 3
+  ask "key code 36" >/dev/null
+}
+version_of() { plutil -extract CFBundleShortVersionString raw "$1/Contents/Info.plist" 2>/dev/null; }
 python3 -m http.server 8090 --bind 127.0.0.1 --directory dist/release 2>dist/server.log &
 server=$!
+
+echo "CV Scout Preview, the last version before the new name, updates to this one and keeps its data"
+version="$(version_of "$app")"
+serve_release "$version" "dist/CV-Scout-$version.dmg"
 wait_until "The stand-in for GitHub didn't start" curl -fs http://127.0.0.1:8090/list -o /dev/null
+curl -fsL https://github.com/austinbaccus/cv-scout/releases/download/mac-v0.3.15/CV-Scout-Preview-0.3.15.dmg -o dist/release/old.dmg
+hdiutil attach dist/release/old.dmg -nobrowse -readonly -mountpoint dist/release/old
+ditto "dist/release/old/CV Scout Preview.app" "$preview"
+hdiutil detach dist/release/old -force
+# Also for the new app, which opens by itself.
+launchctl setenv CV_SCOUT_FINDER off
+open --env CV_SCOUT_RELEASES=http://127.0.0.1:8090/list "$preview"
+wait_until "The old app didn't start" grep -q "The MCP server listens on port 8080" "$kept/logs/app.log"
+curl -sSf -H "Accept: application/json" -H "Content-Type: application/json" http://127.0.0.1:8080/mcp \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_source","arguments":{"url":"https://example.com/careers","name":"Kept"}}}'
+sleep 3
+press_update
+wait_until "The app didn't get its new name" test -e "$installed"
+wait_until "The new app didn't open with its new name" grep -q "CV Scout $version starts" "$kept/logs/app.log"
+sleep 3
+is_running
+[ ! -e "$preview" ] || { echo "The old name is still there"; exit 1; }
+[ "$(version_of "$installed")" = "$version" ]
+[ "$(sqlite3 "$kept/cv-scout.sqlite" "SELECT count(*) FROM sources WHERE name = 'Kept'")" = 1 ] || { echo "The data wasn't kept"; exit 1; }
+osascript -e "tell application id \"$id\" to quit"
+wait_until "The renamed app didn't quit" is_stopped
+launchctl unsetenv CV_SCOUT_FINDER
+rm -r "$installed" "$kept"
+
+echo "It replaces itself with a newer release"
+cp -R "$app" "$installed"
+cp -R "$app" dist/release/image/
+plutil -replace CFBundleShortVersionString -string 99.0.0 "dist/release/image/CV Scout.app/Contents/Info.plist"
+codesign --force --sign - "dist/release/image/CV Scout.app"
+hdiutil create -volname "CV Scout" -srcfolder dist/release/image -format UDZO -ov dist/release/new.dmg
+serve_release 99.0.0 dist/release/new.dmg
 open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=http://127.0.0.1:8090/list "$installed"
 wait_until "The window didn't open for the update" has_windows 1
 sleep 3
 picture update
-ask "click menu item \"Check for Updates…\" of menu 1 of menu bar item 2 of menu bar 1" >/dev/null &
-sleep 3
-ask "key code 36" >/dev/null
-has_new() { [ "$(plutil -extract CFBundleShortVersionString raw "$installed/Contents/Info.plist" 2>/dev/null)" = 99.0.0 ]; }
+press_update
+has_new() { [ "$(version_of "$installed")" = 99.0.0 ]; }
 wait_until "The app wasn't replaced" has_new
 wait_until "The new app didn't open" is_running
 sleep 3

@@ -27,8 +27,8 @@ wait_for_acme() {
 }
 stopped() {
   tries=0
-  while pgrep -f "(CV Scout|Career Blops).app/" >/dev/null; do
-    tries=$((tries + 1)); [ $tries -lt 30 ] || { pgrep -fl "(CV Scout|Career Blops).app/"; exit 1; }
+  while pgrep -f "(CV Scout Portable|CV Scout|Career Blops).app/" >/dev/null; do
+    tries=$((tries + 1)); [ $tries -lt 30 ] || { pgrep -fl "(CV Scout Portable|CV Scout|Career Blops).app/"; exit 1; }
     sleep 1
   done
 }
@@ -36,7 +36,7 @@ stopped() {
 # What GitHub would say about a release: serve_release <version> <disk image>
 mkdir -p release
 serve_release() {
-  name="CV-Scout-$1-$(uname -m).dmg"
+  name="CV-Scout-Portable-$1-$(uname -m).dmg"
   [ "$2" = "release/$name" ] || cp "$2" "release/$name"
   cat > release/latest <<END
 {"tag_name": "v$1", "html_url": "https://example.com", "assets": [{"name": "$name",
@@ -56,36 +56,41 @@ END
 python -m http.server 8090 --bind 127.0.0.1 --directory release 2>release/server.log &
 server=$!
 
-echo "Career Blops, the last version before the new name, updates to this one and keeps its data"
-curl -fsL https://github.com/austinbaccus/cv-scout/releases/download/v0.2.5/Career-Blops-0.2.5-arm64.dmg -o old.dmg
-hdiutil attach old.dmg -nobrowse -readonly -mountpoint old
-ditto "old/Career Blops.app" "/Applications/Career Blops.app"
-hdiutil detach old -force
-serve_release "$VERSION" "CV-Scout-$VERSION-$(uname -m).dmg"
+serve_release "$VERSION" "CV-Scout-Portable-$VERSION-$(uname -m).dmg"
 # On a Mac this server first looks up its own name, which can take half a minute.
 tries=0
 until curl -fs http://127.0.0.1:8090/latest >/dev/null; do
   tries=$((tries + 1)); [ $tries -lt 90 ] || { echo "The stand-in for GitHub didn't start"; exit 1; }
   sleep 1
 done
-open --env CAREER_BLOPS_RELEASES=http://127.0.0.1:8090/latest "/Applications/Career Blops.app"
-wait_for_app
-curl -fs "$site/api/jobs" -H 'Content-Type: application/json' -d '{"url": "https://example.com/jobs/1", "title": "Nurse", "company": "Acme"}'
-sleep 3
-press_update com.austinbaccus.career-blops
-tries=0
-until [ -e "/Applications/CV Scout.app" ]; do
-  tries=$((tries + 1)); [ $tries -lt 90 ] || { cat release/server.log "$old_data/logs/app.log"; screencapture -x update.png; echo "The app wasn't replaced"; exit 1; }
-  sleep 1
-done
-wait_for_acme
-if [ -e "/Applications/Career Blops.app" ] || [ -e "$old_data" ]; then echo "Something is left under the old name"; exit 1; fi
-osascript -e 'tell application id "com.austinbaccus.cv-scout" to quit'
-stopped
-rm -rf "$data" "/Applications/CV Scout.app"
+# update_from <old name> <its version> <its identifier> <its setting for where releases are>
+update_from() {
+  echo "$1 $2 updates to this version, takes the new name and keeps its data"
+  curl -fsL "https://github.com/austinbaccus/cv-scout/releases/download/v$2/$(echo "$1" | tr ' ' -)-$2-arm64.dmg" -o old.dmg
+  hdiutil attach old.dmg -nobrowse -readonly -mountpoint old
+  ditto "old/$1.app" "/Applications/$1.app"
+  hdiutil detach old -force
+  open --env "$4=http://127.0.0.1:8090/latest" "/Applications/$1.app"
+  wait_for_app
+  curl -fs "$site/api/jobs" -H 'Content-Type: application/json' -d '{"url": "https://example.com/jobs/1", "title": "Nurse", "company": "Acme"}'
+  sleep 3
+  press_update "$3"
+  tries=0
+  until [ -e "/Applications/CV Scout Portable.app" ]; do
+    tries=$((tries + 1)); [ $tries -lt 90 ] || { cat release/server.log; screencapture -x update.png; echo "The app wasn't replaced"; exit 1; }
+    sleep 1
+  done
+  wait_for_acme
+  if [ -e "/Applications/$1.app" ] || [ -e "$old_data" ]; then echo "Something is left under the old name"; exit 1; fi
+  osascript -e 'tell application id "com.austinbaccus.cv-scout" to quit'
+  stopped
+  rm -rf "$data" "/Applications/CV Scout Portable.app"
+}
+update_from "Career Blops" 0.2.5 com.austinbaccus.career-blops CAREER_BLOPS_RELEASES
+update_from "CV Scout" 0.2.24 com.austinbaccus.cv-scout CV_SCOUT_RELEASES
 
 echo "The app starts for the first time"
-open "dmg/CV Scout.app"
+open "dmg/CV Scout Portable.app"
 wait_for_app
 
 echo "The website, the instructions and the MCP server answer"
@@ -127,7 +132,7 @@ wait_for_windows 1
 osascript -e 'tell application "System Events" to click button 1 of window 1 of (first process whose bundle identifier is "com.austinbaccus.cv-scout")'
 wait_for_windows 0
 curl -fs "$site/api/health"
-open "dmg/CV Scout.app"
+open "dmg/CV Scout Portable.app"
 wait_for_windows 1
 
 echo "Quitting stops everything"
@@ -136,17 +141,17 @@ stopped
 
 echo "The app replaces itself with a newer release"
 mkdir -p release/image
-cp -R "dmg/CV Scout.app" /Applications/
-cp -R "dmg/CV Scout.app" release/image/
-plutil -replace CFBundleShortVersionString -string 99.0.0 "release/image/CV Scout.app/Contents/Info.plist"
-codesign --force --sign - "release/image/CV Scout.app"
+cp -R "dmg/CV Scout Portable.app" /Applications/
+cp -R "dmg/CV Scout Portable.app" release/image/
+plutil -replace CFBundleShortVersionString -string 99.0.0 "release/image/CV Scout Portable.app/Contents/Info.plist"
+codesign --force --sign - "release/image/CV Scout Portable.app"
 for try in 1 2 3; do
-  hdiutil create -volname "CV Scout" -srcfolder release/image -format UDZO -ov "release/CV-Scout-99.0.0-$(uname -m).dmg" && break
+  hdiutil create -volname "CV Scout Portable" -srcfolder release/image -format UDZO -ov "release/CV-Scout-Portable-99.0.0-$(uname -m).dmg" && break
   [ "$try" -lt 3 ] && sleep 5
 done
-serve_release 99.0.0 "release/CV-Scout-99.0.0-$(uname -m).dmg"
+serve_release 99.0.0 "release/CV-Scout-Portable-99.0.0-$(uname -m).dmg"
 : > release/server.log
-open --env CV_SCOUT_RELEASES=http://127.0.0.1:8090/latest "/Applications/CV Scout.app"
+open --env CV_SCOUT_RELEASES=http://127.0.0.1:8090/latest "/Applications/CV Scout Portable.app"
 wait_for_app
 sleep 5
 # From the website in the window, for its banner.
@@ -154,7 +159,7 @@ grep -q "GET /latest" release/server.log || { echo "The window didn't look for a
 screencapture -x update.png || true
 press_update com.austinbaccus.cv-scout
 tries=0
-until [ "$(plutil -extract CFBundleShortVersionString raw "/Applications/CV Scout.app/Contents/Info.plist" 2>/dev/null)" = 99.0.0 ]; do
+until [ "$(plutil -extract CFBundleShortVersionString raw "/Applications/CV Scout Portable.app/Contents/Info.plist" 2>/dev/null)" = 99.0.0 ]; do
   tries=$((tries + 1)); [ $tries -lt 90 ] || { cat release/server.log; screencapture -x update.png; echo "The app wasn't replaced"; exit 1; }
   sleep 1
 done

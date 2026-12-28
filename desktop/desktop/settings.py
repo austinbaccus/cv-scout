@@ -15,7 +15,7 @@ POSTGRES_DIR = RESOURCES / "postgres" if FROZEN else REPO / "desktop" / "build" 
 
 DEFAULTS = {"HOST": "127.0.0.1", "PORT": "8080", "FINDER_INTERVAL_HOURS": "6", "ALLOWED_HOSTS": ""}
 TEMPLATE = """\
-# Settings of the CV Scout app. Quit the app and open it again after a change.
+# Settings of CV Scout Portable. Quit the app and open it again after a change.
 
 # 127.0.0.1 lets only this Mac open the website and the MCP server. 0.0.0.0 lets every device on your
 # network do so. There is no login, so only use that on a network you trust.

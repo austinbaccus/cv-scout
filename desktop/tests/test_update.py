@@ -90,7 +90,7 @@ def test_the_new_app_takes_over_when_the_old_one_has_quit(monkeypatch, tmp_path,
     (programs / "open").write_text(f'#!/bin/sh\ncat "$1/version" > "{tmp_path}/opened"\n')
     (programs / "open").chmod(0o755)
     monkeypatch.setenv("PATH", f"{programs}:{os.environ['PATH']}")
-    app, new = tmp_path / "CV Scout.app", tmp_path / ".CV Scout.new.app"
+    app, new = tmp_path / "CV Scout Portable.app", tmp_path / ".CV Scout Portable.new.app"
     for folder, version in [(app, "old"), (new, "new")][: 2 if complete else 1]:
         folder.mkdir()
         (folder / "version").write_text(version)
@@ -105,11 +105,12 @@ def test_the_new_app_takes_over_when_the_old_one_has_quit(monkeypatch, tmp_path,
     switching.wait(10)
     # Without a new app, the old one opens again.
     assert (tmp_path / "opened").read_text() == ("new" if complete else "old")
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["CV Scout.app", "bin", "opened"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["CV Scout Portable.app", "bin", "opened"]
 
 
-def test_the_app_takes_its_new_name(monkeypatch, tmp_path):
-    old, new = tmp_path / "Career Blops.app", tmp_path / "CV Scout.app"
+@pytest.mark.parametrize("name", update.OLD_NAMES)
+def test_the_app_takes_its_new_name(monkeypatch, tmp_path, name):
+    old, new = tmp_path / name, tmp_path / "CV Scout Portable.app"
     started = []
     monkeypatch.setattr(settings, "FROZEN", True)
     monkeypatch.setattr(update, "_run_alone", lambda script, *arguments: started.append(arguments))
@@ -117,7 +118,7 @@ def test_the_app_takes_its_new_name(monkeypatch, tmp_path):
         monkeypatch.setattr(update, "_this_app", lambda here=here: here)
         here.mkdir(exist_ok=True)
         assert update.take_new_name() is (here == old)
-    assert [p.name for p in tmp_path.iterdir()] == ["CV Scout.app"]
+    assert [p.name for p in tmp_path.iterdir()] == ["CV Scout Portable.app"]
     assert started == [(str(os.getpid()), new)]
 
     # With both there, neither is touched.

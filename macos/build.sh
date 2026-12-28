@@ -1,13 +1,13 @@
 #!/bin/sh
-# Builds dist/CV Scout Preview.app, and a disk image with it, on a Mac with Xcode 26.2 or newer.
-# Usage: ./build.sh 0.3.0
+# Builds dist/CV Scout.app, and a disk image with it, on a Mac with Xcode 26.2 or newer.
+# Usage: ./build.sh 0.4.0
 set -eu
 version="$1"
 cd "$(dirname "$0")"
 
 swift build -c release --arch arm64 --product CVScout
 rm -rf dist
-app="dist/CV Scout Preview.app"
+app="dist/CV Scout.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/docs"
 cp "$(swift build -c release --arch arm64 --show-bin-path)/CVScout" "$app/Contents/MacOS/CVScout"
 cp -R Fonts ../instructions "$app/Contents/Resources/"
@@ -23,7 +23,7 @@ done
 iconutil -c icns "$icons" -o "$app/Contents/Resources/icon.icns"
 rm -r "$icons"
 
-# It has its own name and identifier, so it can be installed next to the portable version.
+# Its identifier is not the portable version's, so both can be installed. The settings are kept under it, so it stays.
 cat > "$app/Contents/Info.plist" <<END
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -33,7 +33,7 @@ cat > "$app/Contents/Info.plist" <<END
   <key>CFBundleExecutable</key><string>CVScout</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundleIdentifier</key><string>com.austinbaccus.cv-scout-mac</string>
-  <key>CFBundleName</key><string>CV Scout Preview</string>
+  <key>CFBundleName</key><string>CV Scout</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
@@ -50,10 +50,13 @@ codesign --verify --strict "$app"
 mkdir dist/dmg
 cp -R "$app" dist/dmg/
 ln -s /Applications dist/dmg/Applications
+# Up to version 0.3 it was called CV Scout Preview, and looks for that name in the disk image when it updates itself.
+ln -s "CV Scout.app" "dist/dmg/CV Scout Preview.app"
+chflags -h hidden "dist/dmg/CV Scout Preview.app"
 # hdiutil sometimes finds the new disk busy.
-dmg="dist/CV-Scout-Preview-$version.dmg"
+dmg="dist/CV-Scout-$version.dmg"
 for try in 1 2 3; do
-  hdiutil create -volname "CV Scout Preview" -srcfolder dist/dmg -format UDZO -ov "$dmg" && break
+  hdiutil create -volname "CV Scout" -srcfolder dist/dmg -format UDZO -ov "$dmg" && break
   [ "$try" -lt 3 ] && sleep 5
 done
 [ -f "$dmg" ]

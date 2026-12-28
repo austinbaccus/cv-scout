@@ -125,7 +125,7 @@ class App:
         self.quitting = False
         webview.settings["ALLOW_DOWNLOADS"] = True
         self.window = webview.create_window(
-            "CV Scout", html=page("Starting…"), width=1440, height=900, min_size=(800, 500), text_select=True, zoomable=True,
+            "CV Scout Portable", html=page("Starting…"), width=1440, height=900, min_size=(800, 500), text_select=True, zoomable=True,
             js_api=Website(self),
         )
         self.window.events.closing += self._closing
@@ -179,7 +179,7 @@ class App:
         except Problem as problem:
             self.window.load_html(page(str(problem)))
         except Exception as error:
-            self.window.load_html(page(f"CV Scout couldn't start: {error}. The logs are in {settings.DATA_DIR / 'logs'}."))
+            self.window.load_html(page(f"CV Scout Portable couldn't start: {error}. The logs are in {settings.DATA_DIR / 'logs'}."))
         else:
             self.window.load_url(self.services.url)
 
@@ -208,12 +208,12 @@ class App:
             return
         if not release:
             self._say(f"You have the newest version, {update.current()}.")
-        elif self._say(f"Version {release.version} is available. Press OK to download it. CV Scout then restarts by itself."):
+        elif self._say(f"Version {release.version} is available. Press OK to download it. The app then restarts by itself."):
             if problem := self.install_update():
                 self._say(problem)
 
     def _say(self, text: str) -> bool:
-        return self.window.create_confirmation_dialog("CV Scout", text)
+        return self.window.create_confirmation_dialog("CV Scout Portable", text)
 
     def _closing(self) -> bool:
         """Closing the window keeps the app in the Dock, so the finder and scheduled agents go on working."""
@@ -223,5 +223,5 @@ class App:
 
 
 def show_problem(text: str) -> None:
-    webview.create_window("CV Scout", html=page(text), width=600, height=300)
+    webview.create_window("CV Scout Portable", html=page(text), width=600, height=300)
     webview.start()

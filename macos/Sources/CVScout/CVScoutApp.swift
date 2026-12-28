@@ -1,4 +1,5 @@
 import SwiftUI
+import Updater
 
 @main
 struct CVScoutApp: App {
@@ -20,8 +21,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        settleName()
         Fonts.register()
         model.open()
+    }
+
+    /// If the name can't change, the app works as it is.
+    private func settleName() {
+        guard AppModel.otherCopy() == nil else { return }
+        do {
+            guard let moved = try Name.settle(Bundle.main.bundleURL, discard: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
+            else { return }
+            try Name.open(moved)
+            exit(0)
+        } catch {
+            Log.write("The app can't take its new name", error)
+        }
     }
 
     /// Closing the window keeps the app in the Dock, so the finder and agents can go on working.
