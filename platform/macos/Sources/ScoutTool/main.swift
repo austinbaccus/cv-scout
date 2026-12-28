@@ -137,7 +137,7 @@ for (n, job) in jobs.suffix(8).enumerated() {
         job: job.id, formURL: "\(job.url)/apply", answers: answers, missing: missing, blocker: n == 1 ? "The form has a captcha." : nil, blockerKind: n == 1 ? .antiAI : nil)
     if n == 4 { try store.approve([.init(draft)]) }
 }
-// Accounts on Workday sites: one that works, one that needs the user, and an application left to the user before agents could have one.
+// Accounts on job sites: one that works, one that needs the user, and an application left to the user before agents could have one.
 try store.letAgentsUseAccounts(true)
 for (n, job) in jobs.dropLast(12).suffix(3).enumerated() {
     try store.judge(job.id, accept: true, by: .user)
@@ -146,8 +146,8 @@ for (n, job) in jobs.dropLast(12).suffix(3).enumerated() {
     try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 95))
     try store.saveScreening(job: job.id, resume: resume.id, .interview, reasons: ["It shows everything the posting asks for."], requirements: shown)
     let draft = try await store.saveDraft(
-        job: job.id, formURL: "https://example\(n).wd5.myworkdayjobs.com/jobs/\(job.id)/apply", answers: answers,
-        blocker: n == 2 ? "Workday wants an account before the form opens." : nil, blockerKind: n == 2 ? .accountNeeded : nil)
+        job: job.id, formURL: "https://careers\(n).example.com/jobs/\(job.id)/apply", answers: answers,
+        blocker: n == 2 ? "The site wants an account before the form opens." : nil, blockerKind: n == 2 ? .accountNeeded : nil)
     guard n < 2 else { continue }
     try store.approve([.init(draft)])
     try store.startSubmission(job: job.id)

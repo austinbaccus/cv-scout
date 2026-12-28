@@ -123,7 +123,7 @@ foreach (var (n, job) in jobs.TakeLast(8).Index())
     var draft = await store.SaveDraft(job.Id, $"{job.Url}/apply", answers, missing, n == 1 ? "The form has a captcha." : null, n == 1 ? Attention.AntiAi : null);
     if (n == 4) store.Approve([new(draft)]);
 }
-// Accounts on Workday sites: one that works, one that needs the user, and an application left to the user before agents could have one.
+// Accounts on job sites: one that works, one that needs the user, and an application left to the user before agents could have one.
 store.LetAgentsUseAccounts(true);
 foreach (var (n, job) in jobs.SkipLast(12).TakeLast(3).Index())
 {
@@ -131,8 +131,8 @@ foreach (var (n, job) in jobs.SkipLast(12).TakeLast(3).Index())
     var resume = store.SaveResume(job.Id, "{}");
     store.FinishResume(resume.Id, "%PDF-1.7 made up"u8.ToArray(), pageFill: 95);
     store.SaveScreening(job.Id, resume.Id, Verdict.Interview, ["It shows everything the posting asks for."], requirements: shown);
-    var draft = await store.SaveDraft(job.Id, $"https://example{n}.wd5.myworkdayjobs.com/jobs/{job.Id}/apply", answers, [],
-        n == 2 ? "Workday wants an account before the form opens." : null, n == 2 ? Attention.AccountNeeded : null);
+    var draft = await store.SaveDraft(job.Id, $"https://careers{n}.example.com/jobs/{job.Id}/apply", answers, [],
+        n == 2 ? "The site wants an account before the form opens." : null, n == 2 ? Attention.AccountNeeded : null);
     if (n == 2) continue;
     store.Approve([new(draft)]);
     store.StartSubmission(job.Id);

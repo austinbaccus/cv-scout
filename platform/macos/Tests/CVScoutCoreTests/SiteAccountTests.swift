@@ -39,7 +39,7 @@ struct SiteAccountTests {
         await expectRefused("being sent") { _ = try store.accountToUse(job: job) }
         try store.approve([.init(draft)])
         await expectRefused("being sent") { _ = try store.accountToUse(job: job) }
-        let other = try await sending(2, "https://boards.greenhouse.io/acme/jobs/1")
+        let other = try await sending(2, "https://www.linkedin.com/jobs/1")
         await expectRefused("on this site") { _ = try store.accountToUse(job: other) }
         #expect(try store.siteAccounts().isEmpty)
     }
@@ -57,6 +57,25 @@ struct SiteAccountTests {
         let other = try store.accountToUse(job: third)
         #expect(other.password != new.password && other.state == .new)
         #expect(try store.password(ofAccount: store.siteAccounts()[0].id) != store.password(ofAccount: store.siteAccounts()[1].id))
+    }
+
+    @Test func anAccountCanBeElsewhereThanTheForm() async throws {
+        try store.letAgentsUseAccounts(true)
+        let first = try await sending(1, "https://careers.acme.com/1"), second = try await sending(2, "https://careers.acme.com/2")
+        let other = try await sending(3, "https://jobs.globex.com/1")
+        await expectRefused("on this site") { try store.accountToUse(job: first, signIn: "https://accounts.google.com/signin") }
+        let made = try store.accountToUse(job: first, signIn: "https://login.example.com/acme")
+        #expect(made.site == "login.example.com")
+        #expect(
+            made.confirmationLinks == ["https://login.example.com/", "https://www.login.example.com/", "https://careers.acme.com/", "https://www.careers.acme.com/"])
+        try store.saveAccount(job: first, .working, username: "samdoe")
+        try store.saveAccount(job: first, .working)
+        // The next form there needs no address for it, and another employer can share it.
+        let again = try store.accountToUse(job: second)
+        #expect(again.password == made.password && again.username == "samdoe" && again.state == .working)
+        #expect(try store.accountToUse(job: other, signIn: "https://login.example.com/globex").password == made.password)
+        try store.forgetAccount(try store.siteAccounts()[0].id)
+        #expect(try store.accountToUse(job: second).site == "careers.acme.com")
     }
 
     @Test func aLockedAccountWaitsForTheUser() async throws {
@@ -131,7 +150,7 @@ struct SiteAccountTests {
         let ready = try await blocked(1, "Workday needs an account before the form shows.")
         let asks = try await blocked(2, "You have to sign in first.", missing: [notice])
         let captcha = try await blocked(3, "Signing up has a CAPTCHA.")
-        _ = try await blocked(4, "It needs an account.", "https://example.com/jobs")
+        _ = try await blocked(4, "It needs an account.", "https://www.linkedin.com/jobs")
         func found() throws -> [Draft] { try store.database.read(store.draftsForAccounts) }
         #expect(try found().isEmpty)
         await expectRefused("allowed") { try store.letAgentsSignIn([.init(try store.draft(forJob: ready))]) }

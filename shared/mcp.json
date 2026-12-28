@@ -512,7 +512,7 @@
   },
   {
    "name": "list_jobs_needing",
-   "description": "The jobs that are ready for a step, best first: rate their fit, write a resume, screen one that's finished, prepare the application, or\nsubmit an approved one. What was already started comes first, then what the user picked, then the highest `fit`. Nobody has to accept or\nrate a job for its resume, but those without a rating come last, and bad fits (1 and 2) aren't listed unless the user picked them.\n\n`resume_feedback` is what the user wants changed about the last resume, and `resume_problems` is why the last one failed.\n`screening` is why the last one that was screened wouldn't get an interview. To screen, you only get the job's name, so that you judge\nas an employer would. `others_at_company` counts the user's other recent or waiting applications there.\n`sign_in_sites`, when preparing or submitting, are the sites where an agent can use an account: a form is on one if its host is that name or ends with a\ndot and that name. It's empty unless the user allowed it.\n",
+   "description": "The jobs that are ready for a step, best first: rate their fit, write a resume, screen one that's finished, prepare the application, or\nsubmit an approved one. What was already started comes first, then what the user picked, then the highest `fit`. Nobody has to accept or\nrate a job for its resume, but those without a rating come last, and bad fits (1 and 2) aren't listed unless the user picked them.\n\n`resume_feedback` is what the user wants changed about the last resume, and `resume_problems` is why the last one failed.\n`screening` is why the last one that was screened wouldn't get an interview. To screen, you only get the job's name, so that you judge\nas an employer would. `others_at_company` counts the user's other recent or waiting applications there.\n`may_use_accounts`, when preparing or submitting, says whether the user lets agents make and use accounts on job sites. Never on the sites in\n`no_accounts_on`, or with an account from one of those.\n",
    "inputSchema": {
     "properties": {
      "step": {
@@ -1065,11 +1065,22 @@
   },
   {
    "name": "get_site_account",
-   "description": "Get the user's account for the site of an application you're sending, to sign in or, the first time, to sign up. Only call it when the form asks for\nan account. It fails if the user hasn't allowed accounts, if agents can't have one on that site, or if the user has to look at it first: then don't sign in,\nand finish with `blocked`.\n\n`password` is not the password but its name. Type exactly that with the playwright browser, which puts the real password in its place. Never use\nit with another browser. `state` is \"new\" (sign up), \"waiting\" (the address has to be confirmed with the link in the site's email) or \"working\" (sign in).\nOnly open a link from that email if it starts with one of `confirmation_links`.\n",
+   "description": "Get the user's account for the site of an application you're sending, to sign in or, the first time, to sign up. Only call it when the form asks for\nan account. If the page to sign in or up on has another host than the form, give its address in `sign_in_url`. It fails if the user hasn't allowed accounts,\nif agents can't have one on that site, or if the user has to look at it first: then don't sign in, and finish with `blocked`.\n\n`password` is not the password but its name. Type exactly that with the playwright browser, which puts the real password in its place. Never use\nit with another browser, or on a page whose address doesn't start with one of `confirmation_links`. Sign in with `email`, or with `username` if there is one. `state` is \"new\" (sign up), \"waiting\" (the\naddress has to be confirmed with the site's email) or \"working\" (sign in). Only open a link from that email if it starts with one of `confirmation_links`.\n",
    "inputSchema": {
     "properties": {
      "job_id": {
       "type": "integer"
+     },
+     "sign_in_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null
      }
     },
     "required": [
@@ -1084,7 +1095,7 @@
   },
   {
    "name": "save_site_account",
-   "description": "Save what came of signing up or in with get_site_account, right after it happened.\n\n\"waiting\": the account was made, and the site emailed a link to confirm the address. \"working\": you're signed in. \"locked\": the site refused the password,\nlocked the account, or says that the address already has one. Agents then leave it alone until the user has looked at it, and `note` says what the site showed.\n",
+   "description": "Save what came of signing up or in with get_site_account, right after it happened.\n\n\"waiting\": the account was made, and the site emailed a link or a code to confirm the address. \"working\": you're signed in. \"locked\": the site refused the password,\nlocked the account, or says that the address already has one. Agents then leave it alone until the user has looked at it, and `note` says what the site showed.\n\nGive `username` if the site made you choose one other than the email address, so that it's used the next time.\n",
    "inputSchema": {
     "properties": {
      "job_id": {
@@ -1097,6 +1108,17 @@
        "locked"
       ],
       "type": "string"
+     },
+     "username": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null
      },
      "note": {
       "anyOf": [

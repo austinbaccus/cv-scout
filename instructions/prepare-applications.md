@@ -60,9 +60,9 @@ many applications they take from one person.
 6. Save it with `save_prepared_application`, with the form's own address. Give a `blocker` only if one of these keeps an agent from
    sending it, and say which in `blocker_kind`:
    - `security_code`: the form sends a code, such as by email, and needs it to finish.
-   - `account_needed`: the site wants an account or a sign-in first. It isn't a blocker if the form's host is one of the `sign_in_sites` that
-     `list_jobs_needing` gave, or ends with a dot and one of those: the applier signs in there while sending. Don't sign in or make an
-     account yourself, and treat the pages behind it as pages you can't reach.
+   - `account_needed`: the site wants an account or a sign-in first. It isn't a blocker if `list_jobs_needing` said `may_use_accounts`, because the
+     applier then signs in while sending. It still is one on a site in `no_accounts_on`, or if the only way in is an account from one of those, such as
+     "Sign in with Google". Don't sign in or make an account yourself, and treat the pages behind it as pages you can't reach.
    - `application_limit`: the site says that the user can't apply to more jobs there for now.
    - `anti_ai`: a CAPTCHA to solve, another question or test meant to stop AI agents, or a posting that forbids using AI. Never answer such a question.
    - `other`: anything else, such as a form that can't be read.

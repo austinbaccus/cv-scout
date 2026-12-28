@@ -48,7 +48,7 @@ struct AccountsPage: View {
             Button("Forget Account", role: .destructive) { act { try $0.forgetAccount(account.id) } }
         } message: { account in
             Text(
-                "CV Scout deletes its password, so copy that first if you want to keep it. \(account.company) still has the account, so an agent can’t sign up there with the same address again."
+                "CV Scout deletes its password, so copy that first if you want to keep it. \(account.site) still has the account, so an agent can’t sign up there with the same address again."
             )
         }
     }
@@ -60,7 +60,7 @@ struct AccountsPage: View {
             Text(
                 """
                 Agents then sign up with your email address and accept the site’s account terms for you, but only to send an application you \
-                approved. So far this works for Workday, where each employer has its own accounts. The browser fills in the passwords, so \
+                approved. They never use accounts from Google, LinkedIn and the like. The browser fills in the passwords, so \
                 agents don’t see them. They are in a file on this Mac that only your user account can read.
                 """
             ).note()
@@ -84,15 +84,15 @@ struct AccountsPage: View {
 
     private func table(_ accounts: [SiteAccount]) -> some View {
         Table(accounts, selection: $selection) {
-            TableColumn("Employer") { account in
+            TableColumn("Site") { account in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(account.company).fontWeight(.medium).lineLimit(1)
-                    Text(account.site).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).help(account.site)
+                    Text(account.site).fontWeight(.medium).lineLimit(1).help(account.site)
+                    Text("Made for \(account.company)").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .padding(.vertical, 3)
             }
             .width(min: 180, ideal: max(200, (width - 420) / 3))
-            if width > 860 { TableColumn("Email") { Text($0.email).lineLimit(1).help($0.email) }.width(min: 140, ideal: max(160, (width - 420) / 3)) }
+            if width > 860 { TableColumn("Signs In As") { Text($0.username ?? $0.email).lineLimit(1).help($0.username ?? $0.email) }.width(min: 140, ideal: max(160, (width - 420) / 3)) }
             TableColumn("State") { account in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -122,7 +122,7 @@ struct AccountsPage: View {
     private func more(_ account: SiteAccount) -> some View {
         Menu { menu(account) } label: { Image(systemName: "ellipsis").frame(width: 22, height: 22).contentShape(Rectangle()) }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().disabled(work.isBusy)
-            .help("More").accessibilityLabel("More for \(account.company)")
+            .help("More").accessibilityLabel("More for \(account.site)")
     }
 
     @ViewBuilder private func menu(_ account: SiteAccount) -> some View {
@@ -131,6 +131,7 @@ struct AccountsPage: View {
             Divider()
         }
         Button("Open Site") { if let url = webLink("https://\(account.site)") { NSWorkspace.shared.open(url) } }
+        if let name = account.username { Button("Copy User Name") { copy(name) } }
         Button("Copy Email") { copy(account.email) }
         Button("Copy Password") { copy(account) }
         Divider()

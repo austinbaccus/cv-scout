@@ -12,13 +12,16 @@ public enum AccountState: String, Codable, Sendable, CaseIterable {
     case locked
 }
 
-/// The user's account with one employer, which an agent made. Its password isn't here, only which one it is.
+/// The user's account on one job site, which an agent made. Its password isn't here, only which one it is.
 public struct SiteAccount: StoredRow, Identifiable, Equatable, Hashable {
     public let id: Int64
-    /// The host that the account is for, such as acme.wd5.myworkdayjobs.com.
+    /// Where one signs in, such as careers.acme.com. It opens with https:// in front.
     public let site: String
+    /// The employer it was made for. On some sites, others use the same account.
     public let company: String
     public let email: String
+    /// If the site wants another name than the email address.
+    public let username: String?
     public let state: AccountState
     /// What agents type instead of the password.
     public let passwordName: String
@@ -27,25 +30,38 @@ public struct SiteAccount: StoredRow, Identifiable, Equatable, Hashable {
     public let usedAt: Date
 }
 
-/// The sites where agents can have accounts. Only Workday so far, where each employer has accounts of its own.
+/// Which account a job site needs. shared/cases/sites.json has examples.
 public enum AccountSite {
-    /// What the addresses of their forms end with.
-    public static let domains = ["myworkdayjobs.com", "myworkdaysite.com"]
+    /// Accounts here are for much more than one job, so agents never make or use one, also not to sign in elsewhere.
+    public static let never = [
+        "apple.com", "facebook.com", "github.com", "google.com", "linkedin.com", "live.com", "microsoft.com", "microsoftonline.com", "twitter.com", "x.com",
+        "yahoo.com",
+    ]
 
-    /// The site whose account a form needs, or nil if agents can't have one there.
+    /// The site of a form or a sign-in page, or nil if agents can't have an account there. That's its host, unless employers share one.
     public static func of(_ url: String) -> String? {
-        let address = /https:\/\/([^\/?#]+)(\/[^?#]*)?.*/.ignoresCase()
+        let address = /https:\/\/((?:[a-z0-9_\-]+\.)+[a-z]{2,})(\/[^?#]*)?(\?[^#]*)?(?:#.*)?/.ignoresCase()
         guard let parts = url.wholeMatch(of: address) else { return nil }
-        let host = parts.1.lowercased()
-        if host.wholeMatch(of: /[a-z0-9_\-]+\.wd[0-9]+\.myworkdayjobs\.com/) != nil { return host }
-        let path = /(?:\/[a-z]{2}-[a-z]{2})?\/recruiting\/([a-z0-9_\-]+)(?:\/.*)?/.ignoresCase()
-        guard let server = host.wholeMatch(of: /(wd[0-9]+)\.myworkdaysite\.com/), let tenant = (parts.2 ?? "").wholeMatch(of: path) else { return nil }
-        return "\(tenant.1.lowercased()).\(server.1).myworkdayjobs.com"
+        var host = parts.1.lowercased()
+        if host.hasPrefix("www.") { host.removeFirst(4) }
+        if never.contains(where: { host == $0 || host.hasSuffix(".\($0)") }) { return nil }
+        // Each employer on Workday has accounts of its own, on two kinds of addresses.
+        if let server = host.wholeMatch(of: /(wd[0-9]+)\.myworkdaysite\.com/) {
+            let path = /(?:\/[a-z]{2}-[a-z]{2})?\/recruiting\/([a-z0-9_\-]+)(?:\/.*)?/.ignoresCase()
+            return (parts.2 ?? "").wholeMatch(of: path).map { "\($0.1.lowercased()).\(server.1).myworkdayjobs.com" }
+        }
+        // Companies on SuccessFactors share hosts, but not accounts.
+        if host.contains(/\.(successfactors|sapsf)\.(com|eu)$/) {
+            return (parts.3 ?? "").firstMatch(of: /[?&]company=([A-Za-z0-9_\-]+)/).map { "\(host)/career?company=\($0.1)" }
+        }
+        return host
     }
 
     /// What a link in the site's email has to start with.
     static func links(_ site: String) -> [String] {
-        ["https://\(site)/", "https://\(site.split(separator: ".").dropFirst().first ?? "").myworkdaysite.com/"]
+        let host = site.prefix { $0 != "/" }
+        let workday = host.wholeMatch(of: /[^.]+\.(wd[0-9]+)\.myworkdayjobs\.com/).map { "https://\($0.1).myworkdaysite.com/" }
+        return ["https://\(host)/", workday ?? "https://www.\(host)/"]
     }
 }
 
@@ -53,6 +69,7 @@ public enum AccountSite {
 public struct AccountToUse: Sendable {
     public let site: String
     public let email: String
+    public let username: String?
     public let state: AccountState
     /// What to type instead of the password.
     public let password: String
@@ -124,8 +141,7 @@ extension Store {
     /// Applications that were left to the user because the site wants an account, which agents can have there now.
     public func draftsForAccounts(_ db: Database) throws -> [Draft] {
         guard try agentsMayUseAccounts(db) else { return [] }
-        let locked = try Set(siteAccounts(db).filter { $0.state == .locked }.map(\.site))
-        return try drafts(db).filter { $0.needsOnlyAnAccount && !locked.contains(AccountSite.of($0.formUrl) ?? "") }
+        return try drafts(db).filter { try $0.needsOnlyAnAccount && self.account(db, forForm: $0.formUrl)?.state != .locked }
     }
 
     /// The user lets agents send these after all. They still have to be approved.
@@ -137,8 +153,7 @@ extension Store {
                 guard draft.version == item.version, draft.needsOnlyAnAccount else {
                     throw Problem.invalid("The application to \(draft.company) has changed. Look at it again first")
                 }
-                let locked = "SELECT 1 FROM site_accounts WHERE site = ? AND state = 'locked'"
-                if try Bool.fetchOne(db, sql: locked, arguments: [AccountSite.of(draft.formUrl)]) == true {
+                if try self.account(db, forForm: draft.formUrl)?.state == .locked {
                     throw Problem.invalid("The account at \(draft.company) needs you first. Look at it under Accounts")
                 }
                 try db.execute(
@@ -151,8 +166,21 @@ extension Store {
 
     // MARK: - For agents
 
+    /// The account that was used for a form on the same site before, or else the one on that site.
+    private func account(_ db: Database, forForm url: String) throws -> SiteAccount? {
+        guard let site = AccountSite.of(url) else { return nil }
+        return try SiteAccount.fetchOne(
+            db,
+            sql: """
+                SELECT a.* FROM site_accounts a LEFT JOIN site_account_forms f ON f.account_id = a.id AND f.form_site = :site
+                  WHERE f.form_site IS NOT NULL OR a.site = :site ORDER BY f.form_site IS NULL LIMIT 1
+                """, arguments: ["site": site])
+    }
+
     /// The account for an application that is being sent. The first time there, that's a new one to sign up with.
-    public func accountToUse(job jobID: Int64) throws -> AccountToUse {
+    ///
+    /// - Parameter signIn: The address of the page to sign in or up on, if that's on another site than the form.
+    public func accountToUse(job jobID: Int64, signIn: String? = nil) throws -> AccountToUse {
         try database.write { db in
             guard try self.agentsMayUseAccounts(db) else {
                 throw Problem.invalid("The user hasn't allowed agents to use accounts. Don't sign in or make one: this application is blocked")
@@ -161,13 +189,15 @@ extension Store {
             guard draft.state == .sending else {
                 throw Problem.invalid("Only an application that's being sent can get an account. Call start_submission first")
             }
-            guard let site = AccountSite.of(draft.formUrl) else {
+            let known = try signIn?.orNil == nil ? self.account(db, forForm: draft.formUrl)?.site : nil
+            guard let form = AccountSite.of(draft.formUrl), let site = known ?? AccountSite.of(signIn?.orNil ?? draft.formUrl) else {
                 throw Problem.invalid("Agents can't have an account on this site. Don't sign in or make one: this application is blocked")
             }
             let find = "SELECT * FROM site_accounts WHERE site = ?"
             if try SiteAccount.fetchOne(db, sql: find, arguments: [site]) == nil { try self.addAccount(db, site, company: draft.company) }
             try db.execute(sql: "UPDATE site_accounts SET used_at = ? WHERE site = ?", arguments: [self.now.micros, site])
             let account = try SiteAccount.fetchOne(db, sql: find, arguments: [site])!
+            try db.execute(sql: "INSERT OR REPLACE INTO site_account_forms (form_site, account_id) VALUES (?, ?)", arguments: [form, account.id])
             if account.state == .locked {
                 throw Problem.invalid("The user has to look at this account first. Don't sign in: this application is blocked. \(account.note ?? "")".trimmed)
             }
@@ -175,8 +205,8 @@ extension Store {
                 throw Problem.invalid("The password of this account isn't on this computer. Don't sign in: this application is blocked")
             }
             return AccountToUse(
-                site: site, email: account.email, state: account.state, password: account.passwordName, note: account.note,
-                confirmationLinks: AccountSite.links(site))
+                site: site, email: account.email, username: account.username, state: account.state, password: account.passwordName, note: account.note,
+                confirmationLinks: (AccountSite.links(site) + AccountSite.links(form)).unique)
         }
     }
 
@@ -198,15 +228,16 @@ extension Store {
 
     /// What came of signing up or in, for the site of an application's form.
     @discardableResult
-    public func saveAccount(job jobID: Int64, _ state: AccountState, note: String? = nil) throws -> SiteAccount {
+    public func saveAccount(job jobID: Int64, _ state: AccountState, username: String? = nil, note: String? = nil) throws -> SiteAccount {
         try database.write { db in
-            guard let site = AccountSite.of(try self.draft(db, jobID).formUrl),
-                let account = try SiteAccount.fetchOne(db, sql: "SELECT * FROM site_accounts WHERE site = ?", arguments: [site])
-            else { throw Problem.notFound("There is no account for this site. Call get_site_account first") }
+            guard let account = try self.account(db, forForm: try self.draft(db, jobID).formUrl) else {
+                throw Problem.notFound("There is no account for this site. Call get_site_account first")
+            }
             if state == .new { throw Problem.invalid("Say what came of it: waiting, working or locked") }
             if account.state == .locked, state != .locked { throw Problem.invalid("Only the user can unlock this account, in CV Scout under Accounts") }
             if state == .locked, note?.orNil == nil { throw Problem.invalid("Say in `note` what the site showed, so the user knows what to do") }
-            try db.execute(sql: "UPDATE site_accounts SET state = ?, note = ? WHERE id = ?", arguments: [state.rawValue, note?.orNil, account.id])
+            try db.execute(sql: "UPDATE site_accounts SET state = ?, username = coalesce(?, username), note = ? WHERE id = ?",
+                arguments: [state.rawValue, username?.orNil, note?.orNil, account.id])
             return try self.siteAccount(db, account.id)
         }
     }

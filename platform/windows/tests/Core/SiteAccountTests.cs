@@ -45,7 +45,7 @@ public sealed class SiteAccountTests : IDisposable
         Expect.Refused("being sent", () => Store.AccountToUse(job));
         Store.Approve([new(draft)]);
         Expect.Refused("being sent", () => Store.AccountToUse(job));
-        var other = await Sending(2, "https://boards.greenhouse.io/acme/jobs/1");
+        var other = await Sending(2, "https://www.linkedin.com/jobs/1");
         Expect.Refused("on this site", () => Store.AccountToUse(other));
         Assert.Empty(Store.SiteAccounts());
     }
@@ -64,6 +64,26 @@ public sealed class SiteAccountTests : IDisposable
         Assert.Equal((AccountState.Working, made.Password), (again.State, again.Password));
         Assert.NotEqual(made.Password, Store.AccountToUse(third).Password);
         Assert.Equal(2, Store.SiteAccounts().Select(account => Store.PasswordOf(account.Id)).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task AnAccountCanBeElsewhereThanTheForm()
+    {
+        Store.LetAgentsUseAccounts(true);
+        var (first, second) = (await Sending(1, "https://careers.acme.com/1"), await Sending(2, "https://careers.acme.com/2"));
+        var other = await Sending(3, "https://jobs.globex.com/1");
+        Expect.Refused("on this site", () => Store.AccountToUse(first, "https://accounts.google.com/signin"));
+        var made = Store.AccountToUse(first, "https://login.example.com/acme");
+        Assert.Equal("login.example.com", made.Site);
+        Assert.Equal(["https://login.example.com/", "https://www.login.example.com/", "https://careers.acme.com/", "https://www.careers.acme.com/"], made.ConfirmationLinks);
+        Store.SaveAccount(first, AccountState.Working, username: "samdoe");
+        Store.SaveAccount(first, AccountState.Working);
+        // The next form there needs no address for it, and another employer can share it.
+        var again = Store.AccountToUse(second);
+        Assert.Equal((made.Password, "samdoe", AccountState.Working), (again.Password, again.Username, again.State));
+        Assert.Equal(made.Password, Store.AccountToUse(other, "https://login.example.com/globex").Password);
+        Store.ForgetAccount(Store.SiteAccounts()[0].Id);
+        Assert.Equal("careers.acme.com", Store.AccountToUse(second).Site);
     }
 
     [Fact]
@@ -155,7 +175,7 @@ public sealed class SiteAccountTests : IDisposable
         var ready = await Blocked(1, "Workday needs an account before the form shows.");
         var asks = await Blocked(2, "You have to sign in first.", Form, Notice);
         var captcha = await Blocked(3, "Signing up has a CAPTCHA.");
-        await Blocked(4, "It needs an account.", "https://example.com/jobs");
+        await Blocked(4, "It needs an account.", "https://www.linkedin.com/jobs");
         Items<Draft> Found() => Store.Database.Read(Store.DraftsForAccounts);
         Assert.Empty(Found());
         Expect.Refused("allowed", () => Store.LetAgentsSignIn([new(Store.Draft(ready))]));

@@ -14,40 +14,63 @@ public enum AccountState
     Locked,
 }
 
-/// <summary>The user's account with one employer, which an agent made. Its password isn't here, only which one it is.</summary>
-/// <param name="Site">The host that the account is for, such as acme.wd5.myworkdayjobs.com.</param>
+/// <summary>The user's account on one job site, which an agent made. Its password isn't here, only which one it is.</summary>
+/// <param name="Site">Where one signs in, such as careers.acme.com. It opens with https:// in front.</param>
+/// <param name="Company">The employer it was made for. On some sites, others use the same account.</param>
+/// <param name="Username">If the site wants another name than the email address.</param>
 /// <param name="PasswordName">What agents type instead of the password.</param>
 public sealed record SiteAccount(
-    long Id, string Site, string Company, string Email, AccountState State, string PasswordName, string? Note, DateTimeOffset CreatedAt, DateTimeOffset UsedAt)
+    long Id, string Site, string Company, string Email, string? Username, AccountState State, string PasswordName, string? Note, DateTimeOffset CreatedAt, DateTimeOffset UsedAt)
 {
     internal static SiteAccount From(Row row) => new(
-        row.Id("id"), row.Text("site"), row.Text("company"), row.Text("email"), row.Choice<AccountState>("state"), row.Text("password_name"),
+        row.Id("id"), row.Text("site"), row.Text("company"), row.Text("email"), row.TextOrNull("username"), row.Choice<AccountState>("state"), row.Text("password_name"),
         row.TextOrNull("note"), row.Time("created_at"), row.Time("used_at"));
 }
 
 /// <summary>An account for an agent to use now.</summary>
 /// <param name="Password">What to type instead of the password.</param>
 /// <param name="ConfirmationLinks">A link to confirm the address has to start with one of these.</param>
-public sealed record AccountToUse(string Site, string Email, AccountState State, string Password, string? Note, Items<string> ConfirmationLinks);
+public sealed record AccountToUse(string Site, string Email, string? Username, AccountState State, string Password, string? Note, Items<string> ConfirmationLinks);
 
-/// <summary>The sites where agents can have accounts. Only Workday so far, where each employer has accounts of its own.</summary>
+/// <summary>Which account a job site needs. shared/cases/sites.json has examples.</summary>
 public static class AccountSite
 {
-    /// <summary>What the addresses of their forms end with.</summary>
-    public static readonly Items<string> Domains = ["myworkdayjobs.com", "myworkdaysite.com"];
+    /// <summary>Accounts here are for much more than one job, so agents never make or use one, also not to sign in elsewhere.</summary>
+    public static readonly Items<string> Never =
+    [
+        "apple.com", "facebook.com", "github.com", "google.com", "linkedin.com", "live.com", "microsoft.com", "microsoftonline.com", "twitter.com", "x.com",
+        "yahoo.com",
+    ];
 
-    private static readonly Regex own = Pattern.Loose(@"\Ahttps://([a-z0-9_\-]+\.wd[0-9]+\.myworkdayjobs\.com)(?:[/?#].*)?\z");
-    private static readonly Regex common = Pattern.Loose(@"\Ahttps://(wd[0-9]+)\.myworkdaysite\.com(?:/[a-z]{2}-[a-z]{2})?/recruiting/([a-z0-9_\-]+)(?:[/?#].*)?\z");
+    private static readonly Regex address = Pattern.Loose(@"\Ahttps://((?:[a-z0-9_\-]+\.)+[a-z]{2,})(/[^?#]*)?(\?[^#]*)?(?:#.*)?\z");
+    private static readonly Regex workday = Pattern.Loose(@"\A[^.]+\.(wd[0-9]+)\.myworkdayjobs\.com\z");
+    private static readonly Regex sharedWorkday = Pattern.Loose(@"\A(wd[0-9]+)\.myworkdaysite\.com\z");
+    private static readonly Regex tenant = Pattern.Loose(@"\A(?:/[a-z]{2}-[a-z]{2})?/recruiting/([a-z0-9_\-]+)(?:/.*)?\z");
+    private static readonly Regex successFactors = Pattern.Loose(@"\.(successfactors|sapsf)\.(com|eu)\z");
+    private static readonly Regex company = Pattern.Loose(@"[?&]company=([a-z0-9_\-]+)");
 
-    /// <summary>The site whose account a form needs, or null if agents can't have one there.</summary>
+    /// <summary>The site of a form or a sign-in page, or null if agents can't have an account there. That's its host, unless employers share one.</summary>
     public static string? Of(string url)
     {
-        if (own.Match(url) is { Success: true } host) return host.Groups[1].Value.ToLowerInvariant();
-        return common.Match(url) is { Success: true } path ? $"{path.Groups[2].Value}.{path.Groups[1].Value}.myworkdayjobs.com".ToLowerInvariant() : null;
+        if (address.Match(url) is not { Success: true } parts) return null;
+        var host = parts.Groups[1].Value.ToLowerInvariant();
+        if (host.StartsWith("www.", StringComparison.Ordinal)) host = host[4..];
+        if (Never.Any(name => host == name || host.EndsWith($".{name}", StringComparison.Ordinal))) return null;
+        // Each employer on Workday has accounts of its own, on two kinds of addresses.
+        if (sharedWorkday.Match(host) is { Success: true } server)
+            return tenant.Match(parts.Groups[2].Value) is { Success: true } path ? $"{path.Groups[1].Value.ToLowerInvariant()}.{server.Groups[1].Value}.myworkdayjobs.com" : null;
+        // Companies on SuccessFactors share hosts, but not accounts.
+        if (successFactors.IsMatch(host))
+            return company.Match(parts.Groups[3].Value) is { Success: true } name ? $"{host}/career?company={name.Groups[1].Value}" : null;
+        return host;
     }
 
     /// <summary>What a link in the site's email has to start with.</summary>
-    internal static Items<string> Links(string site) => [$"https://{site}/", $"https://{site.Split('.')[1]}.myworkdaysite.com/"];
+    internal static Items<string> Links(string site)
+    {
+        var host = site.Split('/')[0];
+        return [$"https://{host}/", workday.Match(host) is { Success: true } server ? $"https://{server.Groups[1].Value}.myworkdaysite.com/" : $"https://www.{host}/"];
+    }
 }
 
 public sealed partial class Store
@@ -105,7 +128,13 @@ public sealed partial class Store
     public static bool NeedsOnlyAnAccount(Draft draft) =>
         draft is { State: Core.DraftState.NeedsUser, BlockerKind: Attention.AccountNeeded } && AccountSite.Of(draft.FormUrl) is not null;
 
-    private static bool IsLocked(Db db, Draft draft) => AccountSite.Of(draft.FormUrl) is { } site && AccountOn(db, site)?.State == AccountState.Locked;
+    private static bool IsLocked(Db db, Draft draft) => AccountFor(db, draft.FormUrl)?.State == AccountState.Locked;
+
+    /// <summary>The account that was used for a form on the same site before, or else the one on that site.</summary>
+    private static SiteAccount? AccountFor(Db db, string form) => AccountSite.Of(form) is not { } site ? null : db.First("""
+        SELECT a.* FROM site_accounts a LEFT JOIN site_account_forms f ON f.account_id = a.id AND f.form_site = $site
+          WHERE f.form_site IS NOT NULL OR a.site = $site ORDER BY f.form_site IS NULL LIMIT 1
+        """, Core.SiteAccount.From, ("site", site));
 
     /// <summary>Applications that were left to the user because the site wants an account, which agents can have there now.</summary>
     public Items<Draft> DraftsForAccounts(Db db) => AgentsMayUseAccounts(db) ? Drafts(db).Where(draft => NeedsOnlyAnAccount(draft) && !IsLocked(db, draft)).ToItems() : [];
@@ -127,23 +156,27 @@ public sealed partial class Store
     // For agents
 
     /// <summary>The account for an application that is being sent. The first time there, that's a new one to sign up with.</summary>
-    public AccountToUse AccountToUse(long job) => Database.Write(db =>
+    /// <param name="signIn">The address of the page to sign in or up on, if that's on another site than the form.</param>
+    public AccountToUse AccountToUse(long job, string? signIn = null) => Database.Write(db =>
     {
         if (!AgentsMayUseAccounts(db))
             throw new Problem("The user hasn't allowed agents to use accounts. Don't sign in or make one: this application is blocked");
         var draft = Draft(db, job);
         if (draft.State != Core.DraftState.Sending)
             throw new Problem("Only an application that's being sent can get an account. Call start_submission first");
-        var site = AccountSite.Of(draft.FormUrl)
-            ?? throw new Problem("Agents can't have an account on this site. Don't sign in or make one: this application is blocked");
+        var known = signIn?.OrNull() is null ? AccountFor(db, draft.FormUrl)?.Site : null;
+        if (AccountSite.Of(draft.FormUrl) is not { } form || (known ?? AccountSite.Of(signIn?.OrNull() ?? draft.FormUrl)) is not { } site)
+            throw new Problem("Agents can't have an account on this site. Don't sign in or make one: this application is blocked");
         if (AccountOn(db, site) is null) AddAccount(db, site, draft.Company);
         db.Run("UPDATE site_accounts SET used_at = $now WHERE site = $site", ("now", Now), ("site", site));
         var account = AccountOn(db, site)!;
+        db.Run("INSERT OR REPLACE INTO site_account_forms (form_site, account_id) VALUES ($form, $account)", ("form", form), ("account", account.Id));
         if (account.State == AccountState.Locked)
             throw new Problem($"The user has to look at this account first. Don't sign in: this application is blocked. {account.Note}".Trim());
         if (Passwords.All().All(item => item.Name != account.PasswordName))
             throw new Problem("The password of this account isn't on this computer. Don't sign in: this application is blocked");
-        return new AccountToUse(site, account.Email, account.State, account.PasswordName, account.Note, AccountSite.Links(site));
+        return new AccountToUse(site, account.Email, account.Username, account.State, account.PasswordName, account.Note,
+            AccountSite.Links(site).Concat(AccountSite.Links(form)).Distinct().ToItems());
     });
 
     private void AddAccount(Db db, string site, string company)
@@ -160,15 +193,16 @@ public sealed partial class Store
     }
 
     /// <summary>What came of signing up or in, for the site of an application's form.</summary>
-    public SiteAccount SaveAccount(long job, AccountState state, string? note = null) => Database.Write(db =>
+    public SiteAccount SaveAccount(long job, AccountState state, string? note = null, string? username = null) => Database.Write(db =>
     {
-        var account = AccountSite.Of(Draft(db, job).FormUrl) is { } site ? AccountOn(db, site) : null;
+        var account = AccountFor(db, Draft(db, job).FormUrl);
         if (account is null) throw new Problem("There is no account for this site. Call get_site_account first");
         if (state == AccountState.New) throw new Problem("Say what came of it: waiting, working or locked");
         if (account.State == AccountState.Locked && state != AccountState.Locked)
             throw new Problem("Only the user can unlock this account, in CV Scout under Accounts");
         if (state == AccountState.Locked && note?.OrNull() is null) throw new Problem("Say in `note` what the site showed, so the user knows what to do");
-        db.Run("UPDATE site_accounts SET state = $state, note = $note WHERE id = $id", ("state", state.Name()), ("note", note?.OrNull()), ("id", account.Id));
+        db.Run("UPDATE site_accounts SET state = $state, username = coalesce($username, username), note = $note WHERE id = $id", ("state", state.Name()),
+            ("username", username?.OrNull()), ("note", note?.OrNull()), ("id", account.Id));
         return SiteAccount(db, account.Id);
     });
 }

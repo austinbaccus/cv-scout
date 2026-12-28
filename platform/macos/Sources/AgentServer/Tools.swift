@@ -72,7 +72,7 @@ struct Tools: Sendable {
             let items = found.items.map { step == .screen ? ready($0).only("id", "company", "title") : ready($0) }
             let answer: Value = ["total": .int(found.total), "items": .array(items)]
             guard [.prepare, .submit].contains(step) else { return answer }
-            return answer.with(["sign_in_sites": record(try store.agentsMayUseAccounts() ? AccountSite.domains : [])])
+            return answer.with(["may_use_accounts": .bool(try store.agentsMayUseAccounts()), "no_accounts_on": record(AccountSite.never)])
         case .rateJob:
             let job = try store.rate(given.get("job_id"), fit: given.get("fit"), by: .agent, reason: given.get("reason"))
             return record(job).only("id", "company", "title", "fit", "fit_reason")
@@ -96,9 +96,10 @@ struct Tools: Sendable {
                     blocker: given.find("blocker"), blockerKind: given.find("blocker_kind")))
         case .getPreparedApplication: return prepared(try store.draft(forJob: given.get("job_id")), host)
         case .startSubmission: return prepared(try store.startSubmission(job: given.get("job_id")), host)
-        case .getSiteAccount: return record(try store.accountToUse(job: given.get("job_id")))
+        case .getSiteAccount: return record(try store.accountToUse(job: given.get("job_id"), signIn: given.find("sign_in_url")))
         case .saveSiteAccount:
-            return record(try store.saveAccount(job: given.get("job_id"), given.get("state"), note: given.find("note"))).only("site", "state", "note")
+            return record(try store.saveAccount(job: given.get("job_id"), given.get("state"), username: given.find("username"), note: given.find("note")))
+                .only("site", "state", "username", "note")
         case .finishSubmission:
             let draft = try store.finishSubmission(
                 job: given.get("job_id"), given.get("result"), note: given.get("note"), missing: given.get("missing"), blocked: given.get("blocked"),

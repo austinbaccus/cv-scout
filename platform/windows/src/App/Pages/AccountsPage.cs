@@ -15,10 +15,10 @@ internal sealed partial class AccountsPage : Grid
     public AccountsPage(AppModel app)
     {
         (this.app, work) = (app, new(app));
-        table = new("Accounts", account => account.Id, account => account.Company, 48) { Menu = Offer };
+        table = new("Accounts", account => account.Id, account => account.Site, 48) { Menu = Offer };
         allowed = Fields.Check("Let agents make and use accounts on job sites", false, isAllowed => Change(store => store.LetAgentsUseAccounts(isAllowed)));
         var problem = new ProblemBox();
-        var rules = Ui.Column(10, allowed, Ui.Note("Agents then sign up with your email address and accept the site’s account terms for you, but only to send an application you approved. So far this works for Workday, where each employer has its own accounts. The browser fills in the passwords, so agents don’t see them. They are in a file in your user folder on this computer."),
+        var rules = Ui.Column(10, allowed, Ui.Note("Agents then sign up with your email address and accept the site’s account terms for you, but only to send an application you approved. They never use accounts from Google, LinkedIn and the like. The browser fills in the passwords, so agents don’t see them. They are in a file in your user folder on this computer."),
             Ui.Banner("Treat every account that CV Scout uses as a throwaway. Don’t keep anything important in one, don’t use its password anywhere else, and never put an account of your own in its place."), waiting);
         Padding = new(24);
         Children.Add(Ui.Down(("auto", Ui.Column(16, problem, work.Problem, Ui.Panel(rules)).Inset(0, 0, 0, 16)), ("*", new Grid { Children = { table, empty } })));
@@ -43,18 +43,18 @@ internal sealed partial class AccountsPage : Grid
 
     private IEnumerable<Column<SiteAccount>> Columns(double width)
     {
-        yield return new("Employer", "*", account => ApplicationsPage.CompanyAndTitle(account.Company, account.Site));
-        if (width > 860) yield return new("Email", "*", account => Ui.Line(account.Email).Tip(account.Email));
+        yield return new("Site", "*", account => ApplicationsPage.CompanyAndTitle(account.Site, $"Made for {account.Company}").Tip(account.Site));
+        if (width > 860) yield return new("Signs in as", "*", account => Ui.Line(account.Username ?? account.Email).Tip(account.Username ?? account.Email));
         yield return new("State", "*", account => Ui.Column(1, Ui.Line(account.State.Label, account.State == AccountState.Locked ? Look.BrandInk : null),
             account.Note is { } note ? Ui.Line(note, Look.Muted, 11).Tip(note) : null));
         if (width > 700) yield return new("Last used", "110", account => Ui.Line(account.UsedAt.Ago(app.Store.Now)));
         yield return new("", "210", account => Ui.Row(6, account.State == AccountState.Locked ? Ui.Small("It works again", () => Unlock(account)) : null,
-            Ui.Small("Password", () => CopyPassword(account)).Named($"Copy the password for {account.Company}").Tip("Copy the password"))) { IsNumber = true };
+            Ui.Small("Password", () => CopyPassword(account)).Named($"Copy the password for {account.Site}").Tip("Copy the password"))) { IsNumber = true };
     }
 
     private MenuFlyout Offer(SiteAccount account) => ContextMenu.Of(
         ("It works again", account.State == AccountState.Locked ? () => Unlock(account) : null), ("", null),
-        ("Open site", () => Ui.OpenPage($"https://{account.Site}")), ("Copy email", () => Copyable.Copy(account.Email)), ("Copy password", () => CopyPassword(account)),
+        ("Open site", () => Ui.OpenPage($"https://{account.Site}")), ("Copy the name to sign in with", () => Copyable.Copy(account.Username ?? account.Email)), ("Copy password", () => CopyPassword(account)),
         ("", null), ("Forget…", () => Forget(account)));
 
     private void Unlock(SiteAccount account) => Change(store => store.UnlockAccount(account.Id));
@@ -67,7 +67,7 @@ internal sealed partial class AccountsPage : Grid
     private async void Forget(SiteAccount account)
     {
         var isSure = await Message.Show(app, "Forget this account?",
-            $"CV Scout deletes its password, so copy that first if you want to keep it. {account.Company} still has the account, so an agent can’t sign up there with the same address again.",
+            $"CV Scout deletes its password, so copy that first if you want to keep it. {account.Site} still has the account, so an agent can’t sign up there with the same address again.",
             "Forget it");
         if (isSure) Change(store => store.ForgetAccount(account.Id));
     }

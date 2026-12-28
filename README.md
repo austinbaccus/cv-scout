@@ -89,13 +89,13 @@ Agents make a resume for the jobs with the best fit first, 25 at a time unless y
 
 ### Accounts on job sites
 
-Workday, which many large employers use, wants an account at each employer before you can apply. In CV Scout, not in the portable version, agents can make those accounts and sign in. It's off until you turn it on:
+Many job sites want an account before you can apply. In CV Scout, not in the portable version, agents can make those accounts and sign in. That works on any job application site with its own sign-up form, but never with accounts for more than jobs, such as Google, Apple, Microsoft or LinkedIn. It's off until you turn it on:
 
 1. On the MCP page, follow the steps for the browser again if you connected it before this existed. Agents use a browser of its own for this, not yours. Restart the app that your agent runs in.
 2. On the **Accounts** page, turn on "Let agents make and use accounts on job sites". Agents then accept each site's account terms for you, but only to send an application you approved.
 3. Applications that were left to you because of an account can now go to agents. Try one first: open it under Applications, "To send", press "Let an agent sign in", approve it, and run `/cv-submit-applications`.
 
-An agent signs up with the email address in your experience document, and opens the confirmation email if it can read your Gmail. The next application to the same employer uses the same account. The Accounts page lists every account and copies its password for you. If a site refuses a password or locks an account, agents leave it alone until you say there that it works again.
+An agent signs up with the email address in your experience document, and opens the confirmation email if it can read your Gmail. The next application on the same site uses the same account. The Accounts page lists every account and copies its password for you. If a site refuses a password or locks an account, agents leave it alone until you say there that it works again.
 
 **Treat every account that CV Scout uses as a throwaway.** Don't keep anything important in one, don't use its password anywhere else, and never put an account of your own in its place.
 

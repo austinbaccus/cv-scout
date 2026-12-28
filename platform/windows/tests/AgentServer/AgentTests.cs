@@ -81,23 +81,25 @@ public sealed class ToolTests : AgentTests
     {
         await Call("save_prepared_application", new
         {
-            job_id = Job, form_url = "https://acme.wd5.myworkdayjobs.com/x", answers = new[] { new { question = "Name", answer = "Sam", source = "experience" } },
+            job_id = Job, form_url = "https://careers.acme.com/x", answers = new[] { new { question = "Name", answer = "Sam", source = "experience" } },
         });
-        Assert.Equal("[]", (await Call("list_jobs_needing", new { step = "submit" }))["sign_in_sites"]!.ToJsonString());
-        Assert.False((await Call("list_jobs_needing", new { step = "rate" })).AsObject().ContainsKey("sign_in_sites"));
+        Assert.False((bool)(await Call("list_jobs_needing", new { step = "submit" }))["may_use_accounts"]!);
+        Assert.False((await Call("list_jobs_needing", new { step = "rate" })).AsObject().ContainsKey("may_use_accounts"));
         Store.LetAgentsUseAccounts(true);
-        Assert.Equal("""["myworkdayjobs.com","myworkdaysite.com"]""", (await Call("list_jobs_needing", new { step = "submit" }))["sign_in_sites"]!.ToJsonString());
+        var list = await Call("list_jobs_needing", new { step = "submit" });
+        Assert.True((bool)list["may_use_accounts"]!);
+        Assert.Contains("linkedin.com", list["no_accounts_on"]!.AsArray().Select(site => (string)site!));
         await Refused("being sent", "get_site_account", new { job_id = Job });
         Store.Approve([new(Store.Draft(Job))]);
         await Call("start_submission", new { job_id = Job });
 
-        var given = (await Call("get_site_account", new { job_id = Job })).AsObject();
-        Assert.Equal(["confirmation_links", "email", "note", "password", "site", "state"], given.Select(field => field.Key).Order());
+        var given = (await Call("get_site_account", new { job_id = Job, sign_in_url = "https://login.acme.com/in" })).AsObject();
+        Assert.Equal(["confirmation_links", "email", "note", "password", "site", "state", "username"], given.Select(field => field.Key).Order());
         Assert.Equal("new", (string?)given["state"]);
         Assert.StartsWith("CV_SCOUT_PASSWORD_", (string?)given["password"]);
         Assert.DoesNotContain(Store.PasswordOf(Store.SiteAccounts()[0].Id), given.ToJsonString());
-        Assert.Equal("""{"site":"acme.wd5.myworkdayjobs.com","state":"waiting","note":null}""",
-            (await Call("save_site_account", new { job_id = Job, state = "waiting" })).ToJsonString());
+        Assert.Equal("""{"site":"login.acme.com","username":"sam","state":"waiting","note":null}""",
+            (await Call("save_site_account", new { job_id = Job, state = "waiting", username = "sam" })).ToJsonString());
         await Refused("", "save_site_account", new { job_id = Job, state = "new" });
     }
 

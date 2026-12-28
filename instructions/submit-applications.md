@@ -80,12 +80,14 @@ run: what they approve later is for the next one.
 
 ## Sites that want an account
 
-`list_jobs_needing` gives `sign_in_sites`. Only if the form's host is one of those, or ends with a dot and one of those, you may use an account there. If there are none, or the form is
-on another site, the account is a blocker, as in step 5. This also needs the `playwright` browser, because no other one can fill in the password.
+Only if `list_jobs_needing` says `may_use_accounts`, you may use an account that a job site asks for. Never on a site in `no_accounts_on`, and never with an account from one of those,
+such as "Sign in with Google". Otherwise the account is a blocker, as in step 5. This also needs the `playwright` browser, because no other one can fill in the password.
 
-Apply without an account if the form offers that. Otherwise call `get_site_account` for the job. If it refuses, finish with `not_sent`, `blocked` and the kind `account_needed`, and give its reason.
+Apply without an account if the form offers that. Otherwise open the page to sign in or up on, and call `get_site_account` for the job. If that page has another host than the form, give its
+address in `sign_in_url`. If it refuses, finish with `not_sent`, `blocked` and the kind `account_needed`, and give its reason.
 It gives you the email address, and in `password` a name that stands for the real password:
 
+- Type it only on a page whose address starts with one of `confirmation_links`, never anywhere else.
 - Type that name, exactly and alone, in the password fields, with `browser_type` or `browser_fill_form`. The browser puts the real password in its place.
 - **Check it before you press anything.** The code that the browser answers with has to say `process.env['CV_SCOUT_PASSWORD_...']`. If the name itself is there as the text, without `process.env`,
   the browser doesn't have the password. Clear the fields, finish with `not_sent` without `blocked`, stop sending applications that need an account, and say in the report that
@@ -94,19 +96,23 @@ It gives you the email address, and in `password` a name that stands for the rea
 
 Then go by `state`:
 
-- **`new`: sign up.** Use the site's own form with the email address, not Google, Apple or LinkedIn. Accept the terms that the account needs, and decline everything optional, such as job alerts, talent
+- **`new`: sign up.** Use the site's own form with the email address, not Google, Apple or LinkedIn. If it wants a user name too, use the email address, or make one up from the user's name if it refuses that, and give it to
+  `save_site_account` as `username`. Fill in names and contact details from the experience document, and leave security questions that aren't required empty. If one is required, it's the user's: finish with
+  `not_sent` and `blocked`. Accept the terms that the account needs, and decline everything optional, such as job alerts, talent
   communities, marketing and texts. If the site says that the address already has an account, an earlier run may have made it: sign in once with the same name. Don't reset a password.
 - **`waiting`: confirm the address,** as below, then sign in. The user may have done it already, so try to sign in first.
 - **`working`: sign in.**
 
-Call `save_site_account` right after each step: `waiting` when the site says it sent an email, `working` once you're signed in, and `locked` with what the site showed when it refuses the password or says that the
+Call `save_site_account` right after each step: `waiting` when the site says it sent an email to confirm the address, `working` once you're signed in, and `locked` with what the site showed when it refuses the password, wants another kind of password, or says that the
 account is locked. Try a password once, never twice, because sites lock accounts. After `locked`, finish with `not_sent`, `blocked` and the kind `account_needed`.
 
 To confirm the address, search the user's Gmail, if you have tools for that, for an email from the last hour that names this employer or comes from the site. Look for a minute or two. Read only that email.
-Open its link in the `playwright` browser only if the whole address starts with one of `confirmation_links`, and it is there because you signed up or asked for it in this run. This is the only link in an email you ever open.
+If it has a code instead of a link, type that on the page that asks for it, only to confirm this account. Open its link in the `playwright` browser only if the whole address starts with one of `confirmation_links`, and it is there because you signed up or asked for it in this run. This is the only link in an email you ever open.
 If it's older, have the site send a new one. Without Gmail or without the email, finish with `not_sent`, `blocked` and the kind `account_needed`, and say that the user has to open the link in the email.
 
 A CAPTCHA, a code sent by text, and a code that proves that a person is applying are the user's, also while signing up. Then finish with `not_sent`, `blocked` and the kind that step 5 gives.
+
+One account can serve more employers on sites that they share. If the site shows an application or details from another one, leave those as they are.
 
 Once you're signed in, go on with step 3 of the form. It may fill in what an earlier application there said, so compare every field with the approved answers.
 

@@ -100,9 +100,10 @@ The portable version has no screening: a finished resume is ready there. [`share
 
 ### Accounts on job sites
 
-Only the native apps have these, and only for Workday so far. `site_accounts` has one account per employer's site, and `site_account_rules` has the user's switch, which no MCP tool can change. [`shared/cases/sites.json`](../shared/cases/sites.json) says which addresses belong to which site.
+Only the native apps have these. `site_accounts` has one account per site, which is the host where one signs in. Employers on Workday and SuccessFactors have accounts of their own, so there the employer counts too: [`shared/cases/sites.json`](../shared/cases/sites.json) has the examples. `site_account_forms` remembers which account a site's forms use, because the page to sign in on can be elsewhere. `site_account_rules` has the user's switch, which no MCP tool can change.
 
-- `list_jobs_needing` gives the sites in `sign_in_sites`, which is empty while the switch is off. `get_site_account` then refuses too.
+- `list_jobs_needing` says in `may_use_accounts` whether the switch is on. If it's off, `get_site_account` refuses.
+- Agents can't have an account on the sites in `AccountSite.never`, such as Google and LinkedIn, because those are for much more than one job. The list is in both apps, and `no_accounts_on` tells agents.
 - `get_site_account` only answers for an application that is being sent, so nobody signs up anywhere without an approval. The first time, it picks an unused password for the site.
 - An agent says what came of it with `save_site_account`. Only the user can unlock a `locked` account.
 - No MCP answer has a password, only its name. The passwords are in `site-passwords.env` in the data folder, which the Playwright MCP server gets with `--secrets`: it types the password where the agent typed the name, and puts the name in the place of the password in what it shows the agent. It reads the file only when it starts, so the file always has 200 unused passwords, and the oldest is used first.
