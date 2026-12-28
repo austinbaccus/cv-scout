@@ -210,6 +210,7 @@ try {
     ConvertTo-Json -Depth 5 -AsArray @{ tag_name = 'windows-v99.0.0'; html_url = 'https://example.com'; draft = $false
         assets = @(@{ name = 'CV-Scout-Setup.exe'; browser_download_url = 'http://127.0.0.1:8090/CV-Scout-Setup.exe'; digest = "sha256:$sum" }) } | Set-Content dist\release\list
     $server = Start-Process python '-m', 'http.server', '8090', '--bind', '127.0.0.1', '--directory', 'dist\release' -PassThru
+    Wait-Until "The stand-in for GitHub didn't start" { try { Invoke-WebRequest 'http://127.0.0.1:8090/list' | Out-Null; $true } catch { $false } }
     $env:CV_SCOUT_RELEASES = 'http://127.0.0.1:8090/list'
     Remove-Item "$data\logs" -Recurse
     $app = "$installed\CV Scout.exe"
