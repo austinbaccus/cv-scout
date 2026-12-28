@@ -46,7 +46,7 @@
   <ItemGroup>
     <!-- In the same folders as in the repository. -->
     <Content Include="icon.ico;logo.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="$(Repository)instructions/*.md" LinkBase="instructions" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(Repository)instructions/*" LinkBase="instructions" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(Repository)docs/*.md" LinkBase="docs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(FontsFolder)*" LinkBase="shared/fonts" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(SharedFolder)mcp.json;$(CompaniesFile)" LinkBase="shared" CopyToOutputDirectory="PreserveNewest" />
