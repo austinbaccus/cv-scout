@@ -32,13 +32,17 @@ many applications they take from one person.
 1. Read the job with `get_job`, then open its `apply_url`, or its `url` if it has none. Follow it to the page with the form.
    For Greenhouse, `https://boards-api.greenhouse.io/v1/boards/<board>/jobs/<id>?questions=true` lists every question.
 2. If the posting is gone, save nothing and report it.
-3. List every field on every page you can reach without filling anything in. Include the options of each choice.
+3. List every field on every page you can reach without filling anything in, with the sections for work history and education. Include the options of each choice.
+   If there are more pages that you can't reach, that isn't a blocker, and nothing for `missing`. Add the answers to what those pages usually ask: at least 18 years
+   old, authorized to work, visa sponsorship, worked there before, desired pay, and veteran status. The applier looks up the rest while sending.
 4. Answer each one, and say where the answer comes from in `source`:
    - Contact details, work history and education: `experience`.
-   - Work eligibility, security clearance, military work, ability to do the job, grades and test scores, background, availability, pay,
+   - Age, work eligibility, security clearance, military work, ability to do the job, grades and test scores, background, availability, pay,
      demographic, and text or email questions: `application-answers`, following its rules exactly. For pay, use the posting's range or the profile, as it says.
-   - How the user heard about the job, whether they worked there before, and whether they know anyone there: `application-answers`, under
+   - How the user heard about the job, whether they work there or did before, and whether they know anyone there: `application-answers`, under
      "Quick questions". Always answer these, and never put them in `missing`.
+   - Everyday details that don't matter for getting the job, such as whether a phone is a mobile, a preferred name, a middle name or a country code: give the
+     ordinary answer that fits the documents, or "N/A". Never put them in `missing`, also when no document mentions them.
    - Boxes and choices about texts or emails, also ones ticked in advance: always list them, optional or not. Decline all texts, even
      about this application, and every email that isn't about it, as "Texts and emails" in `application-answers` says. For a box, the answer is "Leave unticked".
    - Questions the user answered before: `saved-answers`, only when the question means the same thing and doesn't depend on the
@@ -51,9 +55,9 @@ many applications they take from one person.
    - A question about using AI to apply: answer truthfully, that AI helped prepare it and the user approved it. If the posting forbids
      AI, give that as the `blocker`.
 5. Put everything else in `missing`, with the options and a short reason. Never guess a legal, eligibility, pay or background
-   answer. Leave out optional questions that add nothing.
+   answer, but always look it up first: what the documents or saved answers cover is never missing. Leave out optional questions that add nothing.
 6. Save it with `save_prepared_application`, with the form's own address. Give a `blocker` only if the form shows a CAPTCHA to solve, needs an
-   account or login, or can't be read. Still save every answer you have, so the user can copy them. LinkedIn Easy Apply is
+   account or login, or can't be read at all. Still save every answer you have, so the user can copy them. LinkedIn Easy Apply is
    always blocked.
 
 A reCAPTCHA badge without a puzzle isn't a blocker.

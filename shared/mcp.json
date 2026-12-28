@@ -1027,7 +1027,7 @@
   },
   {
    "name": "start_submission",
-   "description": "Get an approved application to send now. It fails for anything the user hasn't approved: then don't send it.\n\nSend exactly these answers and this resume. Each application is handed out once, so always call finish_submission after.\nGet the resume with get_resume_file, or open `resume_download` with the playwright browser. Other browsers can stop to ask a\nperson where to save it.\n",
+   "description": "Get an approved application to send now. It fails for anything the user hasn't approved: then don't send it.\n\nSend these answers and this resume unchanged. For questions they don't cover, get_instructions for submit-applications says where\nto look up the answer. Each application is handed out once, so always call finish_submission after.\nGet the resume with get_resume_file, or open `resume_download` with the playwright browser. Other browsers can stop to ask a\nperson where to save it.\n",
    "inputSchema": {
     "properties": {
      "job_id": {
