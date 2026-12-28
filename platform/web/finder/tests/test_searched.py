@@ -106,11 +106,11 @@ def test_old_postings_stay_unopened_when_there_is_an_age_limit():
 
 
 def test_a_big_company_is_read_a_part_at_a_time():
-    site = Workday({f"/job/Reno/Software-Engineer_{n}": ("Software Engineer", "Reno", US) for n in range(14)})
+    site = Workday({f"/job/Reno/Software-Engineer_{n}": ("Software Engineer", "Reno", US) for n in range(16)})
     first, _, _ = searched.read("workday", "acme.wd1/Jobs", web(site), {}, FITS)
     rest, still_open, _ = searched.read("workday", "acme.wd1/Jobs", web(site), {p.url: True for p in first}, FITS)
-    assert (len(first), len(still_open), len(rest)) == (10, 10, 4)
-    assert len(site.opened) == len(set(site.opened)) == 14
+    assert (len(first), len(still_open), len(rest)) == (12, 12, 4)
+    assert len(site.opened) == len(set(site.opened)) == 16
 
 
 def test_peek_needs_a_job_that_still_fits_when_opened():

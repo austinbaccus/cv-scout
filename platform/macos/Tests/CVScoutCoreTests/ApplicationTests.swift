@@ -119,14 +119,14 @@ struct ApplicationTests {
     }
 
     @Test func resumesAreMadeForTheBestFitFirst() async throws {
-        try store.savePostings((1...8).map { posting($0, company: "Company \($0)") } + (11...16).map { posting($0, company: "Big") })
-        let ids = try (0...16).map { [9, 10, 0].contains($0) ? 0 : try app.id($0) }
+        try store.savePostings((1...8).map { posting($0, company: "Company \($0)") } + (11...23).map { posting($0, company: "Big") })
+        let ids = try (0...23).map { [9, 10, 0].contains($0) ? 0 : try app.id($0) }
         for (n, fit) in [(1, 3), (2, 5), (3, 2), (4, 4), (5, 1), (6, 5), (7, 4)] { try store.rate(ids[n], fit: fit, by: .agent) }
         try store.judge(ids[5], accept: true, by: .user)
         try store.judge(ids[2], accept: true, by: .agent, rank: 4)
         try store.judge(ids[6], accept: false, by: .user)
-        // The user's pick comes first, bad fits stay out, and of a company's unrated jobs only five are in play.
-        #expect(try app.needing(.resume) == [5, 2, 7, 4, 1, 16, 15, 14, 13, 12, 8].map { ids[$0] })
+        // The user's pick comes first, bad fits stay out, and of a company's unrated jobs only twelve are in play.
+        #expect(try app.needing(.resume) == ([5, 2, 7, 4, 1] + (12...23).reversed() + [8]).map { ids[$0] })
         await expectRefused("turned down") { try store.saveResume(job: ids[6], content: "{}") }
         // What was started goes before everything, and a bad fit can have a resume when the user asks for one.
         try app.makeResume(ids[3], .improve)

@@ -101,11 +101,11 @@ struct SearchedTests {
     }
 
     @Test func aBigCompanyIsReadAPartAtATime() async throws {
-        let site = Site((0..<14).map { Listed(path: "/job/Reno/Software-Engineer_\($0)", title: "Software Engineer", place: "Reno", country: Self.us) })
+        let site = Site((0..<16).map { Listed(path: "/job/Reno/Software-Engineer_\($0)", title: "Software Engineer", place: "Reno", country: Self.us) })
         let first = try await site.read()
         let rest = try await site.read(saved: first.postings.map { ($0.url, true) })
-        #expect(first.postings.count == 10 && rest.stillOpen.count == 10 && rest.postings.count == 4)
-        #expect(site.opened.count == 14 && Set(site.opened).count == 14)
+        #expect(first.postings.count == 12 && rest.stillOpen.count == 12 && rest.postings.count == 4)
+        #expect(site.opened.count == 16 && Set(site.opened).count == 16)
     }
 
     @Test func peekNeedsAJobThatStillFitsWhenOpened() async throws {

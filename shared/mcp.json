@@ -413,7 +413,7 @@
   },
   {
    "name": "list_jobs",
-   "description": "Jobs without their descriptions, best first. \"new\" has at most five jobs per company: the next one moves up from \"held\"\nwhen one is rejected. `query` matches company, title and location. A `fit` of 0 means not rated yet.",
+   "description": "Jobs without their descriptions, best first. \"new\" has at most twelve jobs per company: the next one moves up from \"held\"\nwhen one is rejected. `query` matches company, title and location. A `fit` of 0 means not rated yet.",
    "inputSchema": {
     "properties": {
      "status": {
