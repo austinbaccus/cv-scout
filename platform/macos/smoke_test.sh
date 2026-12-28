@@ -118,32 +118,28 @@ tell application "System Events" to tell window 1 of (first process whose bundle
 end tell
 END
 }
-circle() { # <a stage, as in JobStage> clicks its circle on the Jobs page
+press_part() { # <what is true about a part of the window, in AppleScript> clicks the middle of it
   place="$(osascript <<END
 tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
-  set seen to ""
   repeat with part in (get entire contents)
-    set found to ""
+    set isIt to false
     try
-      set found to (value of attribute "AXIdentifier" of part) as text
+      set isIt to ($1)
     end try
-    if found is "stage-$1" then
+    if isIt then
       set {placeX, placeY} to position of part
       set {sizeX, sizeY} to size of part
       return ((placeX + sizeX div 2) as integer as text) & " " & ((placeY + sizeY div 2) as integer as text)
     end if
-    try
-      set seen to seen & (role of part) & " " & found & " " & ((name of attributes of part) as text) & linefeed
-    end try
   end repeat
-  return "none" & linefeed & seen
 end tell
 END
 )"
-  case "$place" in [0-9]*) ;; *) echo "There is no circle for $1, only: $place"; exit 1; ;; esac
+  [ -n "$place" ] || { echo "The window has nothing where $1"; exit 1; }
   # Without quotes, because these are two numbers.
   press $place 1
 }
+circle() { press_part "value of attribute \"AXIdentifier\" of part is \"stage-$1\""; } # <a stage, as in JobStage>
 turns() { # <when> <key> <the page it should show>
   ask "keystroke \"$2\"" >/dev/null
   sleep 1.5
@@ -170,8 +166,9 @@ press 280 429 1
 turns "After a click on a job" e 3
 press 850 660 1
 turns "After a click beside the job's description" q 2
-press 800 520 1
-turns "After a click on the job's description" q 1
+# Text that can be selected, as the description is, which is further down.
+press_part 'value of part contains "   From "'
+turns "After a click on the job's text" q 1
 press 676 682 1
 turns "After a click on Next" e 3
 press 300 318 1
