@@ -5,7 +5,7 @@ from cv_scout import config
 from cv_scout.mcp_server import OLD_NAME
 
 # Fields, results and browser tools that the instructions mention.
-NOT_TOOLS = {
+NOT_TOOLS = {"resume_problems", 
     "job_titles", "pay_min", "pay_max", "desired_salary", "years_min", "years_max", "preferred_places", "anywhere_in_us",
     "find_companies",
     "source_id", "last_read_at", "resume_feedback", "others_at_company", "page_fill", "apply_url", "form_url", "not_sent",

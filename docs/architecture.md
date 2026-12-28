@@ -19,7 +19,7 @@ The pipeline has three steps: find jobs, make a resume, apply. Each step is sepa
 | Set-up agent | `instructions/set-up.md` | Once: ask the person about their experience, form answers and the jobs they want | The templates | Three documents, your profile |
 | Finding agent | `instructions/find-jobs.md` | Browse sites without a feed, and decide which jobs are relevant | Sources to browse, jobs to review | Postings, decisions |
 | Rating agent | `instructions/rate-jobs.md` | Judge how likely you are to get each job | Jobs to review and accepted jobs, the experience document | A fit from 1 (long shot) to 5 (easy to get) |
-| Resume agent | `instructions/make-resumes.md` | Pick and word the lines of a resume | Accepted jobs, the experience document | The lines, each with its source |
+| Resume agent | `instructions/make-resumes.md` | Pick and word the lines of a resume | Open jobs that weren't turned down, best fit first, and the experience document | The lines, each with its source |
 | Resume maker | `resume-maker/` | Check those lines against the experience document and make a one-page PDF | The lines, the experience document | A PDF, or what to fix |
 | Screening agent | `instructions/screen-resumes.md` | Judge a resume as the employer's software would. Only in the native apps | The posting and the resume's text, nothing else | Whether it would get an interview, and why |
 | Applier, preparing | `instructions/prepare-applications.md` | Read each form and write its answers | Jobs with a resume, your answers | A prepared application |
@@ -66,7 +66,9 @@ A source the finder added itself is `imported`. The core keeps only its recent m
 
 "To review" holds at most two jobs per company, counting those already accepted or applied to in the last 30 days. The core works this out each time the list is read, so nothing has to move a job along. The order is the finder's score for the title, plus points for a preferred place, a new posting and an industry you asked for.
 
-## From accepted to applied
+## From found to applied
+
+A job needs no decision and no rating to get a resume. The resume agent's list has what was started, what you picked, and the jobs with a fit of 3 or higher, best first. Those without a rating come last, at most two per company. Bad fits only get one when you pick them or ask for it. Saving a resume makes a new job `accepted`, with nobody in `decided_by`, so it leaves the review queue and counts toward its company's two jobs.
 
 `list_jobs_needing(step)` gives an agent the jobs that are ready for its step. The core works out each job's progress from its records, and the Jobs page shows it:
 
@@ -79,7 +81,7 @@ A source the finder added itself is `imported`. The core keeps only its recent m
 | Your call | It didn't pass, and another version wouldn't help or two didn't. You use it anyway, ask for changes, or drop the job |
 | Resume ready | The applier reads the form and calls `save_prepared_application` |
 | Needs you | You answer what the documents don't cover, or send it by hand if an agent can't |
-| To approve | You approve the batch on the Applications page, or one job in the "Interested" list |
+| To approve | You approve the batch on the Applications page, or one job in the list of jobs |
 | Approved | The applier calls `start_submission`, sends it, and calls `finish_submission` |
 | Check if sent | An agent may have sent it but saw no confirmation. You find out |
 

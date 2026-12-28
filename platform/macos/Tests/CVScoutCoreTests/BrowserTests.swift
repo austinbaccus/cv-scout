@@ -96,7 +96,7 @@ import Testing
         try load()
         #expect(browser.list == .all && browser.total == 7)
         browser.sort(by: .progress)
-        browser.open(.rated)
+        browser.open(.resumeMade)
         try load()
         #expect(browser.sort == .progress && shown == [])
         browser.open(.notInterested)

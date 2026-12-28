@@ -17,7 +17,7 @@ from .postings import Posting, clean_url
 AGENT_CHECK_HOURS = 24
 
 INSTRUCTIONS = """\
-CV Scout: one person's job search. They are "the user" here, and get_profile and the document "experience" say who they are. Jobs move from "new" (needs a decision) to "accepted" (the user should apply) or "rejected".
+CV Scout: one person's job search. They are "the user" here, and get_profile and the document "experience" say who they are. Jobs move from "new" (needs a decision) to "accepted" (the user should apply) or "rejected". A job doesn't have to be accepted or rated to get a resume.
 
 When you're asked to run set-up, find-jobs, rate-jobs, make-resumes, prepare-applications or submit-applications, call get_instructions
 with that name first and follow it. When someone is new here or asks how to start, that is set-up.
@@ -297,7 +297,7 @@ class MissingAnswer(BaseModel):
     why: str | None = Field(None, description="Why you can't answer it, in one short line")
 
 
-# ── The steps after a job is accepted ────────────────────────────────────────
+# ── The steps from a found job to a sent application ─────────────────────────
 
 
 @mcp.tool()
@@ -305,7 +305,8 @@ def list_jobs_needing(
     step: Literal["rate", "resume", "prepare", "submit"], limit: Annotated[int, Field(ge=1, le=100)] = 25
 ) -> dict[str, Any]:
     """The jobs that are ready for a step, best first: rate their fit, write a resume, prepare the application, or submit an
-    approved one. Jobs still to review only need a rating, and come after the accepted ones.
+    approved one. What was already started comes first, then what the user picked, then the highest `fit`. Nobody has to accept or
+    rate a job for its resume, but those without a rating come last, and bad fits (1 and 2) aren't listed unless the user picked them.
 
     `resume_feedback` is what the user wants changed about the last resume, and `resume_problems` is why the last one failed.
     `others_at_company` counts the user's other recent or waiting applications there.
@@ -326,7 +327,7 @@ def rate_job(job_id: int, fit: Literal[1, 2, 3, 4, 5], reason: str) -> dict[str,
 @mcp.tool()
 def save_resume(job_id: int, resume: Resume, ctx: Context) -> dict[str, Any]:
     """Hand over a job's resume. The resume maker checks every line against the experience document and makes a one-page PDF.
-    It refuses one that leaves part of the page empty.
+    It refuses one that leaves part of the page empty. Any open job that wasn't rejected can have one, whatever its rating.
 
     Contact details, job titles, dates and education are added from the document. Follow up with check_resume.
     """

@@ -9,7 +9,7 @@ enum JobSQL {
           WHEN a.id IS NOT NULL THEN 'applied'
           WHEN d.state = 'unknown' OR (d.state = 'sending' AND d.started_at < :lost) THEN 'check_sent'
           WHEN d.state = 'sending' THEN 'sending'
-          WHEN j.status <> 'accepted' THEN NULL
+          WHEN j.status = 'rejected' THEN NULL
           WHEN r.state = 'waiting' THEN 'making_resume'
           WHEN r.state = 'failed' THEN 'resume_problem'
           WHEN r.state IS NOT 'ready' THEN 'needs_resume'
@@ -85,6 +85,17 @@ enum JobSQL {
              GROUP BY 1
           ) busy ON busy.company_key = t.company_key WHERE t.place + coalesce(busy.n, 0) <= \(perCompany))
         """
+
+    /// The jobs that agents write resumes for by themselves: what was started, what the user picked, and what isn't a bad fit. A company's
+    /// jobs that nobody has rated wait for their turn, or one that posts hundreds would get hundreds of resumes.
+    static let needsResume = """
+        \(progress) IN ('resume_problem', 'needs_rewrite') OR (\(progress) = 'needs_resume' AND (r.id IS NOT NULL OR \(userPicked)
+          OR j.fit > \(badFit) OR (j.fit = 0 AND (j.status = 'accepted' OR \(inTurn)))))
+        """
+    private static let userPicked = "(j.status = 'accepted' AND j.decided_by IS 'user')"
+
+    /// The order that agents work in: what was started, what the user picked, and then the best fit. Jobs without a rating come last.
+    static let workOrder = "r.id IS NULL, \(userPicked) DESC, j.fit DESC, j.status = 'accepted' DESC, \(bestFirst)"
 
     static func list(_ list: JobList) -> String {
         switch list {
