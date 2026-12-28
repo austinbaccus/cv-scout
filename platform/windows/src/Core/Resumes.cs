@@ -10,13 +10,13 @@ public sealed record ResumeFile(string Name, long Size, DateTimeOffset ModifiedA
 
 public sealed partial class Store
 {
-    /// <summary>The jobs that are ready for a step, best first. Only rating includes jobs still to review, after the accepted ones.</summary>
+    /// <summary>The jobs that are ready for a step, in the order to do them.</summary>
     public (int Total, Items<ReadyJob> Items) JobsNeeding(AgentStep step, int limit = 25)
     {
         var ready = step switch
         {
             AgentStep.Rate => $"j.fit = 0 AND a.id IS NULL AND (j.status = 'accepted' OR (j.status = 'new' AND {JobSql.InTurn}))",
-            AgentStep.Resume => $"{JobSql.Progress} IN ('needs_resume', 'resume_problem', 'needs_rewrite')",
+            AgentStep.Resume => JobSql.NeedsResume,
             AgentStep.Screen => $"{JobSql.Progress} = 'to_screen'",
             AgentStep.Prepare => $"{JobSql.Progress} = 'resume_ready'",
             _ => $"{JobSql.Progress} = 'approved'",
@@ -29,7 +29,7 @@ public sealed partial class Store
                 WHERE o.id <> j.id AND o.company_key = j.company_key AND (oa.applied_at > $month
                   OR (oa.id IS NULL AND od.job_id IS NOT NULL AND o.status = 'accepted' AND o.closed_at IS NULL)))
                 AS others_at_company
-            {whole} ORDER BY j.status = 'accepted' DESC, {JobSql.BestFirst} LIMIT $limit
+            {whole} ORDER BY {JobSql.WorkOrder} LIMIT $limit
             """,
             row => new ReadyJob(
                 Core.Job.From(row), row.List<string>("resume_problems"), row.TextOrNull("resume_feedback"), row.Number("others_at_company"),
@@ -42,7 +42,7 @@ public sealed partial class Store
     {
         var job = Job(db, id);
         if (job.ApplicationId is not null) throw new Problem("The user already applied to this job");
-        if (job.Status != JobStatus.Accepted) throw new Problem("This job isn't on the Interested list");
+        if (job.Status == JobStatus.Rejected) throw new Problem("This job was turned down. The user can press Interested to bring it back");
         if (job.ClosedAt is not null) throw new Problem("This posting was taken down");
         if (job.Progress is JobProgress.Sending or JobProgress.CheckSent)
             throw new Problem("This application is being sent, or may have been. Leave it alone");
@@ -65,6 +65,8 @@ public sealed partial class Store
                   (SELECT feedback FROM resumes WHERE job_id = $job AND state <> 'ready' ORDER BY id DESC LIMIT 1))
                 """, ("job", job), ("content", content), ("now", Now));
             var id = db.LastId;
+            // Work has started, so it isn't waiting for a decision any more. Nobody decided on it, so decided_by stays empty.
+            db.Run("UPDATE jobs SET status = 'accepted' WHERE id = $job AND status = 'new'", ("job", job));
             ResumeChanged(db, job);
             return Resume(db, id);
         });

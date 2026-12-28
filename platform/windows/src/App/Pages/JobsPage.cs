@@ -193,7 +193,7 @@ internal sealed partial class StageJobs : Grid
         if (width > (hasProgress ? 960 : 820)) yield return Column(JobSort.Posted, "Posted", "96", job => Text(job.PostedAt?.Ago(app.Store.Now)), isNumber: true);
         // The job next to the list shows the fit too.
         if (width > 620 || !hasProgress) yield return Column(JobSort.Fit, "Fit", "84", job => Marks.Fit(job.Fit, job.FitReason));
-        if (hasProgress) yield return Column(JobSort.Progress, "Progress", "108", job => job.Progress is { } progress ? Marks.Progress(progress) : Text("Undecided"));
+        if (hasProgress) yield return Column(JobSort.Progress, "Progress", "108", job => job.Progress is { } progress ? Marks.Progress(progress) : Text(null));
         yield return new("", "84", Buttons) { IsNumber = true };
     }
 
@@ -240,7 +240,12 @@ internal sealed partial class StageJobs : Grid
         {
             if (job.Status != JobStatus.Accepted)
             {
-                buttons.Children.Add(Ui.Icon("\uE8E1", "I’m interested", $"Interested in {job.Title}", () => Decide(job, true)));
+                buttons.Children.Add(Ui.Icon("\uE8E1", "I’m interested: make its resume sooner", $"Interested in {job.Title}", () => Decide(job, true)));
+            }
+            else if (stage.IsBeforeResume)
+            {
+                var picked = new FontIcon { Glyph = "\uE8E1", FontFamily = Look.Icons, FontSize = 14, Foreground = Look.Brand, Width = 26, Height = 26 };
+                buttons.Children.Add(picked.Named($"{job.Title} is picked").Tip("Picked, so its resume is made sooner"));
             }
             else
             {

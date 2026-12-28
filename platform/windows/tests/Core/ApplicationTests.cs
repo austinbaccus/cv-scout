@@ -149,6 +149,43 @@ public sealed class ApplicationTests : IDisposable
     }
 
     [Fact]
+    public async Task AJobNeedsNoDecisionOrRatingToBeSent()
+    {
+        Store.SavePostings([Posting(1)]);
+        var job = app.Id(1);
+        Assert.Equal(JobStatus.New, Store.Job(job).Status);
+        Assert.Equal([job], app.Needing(AgentStep.Resume));
+        app.MakeResume(job);
+        // It isn't to review any more, so no agent turns it down halfway. Nobody decided on it either.
+        Assert.Empty(app.Queue(JobList.New));
+        Assert.Equal((JobStatus.Accepted, null), (Store.Job(job).Status, Store.Job(job).DecidedBy));
+        Assert.Equal([job], app.Needing(AgentStep.Prepare));
+        var draft = await app.Prepare(job);
+        Expect.Refused("hasn't approved", () => Store.StartSubmission(job));
+        Store.Approve([new(draft)]);
+        Assert.Equal([job], app.Needing(AgentStep.Submit));
+        Store.StartSubmission(job);
+        Assert.Equal(JobProgress.Applied, Store.FinishSubmission(job, SubmissionResult.Sent, "Thanks").Progress);
+        Assert.Equal(0, Store.Job(job).Fit);
+    }
+
+    [Fact]
+    public void ResumesAreMadeForTheBestFitFirst()
+    {
+        Store.SavePostings([.. Enumerable.Range(1, 8).Select(n => Posting(n, company: $"Company {n}")), .. Enumerable.Range(11, 4).Select(n => Posting(n, company: "Big"))]);
+        foreach (var (n, fit) in new[] { (1, 3), (2, 5), (3, 2), (4, 4), (5, 1), (6, 5), (7, 4) }) Store.Rate(app.Id(n), fit, Decider.Agent);
+        Store.Judge(app.Id(5), true, Decider.User);
+        Store.Judge(app.Id(2), true, Decider.Agent, rank: 4);
+        Store.Judge(app.Id(6), false, Decider.User);
+        // The user's pick comes first, bad fits stay out, and of a company's unrated jobs only two are in play.
+        Assert.Equal(new[] { 5, 2, 7, 4, 1, 14, 13, 8 }.Select(app.Id), app.Needing(AgentStep.Resume));
+        Expect.Refused("turned down", () => Store.SaveResume(app.Id(6), "{}"));
+        // What was started goes before everything, and a bad fit can have a resume when the user asks for one.
+        app.MakeResume(app.Id(3), Verdict.Improve);
+        Assert.Equal(app.Id(3), app.Needing(AgentStep.Resume)[0]);
+    }
+
+    [Fact]
     public async Task AnApprovalCoversOnlyWhatWasShown()
     {
         var job = app.Accepted();
@@ -182,7 +219,7 @@ public sealed class ApplicationTests : IDisposable
         Expect.Refused("Too late", () => Store.TakeBackApproval(jobs[0]));
         Store.Judge(jobs[1], false, Decider.User);
         Assert.Empty(app.Needing(AgentStep.Submit));
-        Expect.Refused("Interested", () => Store.StartSubmission(jobs[1]));
+        Expect.Refused("turned down", () => Store.StartSubmission(jobs[1]));
     }
 
     [Fact]

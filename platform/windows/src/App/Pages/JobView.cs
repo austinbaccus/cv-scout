@@ -108,7 +108,7 @@ internal sealed partial class JobView : Grid
         _ = work.Run(change);
     }
 
-    // The job's fit and, once the user is interested, how far its resume and application are
+    // The job's fit and, unless it was turned down, how far its resume and application are
 
     private StackPanel Steps(Found it)
     {
@@ -120,7 +120,7 @@ internal sealed partial class JobView : Grid
         });
         var reason = job.FitBy == Decider.User ? "Rated by you" : job.FitReason;
         var steps = Ui.Column(12, Step("Fit", Ui.Row(8, fit, IsNarrow ? null : Marks.Fit(job.Fit)), reason is null ? null : Ui.Note(reason)));
-        if (job.Status != JobStatus.Accepted || job.ApplicationId is not null) return steps;
+        if (job.Status == JobStatus.Rejected || job.ApplicationId is not null) return steps;
 
         steps.Children.Add(Step("Resume", ResumeState(resume), isAsking ? Request() : null));
         if (resume?.State == Core.ResumeState.Ready) steps.Children.Add(Step("Screening", [.. ScreeningState(job, resume, screening)]));

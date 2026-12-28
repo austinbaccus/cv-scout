@@ -76,7 +76,7 @@ internal sealed class Tools
                     .Only("id", "company", "title", "status", "rank", "reason");
             },
 
-            // The steps after a job is accepted
+            // The steps from a found job to a sent application
             ["list_jobs_needing"] = request =>
             {
                 var step = request.Given.Get<AgentStep>("step");

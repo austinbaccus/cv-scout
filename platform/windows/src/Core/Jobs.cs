@@ -9,7 +9,7 @@ internal static class JobSql
           WHEN a.id IS NOT NULL THEN 'applied'
           WHEN d.state = 'unknown' OR (d.state = 'sending' AND d.started_at < $lost) THEN 'check_sent'
           WHEN d.state = 'sending' THEN 'sending'
-          WHEN j.status <> 'accepted' THEN NULL
+          WHEN j.status = 'rejected' THEN NULL
           WHEN r.state = 'waiting' THEN 'making_resume'
           WHEN r.state = 'failed' THEN 'resume_problem'
           WHEN r.state IS NOT 'ready' THEN 'needs_resume'
@@ -93,6 +93,19 @@ internal static class JobSql
              GROUP BY 1
           ) busy ON busy.company_key = t.company_key WHERE t.place + coalesce(busy.n, 0) <= {PerCompany})
         """;
+
+    /// <summary>
+    /// The jobs that agents write resumes for by themselves: what was started, what the user picked, and what isn't a bad fit. A company's
+    /// jobs that nobody has rated wait for their turn, or one that posts hundreds would get hundreds of resumes.
+    /// </summary>
+    public const string NeedsResume = $"""
+        {Progress} IN ('resume_problem', 'needs_rewrite') OR ({Progress} = 'needs_resume' AND (r.id IS NOT NULL OR {UserPicked}
+          OR j.fit > 2 OR (j.fit = 0 AND (j.status = 'accepted' OR {InTurn}))))
+        """;
+    private const string UserPicked = "(j.status = 'accepted' AND j.decided_by IS 'user')";
+
+    /// <summary>The order that agents work in: what was started, what the user picked, and then the best fit. Jobs without a rating come last.</summary>
+    public const string WorkOrder = $"r.id IS NULL, {UserPicked} DESC, j.fit DESC, j.status = 'accepted' DESC, {BestFirst}";
 
     public static string List(JobList list) => list switch
     {

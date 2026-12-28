@@ -91,8 +91,8 @@ public static class Wording
         /// <summary>Whether the user can still be deciding about these jobs, so they can be to review, held or interesting.</summary>
         public bool IsBeforeResume => stage is JobStage.Found or JobStage.Rated or JobStage.BadFit;
 
-        /// <summary>Whether these jobs are still on their way to being sent.</summary>
-        public bool IsUnderway => stage.IsBeforeResume || stage is JobStage.ResumeMade or JobStage.ResumeNeedsWork or JobStage.Screened
+        /// <summary>Whether these jobs have a resume and are still on their way to being sent.</summary>
+        public bool IsUnderway => stage is JobStage.ResumeMade or JobStage.ResumeNeedsWork or JobStage.Screened
             or JobStage.ToApprove or JobStage.NeedsAttention or JobStage.Approved;
 
         public string Label => stage switch

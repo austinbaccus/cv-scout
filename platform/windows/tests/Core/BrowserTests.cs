@@ -108,7 +108,7 @@ public sealed class BrowserTests : IDisposable
         Load();
         Assert.Equal((JobList.All, 7), (browser.List, browser.Total));
         browser.SortBy(JobSort.Progress);
-        browser.Open(JobStage.Rated);
+        browser.Open(JobStage.ResumeMade);
         Assert.Equal(JobSort.Progress, browser.Sort);
         browser.Open(JobStage.NotInterested);
         Assert.Equal(JobSort.Best, browser.Sort);

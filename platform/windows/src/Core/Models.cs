@@ -67,10 +67,10 @@ public sealed record StageCounts(Items<int> Numbers)
     public int this[JobStage stage] => Numbers[(int)stage];
 }
 
-/// <summary>Ways to look at the jobs of a circle, and All. Accepted is the "Interested" list: jobs still to apply to.</summary>
+/// <summary>Ways to look at the jobs of a circle, and All. Accepted has the jobs still to apply to that someone picked or that have a resume.</summary>
 public enum JobList { New, Held, Accepted, Rejected, All }
 
-/// <summary>Where an interesting job stands on its way to being sent, in the order it happens.</summary>
+/// <summary>Where a job that wasn't turned down stands on its way to being sent, in the order it happens.</summary>
 public enum JobProgress
 {
     NeedsResume, MakingResume, ResumeProblem, ToScreen,

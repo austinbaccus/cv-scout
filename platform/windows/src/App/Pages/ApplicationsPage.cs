@@ -243,7 +243,7 @@ internal sealed partial class ApplicationDialog : Dialog
     private readonly Application application;
     private readonly Grid resumePlace = new();
     private readonly Grid buttonPlace = new();
-    private readonly TextBlock warning = Ui.Note("This deletes the application with its history and notes. The job goes back to “Interested”.");
+    private readonly TextBlock warning = Ui.Note("This deletes the application with its history and notes. The job goes back to where it was before.");
     private DateTimeOffset appliedAt;
     private string? resume;
     private string notes;
