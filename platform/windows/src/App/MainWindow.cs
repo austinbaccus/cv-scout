@@ -24,6 +24,9 @@ internal sealed partial class MainWindow : Window
     private readonly AppModel? app;
     private readonly TrayIcon tray;
 
+    /// <summary>Kept, because it stops telling of changes when nothing holds it.</summary>
+    private readonly Windows.UI.ViewManagement.UISettings windows = new();
+
     /// <summary>Everything in the window. It takes the focus when nothing else has it, so that keys always go somewhere.</summary>
     private readonly UserControl whole = new() { IsTabStop = true, UseSystemFocusVisuals = false, FontFamily = Look.Mono, FontSize = 13, Foreground = Look.Ink };
     private readonly Border sidebar = new() { Width = 209 };
@@ -79,7 +82,7 @@ internal sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "icon.ico"));
         whole.ActualThemeChanged += (_, _) => Paint();
-        new Windows.UI.ViewManagement.AccessibilitySettings().HighContrastChanged += (_, _) => DispatcherQueue.TryEnqueue(Paint);
+        windows.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(Paint);
         Paint();
         whole.Loaded += (_, _) =>
         {
