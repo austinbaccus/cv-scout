@@ -162,7 +162,7 @@ circle found
 [ -z "$(shown_page)" ] || { echo "The list didn't close"; exit 1; }
 circle found
 turns "After opening the list again" e 2
-press 280 429 1
+press 280 441 1
 turns "After a click on a job" e 3
 press 850 684 1
 turns "After a click beside the job's description" q 2
@@ -171,7 +171,7 @@ press_part 'value of part contains "   From "'
 turns "After a click on the job's text" q 1
 press 676 682 1
 turns "After a click on Next" e 3
-press 300 346 1
+press 300 358 1
 turns "While typing in the search" e 1
 ask "key code 53" >/dev/null
 picture jobs-keys
