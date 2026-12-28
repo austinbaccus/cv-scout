@@ -121,19 +121,29 @@ END
 circle() { # <name of a stage> clicks its circle on the Jobs page
   place="$(osascript <<END
 tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
+  set seen to ""
   repeat with part in (get entire contents)
+    set labels to ""
+    repeat with kind in {"AXDescription", "AXTitle", "AXLabel"}
+      try
+        set labels to labels & linefeed & (value of attribute (contents of kind) of part)
+      end try
+    end repeat
+    if labels contains (linefeed & "$1, ") then
+      set {placeX, placeY} to position of part
+      set {sizeX, sizeY} to size of part
+      return ((placeX + sizeX div 2) as integer as text) & " " & ((placeY + sizeY div 2) as integer as text)
+    end if
     try
-      if role of part is "AXButton" and description of part starts with "$1, " then
-        set {x, y} to position of part
-        set {w, h} to size of part
-        return ((x + w div 2) as integer as text) & " " & ((y + h div 2) as integer as text)
-      end if
+      set seen to seen & (role of part) & labels & linefeed
     end try
   end repeat
+  return "none" & linefeed & seen
 end tell
 END
 )"
-  [ -n "$place" ] || { echo "There is no circle for $1"; exit 1; }
+  case "$place" in [0-9]*) ;; *) echo "There is no circle for $1, only: $place"; exit 1; ;; esac
+  # Without quotes, because these are two numbers.
   press $place 1
 }
 turns() { # <when> <key> <the page it should show>
