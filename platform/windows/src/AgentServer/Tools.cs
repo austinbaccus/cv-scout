@@ -81,8 +81,11 @@ internal sealed class Tools
             {
                 var step = request.Given.Get<AgentStep>("step");
                 // Whoever screens a resume knows no more than an employer would.
-                return Counted(store.JobsNeeding(step, request.Given.Get<int>("limit")), item =>
+                var answer = Counted(store.JobsNeeding(step, request.Given.Get<int>("limit")), item =>
                     step == AgentStep.Screen ? Record(item.Job).Only("id", "company", "title") : Ready(item));
+                if (step is AgentStep.Prepare or AgentStep.Submit)
+                    (answer["may_use_accounts"], answer["no_accounts_on"]) = (store.AgentsMayUseAccounts(), Record(AccountSite.Never));
+                return answer;
             },
             ["rate_job"] = request => Record(store.Rate(request.Job, request.Given.Get<int>("fit"), Decider.Agent, request.Given.Get<string>("reason")))
                 .Only("id", "company", "title", "fit", "fit_reason"),
@@ -101,6 +104,9 @@ internal sealed class Tools
             ["get_saved_answers"] = _ => Record(store.SavedAnswers()),
             ["get_prepared_application"] = request => Prepared(store.Draft(request.Job), request.Host),
             ["start_submission"] = request => Prepared(store.StartSubmission(request.Job), request.Host),
+            ["get_site_account"] = request => Record(store.AccountToUse(request.Job, request.Text("sign_in_url"))),
+            ["save_site_account"] = request => Record(store.SaveAccount(request.Job, request.Given.Get<AccountState>("state"), request.Text("note"), request.Text("username")))
+                .Only("site", "state", "username", "note"),
             ["finish_submission"] = request => Record(store.FinishSubmission(
                     request.Job, request.Given.Get<SubmissionResult>("result"), request.Given.Get<string>("note"),
                     request.Given.Get<Items<MissingAnswer>>("missing"), request.Given.Get<bool>("blocked"),

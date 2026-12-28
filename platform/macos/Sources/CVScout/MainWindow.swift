@@ -56,6 +56,7 @@ private struct PageView: View {
         case .applications: ApplicationsPage(store: store)
         case .aboutMe: AboutMePage(store: store)
         case .mcp: MCPPage(store: store)
+        case .accounts: AccountsPage(store: store)
         }
     }
 }

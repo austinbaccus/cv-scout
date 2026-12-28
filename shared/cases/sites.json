@@ -1,0 +1,29 @@
+{
+ "about": "Which account a form or a sign-in page needs. Usually that's the host. Every employer on Workday has accounts of its own, on two kinds of addresses, and so does every company on SuccessFactors, which share hosts. No site means that agents can't have an account there.",
+ "cases": [
+  {"url": "https://careers.acme.com/jobs/1/apply?from=x#form", "site": "careers.acme.com"},
+  {"url": "https://careers-acme.icims.com/jobs/1/login", "site": "careers-acme.icims.com"},
+  {"url": "https://acme.taleo.net/careersection/2/jobapply.ftl", "site": "acme.taleo.net"},
+  {"url": "https://boards.greenhouse.io/acme/jobs/1", "site": "boards.greenhouse.io"},
+  {"url": "https://www.Example.com", "site": "example.com"},
+  {"url": "https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/Reno/Engineer_R1/apply", "site": "acme.wd5.myworkdayjobs.com"},
+  {"url": "https://ACME.WD5.myworkdayjobs.com/Careers", "site": "acme.wd5.myworkdayjobs.com"},
+  {"url": "https://wd5.myworkdaysite.com/recruiting/acme/Careers/job/1", "site": "acme.wd5.myworkdayjobs.com"},
+  {"url": "https://wd5.myworkdaysite.com/en-US/recruiting/Acme/Careers", "site": "acme.wd5.myworkdayjobs.com"},
+  {"url": "https://wd5.myworkdaysite.com/", "site": null},
+  {"url": "https://wd5.myworkdaysite.com/recruiting", "site": null},
+  {"url": "https://career4.successfactors.com/career?career_ns=job_application&company=acme&job=1", "site": "career4.successfactors.com/career?company=acme"},
+  {"url": "https://career5.successfactors.eu/career?company=Globex", "site": "career5.successfactors.eu/career?company=Globex"},
+  {"url": "https://career4.successfactors.com/career", "site": null},
+  {"url": "https://www.linkedin.com/jobs/view/1", "site": null},
+  {"url": "https://accounts.google.com/signin", "site": null},
+  {"url": "https://jobs.apple.com/en-us/details/1", "site": null},
+  {"url": "https://notlinkedin.com/jobs", "site": "notlinkedin.com"},
+  {"url": "http://careers.acme.com/jobs/1", "site": null},
+  {"url": "https://careers.acme.com:8443/jobs/1", "site": null},
+  {"url": "https://careers.acme.com@example.com/", "site": null},
+  {"url": "https://127.0.0.1/jobs", "site": null},
+  {"url": "https://localhost/jobs", "site": null},
+  {"url": "not an address", "site": null}
+ ]
+}

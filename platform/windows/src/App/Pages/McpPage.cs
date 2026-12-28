@@ -46,7 +46,7 @@ internal sealed partial class McpPage : Grid
             : "This address only works on this computer. To connect from another one, allow it in the settings first.")));
 
         var steps = Ui.Column(16);
-        var harnesses = Harness.All(settings, commands.Select(command => command.Name));
+        var harnesses = Harness.All(settings, commands.Select(command => command.Name), app.Folders.Store.Passwords);
         void Show(Harness harness)
         {
             steps.Children.Clear();

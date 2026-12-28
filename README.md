@@ -87,6 +87,20 @@ Agents make a resume for the jobs with the best fit first, 25 at a time unless y
 
 **A resume has to pass a screening before its application is prepared.** An agent that only sees the posting and the resume plays the employer's AI and decides whether you'd get an interview. If a better resume could change a "no", it is written again, at most twice, and never with anything your experience document doesn't say. After that, or when the job requires something you don't have, you decide: the job's details have a button to use the resume anyway. The verdict is an estimate, because every employer's software is different.
 
+### Accounts on job sites
+
+Many job sites want an account before you can apply. In CV Scout, not in the portable version, agents can make those accounts and sign in. That works on any job application site with its own sign-up form, but never with accounts for more than jobs, such as Google, Apple, Microsoft or LinkedIn. It's off until you turn it on:
+
+1. On the MCP page, follow the steps for the browser again if you connected it before this existed. Agents use a browser of its own for this, not yours. Restart the app that your agent runs in.
+2. On the **Accounts** page, turn on "Let agents make and use accounts on job sites". Agents then accept each site's account terms for you, but only to send an application you approved.
+3. Applications that were left to you because of an account can now go to agents. Try one first: open it under Applications, "To send", press "Let an agent sign in", approve it, and run `/cv-submit-applications`.
+
+An agent signs up with the email address in your experience document, and opens the confirmation email if it can read your Gmail. The next application on the same site uses the same account. The Accounts page lists every account and copies its password for you. If a site refuses a password or locks an account, agents leave it alone until you say there that it works again.
+
+**Treat every account that CV Scout uses as a throwaway.** Don't keep anything important in one, don't use its password anywhere else, and never put an account of your own in its place.
+
+CV Scout makes the passwords, and the browser types them. An agent only sees a name such as `CV_SCOUT_PASSWORD_x7k2m9q4wz`. The passwords are in `site-passwords.env` in the data folder. It's a plain file that other user accounts on the computer can't open, but a program you run can, so an agent that may run commands could read it. The instructions forbid that.
+
 ### What runs by itself, and what needs a schedule
 
 The finder needs no agent. While the app runs, it reads every site with a public feed every 6 hours. Change that with `FINDER_INTERVAL_HOURS` in `settings.env`.
@@ -144,6 +158,7 @@ On the website's **Settings** page, **Export everything** saves one file with yo
 - Import only while no agent is working.
 - Applications you approved but that weren't sent have to be approved again, so an old copy never sends one twice.
 - If the import fails, nothing changes.
+- Accounts on job sites and their passwords aren't in the file, and an import leaves them alone.
 
 To keep a copy without the website, quit the app and copy its data folder.
 

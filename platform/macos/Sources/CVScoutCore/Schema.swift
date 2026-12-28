@@ -17,6 +17,8 @@ enum Schema {
             try db.execute(sql: blockerKind)
             try db.execute(sql: sortBlockers)
         }
+        migrator.registerMigration("4 Accounts on job sites") { db in try db.execute(sql: siteAccounts) }
+        migrator.registerMigration("5 Accounts on any site") { db in try db.execute(sql: accountForms) }
         return migrator
     }
 
@@ -62,6 +64,39 @@ enum Schema {
           overruled_at INTEGER,
           created_at   INTEGER NOT NULL
         ) STRICT;
+        """
+
+    /// These stay on this computer, as the passwords do. They aren't in the file of Export everything, and an import leaves them alone.
+    private static let siteAccounts = """
+        CREATE TABLE site_accounts (
+          id            INTEGER PRIMARY KEY AUTOINCREMENT,
+          site          TEXT NOT NULL UNIQUE,
+          company       TEXT NOT NULL,
+          email         TEXT NOT NULL,
+          state         TEXT NOT NULL DEFAULT 'new' CHECK (state IN ('new', 'waiting', 'working', 'locked')),
+          -- Which password it has. The password itself is only in the file that the agent's browser reads.
+          password_name TEXT NOT NULL UNIQUE,
+          note          TEXT,
+          created_at    INTEGER NOT NULL,
+          used_at       INTEGER NOT NULL
+        ) STRICT;
+        -- Whether agents may make and use accounts. One row.
+        CREATE TABLE site_account_rules (
+          only_row INTEGER PRIMARY KEY DEFAULT 1 CHECK (only_row = 1),
+          allowed  INTEGER NOT NULL DEFAULT 0
+        ) STRICT;
+        INSERT INTO site_account_rules DEFAULT VALUES;
+        """
+
+    private static let accountForms = """
+        -- An account can be on another address than the form: many employers' forms share one sign-in page. form_site is where the form is.
+        CREATE TABLE site_account_forms (
+          form_site  TEXT PRIMARY KEY,
+          account_id INTEGER NOT NULL REFERENCES site_accounts ON DELETE CASCADE
+        ) STRICT;
+        INSERT INTO site_account_forms (form_site, account_id) SELECT site, id FROM site_accounts;
+        -- For sites that don't take the email address as the name to sign in with.
+        ALTER TABLE site_accounts ADD COLUMN username TEXT;
         """
 
     private static let first = """

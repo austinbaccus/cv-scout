@@ -50,7 +50,9 @@ struct DraftSheet: View {
             if draft.progress == .checkSent {
                 Banner("An agent may have sent this, but saw no confirmation. Look for a confirmation email first, then say what happened.")
             }
-            if let blocker = draft.blocker {
+            if draft.needsOnlyAnAccount, let blocker = draft.blocker {
+                Banner("\(blocker) If you allowed it under Accounts, an agent can make the account and sign in. You still approve the application first. Or send it yourself, and click “I Applied”.")
+            } else if let blocker = draft.blocker {
                 Banner("\(blocker) You have to send this one yourself: open the form, copy the answers below, and click “I Applied”.")
             }
             if let note = draft.note, note != draft.blocker { Text(note).note() }
@@ -106,6 +108,10 @@ struct DraftSheet: View {
             case .needsYou:
                 let isNext = draft.blocker != nil || !hasAnswersToSave
                 if isNext, hasAnswersToSave { Button("Save Answers") { save() } }
+                if draft.needsOnlyAnAccount {
+                    Button("Let an Agent Sign In") { act(stays: true) { try $0.letAgentsSignIn([.init($1)]) } }
+                        .help("An agent makes the account when it sends this, or uses the one it has")
+                }
                 let applied = Button("I Applied") { act { _ = try $0.addApplication(job: $1.jobId) } }
                 if isNext { applied.buttonStyle(.borderedProminent) } else { applied }
                 if !isNext { saveButton }

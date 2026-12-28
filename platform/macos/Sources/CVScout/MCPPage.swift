@@ -105,8 +105,16 @@ private enum Harness: CaseIterable {
     }
 
     /// The browser that finding and applying need. Full paths, so an agent can upload the resume it just downloaded.
-    private static let browser = "npx -y @playwright/mcp@latest --isolated --file-paths=absolute"
-    private static let browserNote = "Add a browser too, for finding jobs and applying. It saves and uploads your resume without asking you where."
+    /// It has a browser of its own, and types the passwords in this file without showing them to the agent. The version is fixed, because
+    /// passwords depend on it.
+    private static let browserPackage = "@playwright/mcp@0.0.88"
+    private static let browserOptions = ["--isolated", "--file-paths=absolute", "--browser", "chromium", "--secrets"]
+    private static let passwords = DataFolder.url.appending(path: "site-passwords.env").path
+    private static let browser = "npx -y \(browserPackage) \(browserOptions.joined(separator: " ")) \"\(passwords)\""
+    private static let browserNote = "Add a browser too, for finding jobs and applying. It saves and uploads your resume without asking you where, and fills in the passwords of accounts that agents make. On another computer, leave out --secrets and the path after it."
+    private static let install = Step(
+        text: "Run this once in a terminal. It downloads that browser, which is separate from yours. Then restart the app that your agent runs in.",
+        code: "npx -y \(browserPackage) install-browser chromium", label: "browser download")
 
     var name: String {
         switch self {
@@ -120,13 +128,14 @@ private enum Harness: CaseIterable {
 
     /// A config file with this server and the browser.
     private static func config(_ server: String) -> String {
-        """
+        let args = (["-y", browserPackage] + browserOptions + [passwords]).map { "\"\($0)\"" }.joined(separator: ", ")
+        return """
         {
           "mcpServers": {
             "cv-scout": \(server),
             "playwright": {
               "command": "npx",
-              "args": ["-y", "@playwright/mcp@latest", "--isolated", "--file-paths=absolute"]
+              "args": [\(args)]
             }
           }
         }
@@ -140,7 +149,10 @@ private enum Harness: CaseIterable {
                 Step(
                     text: "Run this once in a terminal. It connects Claude Code everywhere, also in the Code tab of the Claude Desktop app.",
                     code: "claude mcp add --transport http --scope user cv-scout \(address)", label: "command"),
-                Step(text: Self.browserNote, code: "claude mcp add --scope user playwright -- \(Self.browser)", label: "browser command"),
+                Step(
+                    text: Self.browserNote + " If you already had one, run claude mcp remove --scope user playwright first.",
+                    code: "claude mcp add --scope user playwright -- \(Self.browser)", label: "browser command"),
+                Self.install,
                 Step(
                     text: "Start a new session and type /cv. It lists eight commands, such as /cv-find-jobs, which CV Scout adds when Claude Code connects. If they aren’t there, check the connection with /mcp."),
                 Step(text: "Run /cv-set-up once, so it knows what you want. After that, /cv-find-jobs starts finding jobs."),
@@ -156,6 +168,7 @@ private enum Harness: CaseIterable {
                 Step(text: "Run this once in a terminal.", code: "codex mcp add cv-scout --url \(address)", label: "command"),
                 Step(text: "Or add it to ~/.codex/config.toml yourself.", code: "[mcp_servers.cv-scout]\nurl = \"\(address)\"", label: "config"),
                 Step(text: Self.browserNote, code: "codex mcp add playwright -- \(Self.browser)", label: "browser command"),
+                Self.install,
                 Step(text: "Check it with codex mcp list. No login is needed."),
             ]
         case .claudeDesktop:
@@ -163,8 +176,9 @@ private enum Harness: CaseIterable {
                 Step(
                     text: "Install Node.js from nodejs.org if you don’t have it. Claude Desktop only starts local programs, so the small mcp-remote package passes messages on to this server."),
                 Step(
-                    text: "Open Settings. Under Desktop app, choose Extensions. Under Local MCP servers, press Edit config, and add this to the file. If it already has an mcpServers section, add only the two parts inside it. The second one is a browser, which finding jobs and applying need.",
+                    text: "Open Settings. Under Desktop app, choose Extensions. Under Local MCP servers, press Edit config, and add this to the file. If it already has an mcpServers section, add only the two parts inside it, in place of an older playwright one. The second one is a browser, which finding jobs and applying need.",
                     code: Self.config(#"{ "command": "npx", "args": ["-y", "mcp-remote", "\#(address)", "--allow-http"] }"#), label: "config"),
+                Self.install,
                 Step(text: "Quit Claude Desktop completely and open it again. In its Code tab, type /cv to see eight commands, such as /cv-find-jobs. Run /cv-set-up first."),
             ]
         case .antigravity:
@@ -173,6 +187,7 @@ private enum Harness: CaseIterable {
                 Step(
                     text: "Add this and save. The second part is a browser, which finding jobs and applying need.",
                     code: Self.config(#"{ "serverUrl": "\#(address)" }"#), label: "config"),
+                Self.install,
                 Step(text: "Refresh the list under Manage MCP Servers."),
             ]
         case .local:
@@ -180,6 +195,7 @@ private enum Harness: CaseIterable {
                 Step(
                     text: "OpenCode: run these once. It works with local models from Ollama, llama.cpp and others. The second one adds a browser, which finding jobs and applying need.",
                     code: "opencode mcp add cv-scout --global --url \(address)\nopencode mcp add playwright --global -- \(Self.browser)", label: "OpenCode commands"),
+                Self.install,
                 Step(
                     text: "LM Studio: in the Program tab, choose Install, Edit mcp.json, and add this.", code: Self.config(#"{ "url": "\#(address)" }"#),
                     label: "LM Studio config"),

@@ -72,6 +72,28 @@ private func store(isScreened: Bool = true) throws -> (Store, job: Int64) {
         #expect(application?["events"]?.arrayValue?.first?.objectValue?.keys.sorted() == ["at", "outcome", "stage"])
     }
 
+    @Test func anAccountComesWithTheNameOfItsPasswordOnly() async throws {
+        let id: [String: Value] = ["job_id": .int(Int(job))]
+        let form: [String: Value] = ["form_url": "https://careers.acme.com/x", "answers": [["question": "Name", "answer": "Sam", "source": "experience"]]]
+        _ = try await call(.savePreparedApplication, id.merging(form) { $1 })
+        #expect(try await call(.listJobsNeeding, ["step": "submit"]).objectValue?["may_use_accounts"] == false)
+        #expect(try await call(.listJobsNeeding, ["step": "rate"]).objectValue?["may_use_accounts"] == nil)
+        try store.letAgentsUseAccounts(true)
+        let list = try await call(.listJobsNeeding, ["step": "submit"]).objectValue
+        #expect(list?["may_use_accounts"] == true && list?["no_accounts_on"]?.arrayValue?.contains("linkedin.com") == true)
+        #expect(await problem(.getSiteAccount, id)?.contains("being sent") == true)
+        try store.approve([.init(try store.draft(forJob: job))])
+        _ = try await call(.startSubmission, id)
+
+        let given = try await call(.getSiteAccount, id.merging(["sign_in_url": "https://login.acme.com/in"]) { $1 }).objectValue ?? [:]
+        #expect(given.keys.sorted() == ["confirmation_links", "email", "note", "password", "site", "state", "username"] && given["state"] == "new")
+        let password = try store.password(ofAccount: store.siteAccounts()[0].id)
+        #expect(given["password"]?.stringValue?.hasPrefix("CV_SCOUT_PASSWORD_") == true && given["password"] != .string(password))
+        let saved = try await call(.saveSiteAccount, id.merging(["state": "waiting", "username": "sam"]) { $1 })
+        #expect(saved == ["site": "login.acme.com", "state": "waiting", "username": "sam", "note": .null])
+        #expect(await problem(.saveSiteAccount, id.merging(["state": "new"]) { $1 }) != nil)
+    }
+
     @Test func aResumeIsScreenedWithOnlyWhatAnEmployerHas() async throws {
         let (store, job) = try AgentServerTests.store(isScreened: false)
         var tools = Tools(store: store, catalog: self.tools.catalog)

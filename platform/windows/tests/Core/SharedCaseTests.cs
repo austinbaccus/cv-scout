@@ -16,6 +16,12 @@ public class SharedCaseTests
         Assert.All(cases.Kind, item => Assert.Equal(item.Kind, WebAddress.Kind(item.Url)));
     }
 
+    private sealed record SiteCase(string Url, string? Site);
+    private sealed record Sites(SiteCase[] Cases);
+
+    [Fact]
+    public void SitesWithAccountsAreKnown() => Assert.All(Expect.Cases<Sites>("sites.json").Cases, item => Assert.Equal(item.Site, AccountSite.Of(item.Url)));
+
     private sealed record FingerprintCase(string Company, string Title, string? Location, string Fingerprint);
     private sealed record Fingerprints(FingerprintCase[] Fingerprint);
 

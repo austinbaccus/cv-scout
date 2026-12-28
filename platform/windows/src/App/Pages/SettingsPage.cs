@@ -100,7 +100,7 @@ internal sealed partial class AllData : Grid
             changed();
         }
         Children.Add(Ui.Panel(Ui.Column(20, Ui.Heading("All your data"),
-            Ui.Note("One file with your jobs, applications, sources, documents, answers, preferences and resumes. Use it to bring everything over from another CV Scout, also from the one for the Mac or the portable version, to move to another computer, or to keep a copy. It has personal details, so keep it to yourself."),
+            Ui.Note("One file with your jobs, applications, sources, documents, answers, preferences and resumes. Use it to bring everything over from another CV Scout, also from the one for the Mac or the portable version, to move to another computer, or to keep a copy. It has personal details, so keep it to yourself. Accounts on job sites and their passwords aren’t in it."),
             Ui.Row(8, work.Guard(Ui.Row(8, Ui.Button("Export everything", Export), Ui.Button("Import", Import))), done), work.Problem)));
     }
 }

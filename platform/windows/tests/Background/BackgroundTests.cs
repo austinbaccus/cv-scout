@@ -78,13 +78,17 @@ public sealed class BackgroundTests : IDisposable
     [Fact]
     public void EveryHarnessGetsTheAddress()
     {
-        var local = Harness.All(new() { Port = 9000 }, ["find-jobs"]);
+        const string Passwords = @"C:\Users\Sam Doe\AppData\Local\CV Scout\site-passwords.env";
+        var local = Harness.All(new() { Port = 9000 }, ["find-jobs"], Passwords);
         Assert.Equal(["Claude Code", "Codex", "Claude Desktop", "Antigravity", "Local harness"], local.Select(harness => harness.Name));
+        // The browser gets the passwords, also from a folder with a space.
+        Assert.All(local, harness => Assert.Contains(harness.Steps, step => step.Code is { } code && code.Contains("--secrets", StringComparison.Ordinal)
+            && (code.Contains(Passwords, StringComparison.Ordinal) || code.Contains(Passwords.Replace(@"\", @"\\", StringComparison.Ordinal), StringComparison.Ordinal))));
         Assert.All(local, harness => Assert.Contains(harness.Steps, step => step.Code?.Contains("http://127.0.0.1:9000/mcp", StringComparison.Ordinal) == true));
         foreach (var code in local.SelectMany(harness => harness.Steps).Select(step => step.Code).OfType<string>().Where(code => code.StartsWith('{')))
             Assert.Equal(2, System.Text.Json.Nodes.JsonNode.Parse(code)!["mcpServers"]!.AsObject().Count);
         // From another computer, the commands have to be fetched.
-        var open = Harness.All(new() { IsOpenToNetwork = true }, ["find-jobs"]);
+        var open = Harness.All(new() { IsOpenToNetwork = true }, ["find-jobs"], Passwords);
         Assert.Equal(local[0].Steps.Count + 2, open[0].Steps.Count);
     }
 
