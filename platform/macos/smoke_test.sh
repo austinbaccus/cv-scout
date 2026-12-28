@@ -24,6 +24,7 @@ has_windows() { [ "$(count_windows)" = "$1" ]; }
 is_running() { pgrep -f "/CV Scout( Preview)?.app/Contents/MacOS" >/dev/null; }
 is_stopped() { ! is_running; }
 go() { ask "click menu item \"$1\" of menu 1 of menu bar item \"Go\" of menu bar 1" >/dev/null; sleep 2; }
+settings() { ask "click menu item \"Settings…\" of menu 1 of menu bar item 2 of menu bar 1" >/dev/null; sleep 2; }
 picture() { screencapture -x "dist/pictures/$1.png"; }
 
 echo "It starts for the first time, with no data"
@@ -54,9 +55,14 @@ start
 wait_until "The window didn't come back" has_windows 1
 ask "click button 1 of window 1" >/dev/null
 wait_until "The window didn't close again" has_windows 0
-go Settings
+go Stats
 wait_until "The menu didn't bring the window back" has_windows 1
+picture stats-empty
+settings
+wait_until "The settings didn't open" has_windows 2
 picture settings-empty
+ask "keystroke \"w\" using command down" >/dev/null
+wait_until "The settings didn't close" has_windows 1
 
 echo "A second copy leaves the data alone"
 open -n --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off "$app"
@@ -87,7 +93,7 @@ ask "click menu item \"Hide Sidebar\" of menu 1 of menu bar item \"View\" of men
 sleep 1
 picture no-sidebar
 ask "click menu item \"Show Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
-for page in Jobs Stats Applications Sources "About Me" MCP Settings; do
+for page in Jobs Stats Applications Sources "About Me" MCP; do
   go "$page"
   picture "$(echo "$page" | tr 'A-Z ' 'a-z-')"
 done
@@ -162,16 +168,16 @@ circle found
 [ -z "$(shown_page)" ] || { echo "The list didn't close"; exit 1; }
 circle found
 turns "After opening the list again" e 2
-press 280 429 1
+press_part 'value of part starts with "Software Engineer "'
 turns "After a click on a job" e 3
-press 850 684 1
-turns "After a click beside the job's description" q 2
+press_part 'value of part starts with "We build things at"'
+turns "After a click on the job's description" q 2
 # Text that can be selected, as the description is, which is further down.
-press_part 'value of part contains "   From "'
+press_part 'value of part contains " · From "'
 turns "After a click on the job's text" q 1
-press 676 682 1
-turns "After a click on Next" e 3
-press 300 346 1
+press_part 'description of part is "Next Page"'
+turns "After a click on Next Page" e 3
+press_part 'subrole of part is "AXSearchField"'
 turns "While typing in the search" e 1
 ask "key code 53" >/dev/null
 picture jobs-keys
@@ -187,7 +193,7 @@ look_closer() {
   go Jobs
   circle to_approve; picture jobs-to-approve
   circle resume_needs_work; picture jobs-resume-needs-work
-  press_part 'name of part is "Show the details"'; picture jobs-screening-details
+  press_part 'name of part is "Show Details"'; picture jobs-screening-details
   # A window can't be larger than the screen, so the screen takes its largest size first.
   swift -e 'import CoreGraphics
 let modes = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as! [CGDisplayMode]
@@ -200,7 +206,7 @@ print("The screen becomes", largest.width, "by", largest.height, CGCompleteDispl
   sleep 3
   ask "set size of window 1 to {2200, 1250}" >/dev/null
   sleep 2
-  for page in Stats Jobs Applications Sources "About Me" MCP Settings; do
+  for page in Stats Jobs Applications Sources "About Me" MCP; do
     go "$page"
     window="$(osascript -l JavaScript <<END
 ObjC.import("CoreGraphics")

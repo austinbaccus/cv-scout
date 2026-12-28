@@ -20,51 +20,49 @@ struct ApplicationsPage: View {
     @State private var width: CGFloat = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if let problem = work.problem ?? live.problem { ProblemText(text: problem) }
+        VStack(alignment: .leading, spacing: 0) {
+            if let problem = work.problem ?? live.problem { ProblemText(text: problem).padding(16) }
             if let all = live.value {
-                // Opens on what is waiting for the user, if anything is.
-                let shown = picked ?? (all.drafts.contains { $0.progress?.isYours == true } ? .toSend : .active)
-                toolbar(all, shown)
-                if shown == .toSend {
+                if shown(all) == .toSend {
                     ToSend(store: store, width: width, drafts: all.drafts.filter { $0.matches(search) }, isSearching: isSearching)
                 } else {
-                    list(all.applications.filter { (shown == .all || $0.outcome.isActive == (shown == .active)) && $0.matches(search) }, shown)
+                    let current = shown(all)
+                    list(all.applications.filter { (current == .all || $0.outcome.isActive == (current == .active)) && $0.matches(search) }, current)
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .padding(24)
+        .search($search)
+        .toolbar { if let all = live.value { ToolbarItem(placement: .principal) { lists(all) } } }
         .task {
             await live.follow(store) { db in Everything(applications: try store.applications(db, .all), drafts: try store.drafts(db)) }
         }
         // Once it's open, it stays where it is when the last one was approved.
-        .onChange(of: live.value == nil) {
-            if picked == nil, let all = live.value { picked = all.drafts.contains { $0.progress?.isYours == true } ? .toSend : .active }
-        }
+        .onChange(of: live.value == nil) { if picked == nil, let all = live.value { picked = shown(all) } }
         .sheet(item: $opened) { ApplicationDetails(store: store, application: $0) }
+    }
+
+    /// Opens on what is waiting for the user, if anything is.
+    private func shown(_ all: Everything) -> Shown { picked ?? (all.drafts.contains { $0.progress?.isYours == true } ? .toSend : .active) }
+
+    private func lists(_ all: Everything) -> some View {
+        let active = all.applications.count { $0.outcome.isActive }
+        return Choices(
+            "Which Applications", Binding { shown(all) } set: { picked = $0 },
+            [
+                (.toSend, "To Send (\(all.drafts.count.formatted()))"), (.active, "Active (\(active.formatted()))"),
+                (.decided, "Decided (\((all.applications.count - active).formatted()))"), (.all, "All (\(all.applications.count.formatted()))"),
+            ]
+        )
+        .pickerStyle(.segmented).labelsHidden()
     }
 
     private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    private func toolbar(_ all: Everything, _ shown: Shown) -> some View {
-        let active = all.applications.count { $0.outcome.isActive }
-        return HStack(spacing: 8) {
-            Tabs(
-                "Which applications", Binding { shown } set: { picked = $0 },
-                [
-                    (.toSend, "To send \(all.drafts.count.formatted())"), (.active, "Active \(active.formatted())"),
-                    (.decided, "Decided \((all.applications.count - active).formatted())"), (.all, "All \(all.applications.count.formatted())"),
-                ])
-            Spacer(minLength: 8)
-            SearchField(text: $search).frame(minWidth: 140, maxWidth: 280)
-        }
-    }
-
     @ViewBuilder private func list(_ rows: [Application], _ shown: Shown) -> some View {
         if rows.isEmpty {
-            Text(isSearching ? "Nothing matches that search." : empty(shown)).note()
-            Spacer()
+            if isSearching { ContentUnavailableView.search(text: search) } else { Nothing("No Applications", "paperplane", empty(shown)) }
         } else {
             table(rows.sorted(using: order))
         }
@@ -73,36 +71,34 @@ struct ApplicationsPage: View {
     private func empty(_ shown: Shown) -> String {
         switch shown {
         case .decided: "No final answers yet."
-        case .active: "No active applications. When you apply to something, press “I applied” on the Jobs page."
-        default: "No applications yet. When you apply to something, press “I applied” on the Jobs page."
+        case .active: "No active applications. When you apply to something, click “I Applied” on the Jobs page."
+        default: "No applications yet. When you apply to something, click “I Applied” on the Jobs page."
         }
     }
 
     private func table(_ rows: [Application]) -> some View {
         Table(rows, selection: $selection, sortOrder: $order) {
             TableColumn("Job", value: \.company) { CompanyAndTitle(company: $0.company, title: $0.title) }.width(min: 160, ideal: max(200, width - 1040))
-            if width > 940 { TableColumn("Applied", value: \.appliedAt) { Text(day($0.appliedAt)).font(.mono(12)).foregroundStyle(RowColor(.ink)) }.width(min: 80, ideal: 100, max: 140) }
-            if width > 860 { TableColumn("Progress", value: \.stage.step) { StageTrack(stage: $0.stage, outcome: $0.outcome) }.width(140) }
-            TableColumn("Got to") { application in
-                ScoutPicker("How far \(application.company) got", stage(application), Stage.allCases.map { ($0, $0.name) })
+            if width > 940 { TableColumn("Applied", value: \.appliedAt) { Text(day($0.appliedAt)) }.width(min: 80, ideal: 100, max: 140) }
+            if width > 860 { TableColumn("Progress", value: \.stage.step) { StageTrack(stage: $0.stage, outcome: $0.outcome) }.width(130) }
+            TableColumn("Got To") { application in
+                Choices("How far \(application.company) got", stage(application), Stage.allCases.map { ($0, $0.name) }).inRow()
             }
             .width(min: 130, ideal: 145, max: 200)
             TableColumn("Result") { application in
-                ScoutPicker("Result at \(application.company)", outcome(application), application.stage.outcomes.map { ($0, $0.name) })
+                Choices("Result at \(application.company)", outcome(application), application.stage.outcomes.map { ($0, $0.name) }).inRow()
             }
             .width(min: 130, ideal: 145, max: 200)
             if width > 1080 { TableColumn("Fit", value: \.fit) { FitTrack(fit: $0.fit) }.width(90) }
             TableColumn("") { application in
                 HStack(spacing: 6) {
-                    OutsideButton("Open site", application.applyUrl ?? application.url)
-                    Button("Details") { opened = application }
+                    OutsideButton("Open Site", application.applyUrl ?? application.url)
+                    Button("Details…") { opened = application }
                 }
-                .buttonStyle(.small)
+                .controlSize(.small).frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(160)
+            .width(150)
         }
-        .tableStyle(.inset(alternatesRowBackgrounds: false))
-        .scrollContentBackground(.hidden)
         .contextMenu(forSelectionType: Application.ID.self) { ids in
             if let application = rows.first(where: { ids.contains($0.id) }) {
                 Button("Details…") { opened = application }
@@ -126,16 +122,21 @@ struct ApplicationsPage: View {
     }
 }
 
+extension View {
+    /// A menu in a table row, which has its name in the column's header.
+    fileprivate func inRow() -> some View { labelsHidden().controlSize(.small) }
+}
+
 private struct CompanyAndTitle: View {
     let company: String
     let title: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(company).font(.mono(13, weight: .semibold)).foregroundStyle(RowColor(.ink)).lineLimit(1)
-            Text(title).font(.mono(11)).foregroundStyle(RowColor(.muted)).lineLimit(1).help(title)
+            Text(company).fontWeight(.medium).lineLimit(1)
+            Text(title).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).help(title)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
     }
 }
 
@@ -155,12 +156,9 @@ private struct ToSend: View {
         let chosen = ready.filter { !skipped.contains($0.id) }
         Group {
             if drafts.isEmpty {
-                Text(
-                    isSearching
-                        ? "Nothing matches that search."
-                        : "Nothing is waiting to be sent. Applications an agent has prepared show up here for your approval."
-                ).note()
-                Spacer()
+                Nothing(
+                    isSearching ? "No Results" : "Nothing to Send", isSearching ? "magnifyingglass" : "paperplane",
+                    isSearching ? "Nothing matches that search." : "Applications an agent has prepared show up here for your approval.")
             } else {
                 HStack(spacing: 16) {
                     Text(
@@ -170,11 +168,12 @@ private struct ToSend: View {
                     ).note()
                     Spacer(minLength: 0)
                     if !ready.isEmpty {
-                        Button("Approve \(chosen.count.formatted())") { approve(chosen) }.buttonStyle(.scoutPrimary)
+                        Button("Approve \(chosen.count.formatted())") { approve(chosen) }.buttonStyle(.borderedProminent)
                             .disabled(work.isBusy || chosen.isEmpty)
                     }
                 }
-                if let problem = work.problem { ProblemText(text: problem) }
+                .padding(.horizontal, 20).padding(.vertical, 10)
+                if let problem = work.problem { ProblemText(text: problem).padding(.horizontal, 20).padding(.bottom, 10) }
                 table
             }
         }
@@ -192,22 +191,20 @@ private struct ToSend: View {
             TableColumn("Job") { CompanyAndTitle(company: $0.company, title: $0.title) }.width(min: 160, ideal: max(200, (width - 520) / 2))
             TableColumn("Progress") { draft in if let progress = draft.progress { ProgressLabel(progress: progress) } }
                 .width(min: 100, ideal: 110, max: 160)
-            TableColumn("Left to do") { Text($0.leftToDo).font(.mono(12)).foregroundStyle(RowColor(.ink)).lineLimit(2).help($0.leftToDo) }.width(min: 120, ideal: max(160, (width - 520) / 2))
+            TableColumn("Left to Do") { Text($0.leftToDo).lineLimit(2).help($0.leftToDo) }.width(min: 120, ideal: max(160, (width - 520) / 2))
             if width > 860 { TableColumn("Fit") { FitTrack(fit: $0.fit) }.width(90) }
             TableColumn("") { draft in
                 HStack(spacing: 6) {
                     if let file = draft.resume { ResumeButton(store: store, name: "Resume", file: file) }
-                    Button("Look") { opened = draft }
+                    Button("Review…") { opened = draft }
                 }
-                .buttonStyle(.small).frame(maxWidth: .infinity, alignment: .trailing)
+                .controlSize(.small).frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(140)
+            .width(150)
         }
-        .tableStyle(.inset(alternatesRowBackgrounds: false))
-        .scrollContentBackground(.hidden)
         .contextMenu(forSelectionType: Draft.ID.self) { ids in
             if let draft = drafts.first(where: { ids.contains($0.id) }) {
-                Button("Look…") { opened = draft }
+                Button("Review…") { opened = draft }
                 OutsideButton("Open Form", draft.formUrl)
             }
         } primaryAction: { ids in
@@ -245,28 +242,37 @@ private struct ApplicationDetails: View {
     }
 
     var body: some View {
-        Question(application.company) {
-            Text(application.title)
-            JobFactsLine([application.place, application.pay])
-            OutsideButton("View posting", application.url).buttonStyle(.small)
-            history
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Applied on").microLabel()
-                DatePicker("Applied on", selection: $appliedAt, in: ...Date.now, displayedComponents: .date).labelsHidden()
-            }
-            if !choices.isEmpty {
-                HStack(alignment: .bottom, spacing: 8) {
-                    LabeledPicker("Resume sent", $resume, (application.resume == nil ? [(nil, "Not recorded")] : []) + choices.map { ($0, Self.name($0)) })
-                    if let resume { ResumeButton(store: store, name: "Open", file: resume).buttonStyle(.scout) }
+        Dialog(application.company, problem: work.problem) {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(application.title)
+                    JobFactsLine([application.place, application.pay])
                 }
+                history
+                Form {
+                    DatePicker("Applied on:", selection: $appliedAt, in: ...Date.now, displayedComponents: .date)
+                    if !choices.isEmpty {
+                        HStack {
+                            Choices("Resume sent:", $resume, (application.resume == nil ? [(nil, "Not Recorded")] : []) + choices.map { ($0, Self.name($0)) })
+                            if let resume { ResumeButton(store: store, name: "Open", file: resume) }
+                        }
+                    }
+                    TextField("Notes:", text: $notes, axis: .vertical).lineLimit(4...10)
+                }
+                OutsideButton("View Posting", application.url)
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Notes").microLabel()
-                TextBox(label: "Notes", text: $notes, lines: 4...10)
-            }
-            if let problem = work.problem { ProblemText(text: problem) }
-            buttons.disabled(work.isBusy)
-            if isRemoving { Text("This deletes the application with its history and notes. The job goes back to “Interested”.").note() }
+        } buttons: {
+            Button("I Didn’t Apply…", role: .destructive) { isRemoving = true }
+            Spacer()
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            // Not on Return, which starts a new line in the notes.
+            Button("Save") { save() }.buttonStyle(.borderedProminent)
+        }
+        .disabled(work.isBusy)
+        .confirmationDialog("Remove this application?", isPresented: $isRemoving) {
+            Button("Remove Application", role: .destructive) { finish { [application] in try $0.removeApplication(application.id) } }
+        } message: {
+            Text("This deletes the application with its history and notes. The job goes back to “Interested”.")
         }
         .task { resumes = await Task.detached { [store] in store.resumeFiles().map(\.name) }.value }
     }
@@ -277,33 +283,18 @@ private struct ApplicationDetails: View {
     private static func name(_ file: String) -> String { file.split(separator: "/").first.map(String.init) ?? file }
 
     private var history: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(application.events.enumerated()), id: \.offset) { _, event in
-                HStack(spacing: 12) {
-                    Octagon().fill(event.outcome.isActive || event.outcome == .offer ? Color.brand : .cellOver).frame(width: 14, height: 14)
+                HStack(spacing: 8) {
+                    Circle().fill(event.outcome.isActive || event.outcome == .offer ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                        .frame(width: 8, height: 8)
                     Text(event.stage.name + (event.outcome == .noResponse ? "" : " · \(event.outcome.name)"))
                     Spacer()
-                    Text(day(event.at)).note()
+                    Text(day(event.at)).foregroundStyle(.secondary)
                 }
             }
         }
-        .padding(.vertical, 14)
-        .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
-    }
-
-    private var buttons: some View {
-        HStack(spacing: 8) {
-            Button("Save") { save() }.buttonStyle(.scoutPrimary)
-            Button("Cancel") { dismiss() }.buttonStyle(.scout).keyboardShortcut(.cancelAction)
-            Spacer()
-            if isRemoving {
-                Button("Remove it") { finish { [application] in try $0.removeApplication(application.id) } }.buttonStyle(.scoutDanger)
-                Button("Keep it") { isRemoving = false }.buttonStyle(.scout)
-            } else {
-                Button("I didn’t apply") { isRemoving = true }.buttonStyle(.scout)
-            }
-        }
+        .padding(10).inset()
     }
 
     private func save() {

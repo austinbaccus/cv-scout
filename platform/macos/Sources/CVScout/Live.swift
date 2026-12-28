@@ -45,23 +45,14 @@ final class Action {
     }
 }
 
-struct ProblemText: View {
-    let text: String
-
-    var body: some View {
-        Text(text).font(.mono(12)).lineSpacing(3).foregroundStyle(Color.danger).padding(12)
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.danger)).textSelection(.enabled)
-    }
-}
-
 /// A page that scrolls, with its parts below each other.
 struct ScrollingPage<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) { content }
-                .padding(24).frame(maxWidth: 1440).frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 20) { content }
+                .padding(20).frame(maxWidth: 1440).frame(maxWidth: .infinity)
         }
     }
 }

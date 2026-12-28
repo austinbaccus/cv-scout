@@ -41,8 +41,8 @@ struct Pipeline: View {
     ]
     /// What fits between two circles: a name on three lines, or one on a line with a command on two. The names that are longer than
     /// that with their command have no circle below them.
-    private static let nameHeight: CGFloat = 40
-    private static let longestLabel: CGFloat = 56
+    private static let nameHeight: CGFloat = 42
+    private static let longestLabel: CGFloat = 58
     private static let gap: CGFloat = 5
     private static let margin: CGFloat = 10
 
@@ -69,12 +69,12 @@ struct Pipeline: View {
                         path.addCurve(to: end, control1: CGPoint(x: halfway, y: start.y), control2: CGPoint(x: halfway, y: end.y))
                     }
                 }
-                .stroke(Color.mutedSoft, lineWidth: 1.5)
+                .stroke(.tertiary, lineWidth: 1.5)
                 .accessibilityHidden(true)
                 if let unfound {
                     // There is no list to open, so it's no button.
-                    Text("?").font(.dots(circle * 0.36)).foregroundStyle(Color.mutedSoft).frame(width: circle, height: circle)
-                        .overlay(Circle().strokeBorder(Color.mutedSoft, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])))
+                    Text("?").font(numbers(circle)).foregroundStyle(.secondary).frame(width: circle, height: circle)
+                        .overlay(Circle().strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])))
                         .contentShape(Circle()).help("Jobs that are out there, and not found yet").accessibilityLabel("Jobs not found yet")
                         .position(unfound)
                     label(["Jobs not", "found"], command: "/cv-find-jobs", isOpen: false, width: column - 6)
@@ -90,12 +90,14 @@ struct Pipeline: View {
                 }
             }
         }
+        // The names have it behind them too, so it has to be the same.
+        .background(.background)
         .accessibilityElement(children: .contain).accessibilityLabel("Jobs by stage")
     }
 
     private func label(_ lines: [String], command: String?, isOpen: Bool, width: CGFloat) -> some View {
         VStack(spacing: 3) {
-            Text(lines.joined(separator: "\n")).tracking(0.5).textCase(.uppercase).foregroundStyle(isOpen ? Color.ink : .muted)
+            Text(lines.joined(separator: "\n")).font(.system(size: 11, weight: isOpen ? .semibold : .regular)).foregroundStyle(isOpen ? .primary : .secondary)
                 .accessibilityHidden(true)
             if let command {
                 // On two lines where one would run into the next column.
@@ -103,12 +105,12 @@ struct Pipeline: View {
                     Text(command).fixedSize()
                     Text(broken(command)).fixedSize()
                 }
-                .frame(width: width).foregroundStyle(Color.brandInk)
+                .font(.system(size: 10, design: .monospaced)).frame(width: width).foregroundStyle(.tint)
                 .help("Type \(command) in Claude to move these jobs on")
             }
         }
         // In a small window a line can pass right behind it.
-        .font(.mono(10)).multilineTextAlignment(.center).fixedSize().background(Color.page)
+        .multilineTextAlignment(.center).fixedSize().background(.background)
         .frame(height: Self.longestLabel, alignment: .top)
     }
 
@@ -143,6 +145,9 @@ struct Pipeline: View {
     }
 }
 
+/// The numbers in the circles.
+private func numbers(_ circle: CGFloat) -> Font { .system(size: circle * 0.32, weight: .semibold, design: .rounded).monospacedDigit() }
+
 private struct Bubble: View {
     let stage: JobStage
     let count: Int?
@@ -153,12 +158,12 @@ private struct Bubble: View {
 
     var body: some View {
         Button(action: pick) {
-            Text(count.map(short) ?? "").font(.dots(size * 0.36)).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.1)
-                // The orange is the same in light and dark, so what is on it is too.
-                .foregroundStyle(isOpen ? Color(light: 0x101010, dark: 0x101010) : .ink)
+            Text(count.map(short) ?? "").font(numbers(size)).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, size * 0.1)
+                .foregroundStyle(isOpen ? AnyShapeStyle(.white) : count == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .frame(width: size, height: size)
-                .background(isOpen ? Color.brand : isHovered ? .rowHover : .page, in: Circle())
-                .overlay(Circle().strokeBorder(isOpen || isHovered ? Color.brand : .borderStrong, lineWidth: 1.5))
+                .background(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary.opacity(isHovered ? 1 : 0.5)), in: Circle())
+                // The lines end at the circle, and don't show through it.
+                .background(.background, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

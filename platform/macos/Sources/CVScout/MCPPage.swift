@@ -14,9 +14,9 @@ struct MCPPage: View {
 
     var body: some View {
         let address = ServerSettings.address
-        ScrollingPage {
+        Form {
             if case .failed(let problem) = model.server { ProblemText(text: problem) }
-            part("Server address") {
+            part("Server Address") {
                 Copyable(text: address, label: "address")
                 Text(
                     ServerSettings.current.isOpenToNetwork
@@ -25,28 +25,28 @@ struct MCPPage: View {
                 ).note()
             }
             part("Connect") {
-                Tabs("Which harness", $harness, Harness.allCases.map { ($0, $0.name) })
-                VStack(alignment: .leading, spacing: 16) {
+                Choices("Harness", $harness, Harness.allCases.map { ($0, $0.name) }).pickerStyle(.segmented).labelsHidden()
+                Group {
                     ForEach(Array(harness.steps(address, commands: commands.map(\.name)).enumerated()), id: \.offset) { n, step in
                         numbered(n + 1, step.text, code: step.code, label: step.label)
                     }
                 }
                 .id(harness)
                 if let note = harness.note { Banner(note) }
-                if let guide = harness.guide { OutsideButton("Official guide", guide).buttonStyle(.small) }
+                if let guide = harness.guide { OutsideButton("Official Guide", guide) }
             }
-            part("Set up") {
+            part("Set Up") {
                 Text(
                     missing.value?.isEmpty == true
                         ? "You’ve done this. Paste it into your agent again to change your experience, form answers or the jobs you want."
                         : "Do this once you’re connected. Have your resumes ready, all of them. Paste this into your agent, and it asks about your experience, your answers for application forms, and the jobs you want."
-                ).sentence()
+                )
                 Copyable(text: setUpPrompt, label: "set-up prompt")
             }
-            part("Run a step") {
+            part("Run a Step") {
                 Text(
                     "Paste one of these into any harness you connected, or use it as the prompt of a scheduled task. The instructions come from this server."
-                ).sentence()
+                )
                 if let problem = reading.problem { ProblemText(text: problem) }
                 ForEach(Array(commands.filter { $0.name != "set-up" }.enumerated()), id: \.element.id) { n, command in
                     numbered(
@@ -58,20 +58,21 @@ struct MCPPage: View {
                     "Run them in this order. A step with nothing to do just ends. Schedule them on a computer in your network that stays awake, because cloud agents can’t reach this server. Run each one by hand first and allow the tools it asks for, or later runs will stall."
                 ).note()
             }
-            part("Try it") {
+            part("Try It") {
                 Copyable(text: "Use cv-scout to show my job search stats and the three best jobs to apply to.", label: "prompt")
             }
-            part("What agents can do here") {
-                Text("Agents can only send applications you approved under Applications, “To send”.").note()
+            part("What Agents Can Do Here") {
+                Text("Agents can only send applications you approved under Applications, “To Send”.").note()
                 ForEach(tools) { tool in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(tool.name).font(.mono(13, weight: .semibold))
+                        Text(tool.name).font(.body.monospaced())
                         Text(tool.text).note()
                     }
                     .textSelection(.enabled)
                 }
             }
         }
+        .formStyle(.grouped)
         .task {
             if let found = await reading.run({ [store] in (try store.instructions(), try AgentServer.tools(DataFolder.catalog)) }) { (commands, tools) = found }
         }
@@ -79,27 +80,18 @@ struct MCPPage: View {
     }
 
     private func part(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Heading(title)
-            content()
-        }
-        .panel()
+        Section(title) { content() }
     }
 
     private func numbered(_ n: Int, _ text: String, code: String?, label: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text("\(n).").font(.mono()).foregroundStyle(Color.brandInk)
-            VStack(alignment: .leading, spacing: 10) {
-                Text(text).sentence()
+            Text("\(n).").foregroundStyle(.secondary).monospacedDigit()
+            VStack(alignment: .leading, spacing: 8) {
+                Text(text).fixedSize(horizontal: false, vertical: true)
                 if let code { Copyable(text: code, label: label) }
             }
         }
     }
-}
-
-extension View {
-    /// Text to be read as a sentence.
-    fileprivate func sentence() -> some View { font(.mono()).lineSpacing(4).fixedSize(horizontal: false, vertical: true) }
 }
 
 /// The programs that agents run in, and how each one is connected.

@@ -10,17 +10,16 @@ struct AboutMePage: View {
     @State private var profile = Live<Profile>()
 
     var body: some View {
-        HStack(spacing: 0) {
+        HSplitView {
             Group {
                 if let problem = profile.problem {
-                    ProblemText(text: problem).padding(24)
+                    ProblemText(text: problem).padding(20)
                 } else if let profile = profile.value {
                     Preferences(store: store, saved: profile)
                 }
             }
-            .frame(minWidth: 320, idealWidth: 420, maxWidth: 500, maxHeight: .infinity)
-            Rectangle().fill(Color.hairline).frame(width: 1)
-            Documents(store: store).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 340, idealWidth: 420, maxWidth: 560, maxHeight: .infinity)
+            Documents(store: store).frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
         }
         .task { await profile.follow(store) { db in try store.profile(db) } }
     }
@@ -42,102 +41,93 @@ private struct Preferences: View {
 
     var body: some View {
         let isChanged = form != ProfileForm(saved)
-        VStack(spacing: 0) {
-            ScrollView { VStack(spacing: 0) { parts } }
-            Rectangle().fill(Color.hairline).frame(height: 1)
-            VStack(alignment: .leading, spacing: 12) {
-                if let problem = work.problem { ProblemText(text: problem) }
-                HStack {
-                    Text(isChanged ? "Not saved yet" : isDone ? "Saved" : "").note()
-                    Spacer()
-                    Button("Save") { save() }.buttonStyle(.scoutPrimary).keyboardShortcut("s").disabled(!isChanged || work.isBusy)
-                }
-            }
-            .padding(.horizontal, 24).padding(.vertical, 16)
+        Form {
+            if let problem = work.problem { ProblemText(text: problem) }
+            parts
         }
+        .formStyle(.grouped)
+        .navigationSubtitle(isChanged ? "Edited" : isDone ? "Saved" : "")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Save") { save() }.disabled(!isChanged || work.isBusy).help("Save what you’re looking for (⌘S)")
+            }
+        }
+        .focusedSceneValue(\.pageCommands, [PageCommand(name: "Save", key: "s", isEnabled: isChanged && !work.isBusy) { save() }])
         // An agent or an import can change it too. What the user is typing stays.
         .onChange(of: saved) { old, new in if form == ProfileForm(old) { form = ProfileForm(new) } }
     }
 
     @ViewBuilder private var parts: some View {
-        part("Job titles") {
+        part("Job Titles", "The finder keeps postings whose title has all the words of one of these. Leave it empty for software and AI engineering jobs.") {
             box("One per line", $form.jobTitles)
-            Text("The finder keeps postings whose title has all the words of one of these. Leave it empty for software and AI engineering jobs.").note()
         }
-        part("Companies") {
-            Toggle("Add companies that have a matching job", isOn: $form.findCompanies)
-            Text(
-                form.findCompanies
-                    ? "The finder looks through thousands of company job boards and adds those that fit to your sources."
-                    : "Only the sites on your Sources page are read."
-            ).note()
-            box("Industries you like most, one per line", $form.industries)
-            Text("Their jobs come earlier. Set a site’s industry on the Sources page.").note()
-        }
-        part("Pay") {
-            HStack(spacing: 16) {
-                ScoutField("Lowest per year, $", text: $form.payMin)
-                ScoutField("Highest per year, $", text: $form.payMax)
+        part("Companies", "Jobs in these industries come earlier. Set a site’s industry on the Sources page.") {
+            Toggle(isOn: $form.findCompanies) {
+                Text("Add companies that have a matching job")
+                Text(
+                    form.findCompanies
+                        ? "The finder looks through thousands of company job boards and adds those that fit to your sources."
+                        : "Only the sites on your Sources page are read.")
             }
-            Text("Jobs that pay less than the lowest are rejected.").note()
-            ScoutField("Desired salary on forms, $", text: $form.desiredSalary)
-            Text("Used when a posting gives no range. Otherwise the answer is the middle of the range.").note()
+            box("Industries you like most, one per line", $form.industries)
         }
-        part("Where") {
-            HStack(spacing: 24) { ForEach(Workplace.allCases, id: \.self) { Toggle($0.name, isOn: isWanted($0)) } }
+        part("Pay", "Jobs that pay less than the lowest are rejected. The desired salary is for forms when a posting gives no range. Otherwise the answer is the middle of the range.") {
+            TextField("Lowest per year, $", text: $form.payMin)
+            TextField("Highest per year, $", text: $form.payMax)
+            TextField("Desired salary, $", text: $form.desiredSalary)
+        }
+        part(
+            "Where",
+            form.anywhereInUs
+                ? "Preferred places come first in the queue. The rest of the US still counts."
+                : "On-site and hybrid jobs outside your preferred places are rejected."
+        ) {
+            ForEach(Workplace.allCases, id: \.self) { Toggle($0.name, isOn: isWanted($0)) }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Preferred places").microLabel()
+                Text("Preferred places")
                 if !form.places.isEmpty { FlowRow { ForEach(form.places, id: \.self, content: place) } }
                 HStack(spacing: 8) {
-                    TextField("Add a place", text: $form.newPlace, prompt: Text("City, state")).textFieldStyle(.plain).labelsHidden().fieldFrame()
-                        .onSubmit { form.addPlace() }
-                    Button("Add") { form.addPlace() }.buttonStyle(.scout).disabled(form.newPlace.isEmpty)
+                    TextField("Add a place", text: $form.newPlace, prompt: Text("City, state")).textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading).labelsHidden().onSubmit { form.addPlace() }
+                    Button("Add") { form.addPlace() }.disabled(form.newPlace.isEmpty)
                 }
             }
             Toggle("Rank remote jobs as preferred", isOn: $form.preferRemote)
             Toggle("Accept jobs anywhere in the US", isOn: $form.anywhereInUs)
-            Text(
-                form.anywhereInUs
-                    ? "Preferred places come first in the queue. The rest of the US still counts."
-                    : "On-site and hybrid jobs outside your preferred places are rejected."
-            ).note()
         }
-        part("Years of experience asked for") {
-            HStack(spacing: 16) {
-                ScoutField("From", text: $form.yearsMin)
-                ScoutField("To", text: $form.yearsMax)
-            }
+        part("Years of Experience Asked For") {
+            TextField("From", text: $form.yearsMin)
+            TextField("To", text: $form.yearsMax)
         }
-        part("Anything else") {
+        part("Anything Else", "Agents read this when they review jobs. For example: no crypto companies.") {
             TextBox(label: "Notes for the agents", text: $form.notes, lines: 4...12)
-            Text("Agents read this when they review jobs. For example: no crypto companies.").note()
         }
     }
 
-    private func part(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Heading(title)
+    private func part(_ title: String, _ note: String? = nil, @ViewBuilder _ content: () -> some View) -> some View {
+        Section {
             content()
+        } header: {
+            Text(title)
+        } footer: {
+            if let note { Text(note).note().frame(maxWidth: .infinity, alignment: .leading) }
         }
-        .toggleStyle(.checkbox).font(.mono())
-        .padding(24).frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.hairline).frame(height: 1) }
     }
 
     private func box(_ label: String, _ text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).microLabel()
+            Text(label)
             TextBox(label: label, text: text, lines: 3...12)
         }
     }
 
     private func place(_ name: String) -> some View {
-        HStack(spacing: 6) {
-            Text(name).font(.mono(12))
-            Button { form.removePlace(name) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).contentShape(Rectangle()) }
-                .buttonStyle(.plain).accessibilityLabel("Remove \(name)")
+        HStack(spacing: 4) {
+            Text(name)
+            Button { form.removePlace(name) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                .buttonStyle(.plain).help("Remove \(name)").accessibilityLabel("Remove \(name)")
         }
-        .padding(.horizontal, 10).frame(height: 27).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.borderSoft))
+        .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 4).background(.quaternary, in: Capsule())
     }
 
     private func isWanted(_ workplace: Workplace) -> Binding<Bool> {
@@ -164,35 +154,33 @@ private struct Documents: View {
     let store: Store
     @State private var document = PersonalDocument.experience
     @State private var live = Live<Written>()
-    @State private var width: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            let head = width < 620 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-            head {
-                Tabs("Which document", $document, PersonalDocument.allCases.map { ($0, name($0)) })
-                if width >= 620 { Spacer(minLength: 0) }
+            HStack {
+                Choices("Which Document", $document, PersonalDocument.allCases.map { ($0, name($0)) })
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Spacer(minLength: 8)
                 ProfileTransfer(store: store)
             }
-            .padding(.horizontal, 24).padding(.vertical, 12)
-            Rectangle().fill(Color.hairline).frame(height: 1)
-            if let problem = live.problem { ProblemText(text: problem).padding(24) }
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            Divider()
+            if let problem = live.problem { ProblemText(text: problem).padding(20) }
             if let written = live.value {
                 if let blocks = written.blocks {
                     MarkdownView(blocks: blocks, note: "To change this, tell your agent. For example: “In cv-scout, \(example).”").id(document)
                 } else {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("This isn’t written yet. Your agent writes it with you: it asks for your resumes and a few answers. Paste this into it:")
-                            .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                            .fixedSize(horizontal: false, vertical: true)
                         Copyable(text: setUpPrompt, label: "set-up prompt")
                     }
-                    .padding(24).frame(maxWidth: 800, alignment: .leading)
+                    .padding(20).frame(maxWidth: 800, alignment: .leading)
                 }
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: document) {
             let live = Live<Written>()
             self.live = live
@@ -205,8 +193,8 @@ private struct Documents: View {
     private func name(_ document: PersonalDocument) -> String {
         switch document {
         case .experience: "Experience"
-        case .applicationAnswers: "Form answers"
-        case .relevantJobs: "Relevant jobs"
+        case .applicationAnswers: "Form Answers"
+        case .relevantJobs: "Relevant Jobs"
         }
     }
 
@@ -230,8 +218,8 @@ private struct MarkdownView: View {
                 Text(note).note()
                 ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in view(block) }
             }
-            .lineSpacing(5).textSelection(.enabled).tint(.brandInk)
-            .padding(24).frame(maxWidth: 1000, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+            .lineSpacing(3).textSelection(.enabled)
+            .padding(20).frame(maxWidth: 1000, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -239,31 +227,31 @@ private struct MarkdownView: View {
         switch block {
         case .heading(let level, let text):
             if level < 3 {
-                Heading(String(rich(text).characters), size: level == 1 ? 24 : 20).padding(.top, level == 1 ? 8 : 24)
+                Text(rich(text)).font(level == 1 ? .title.bold() : .title2.bold()).padding(.top, level == 1 ? 4 : 16).accessibilityAddTraits(.isHeader)
             } else {
-                Text(rich(text)).font(.mono(14, weight: .bold)).padding(.top, 12).accessibilityAddTraits(.isHeader)
+                Text(rich(text)).font(.title3.weight(.semibold)).padding(.top, 8).accessibilityAddTraits(.isHeader)
             }
         case .paragraph(let text): Text(rich(text))
         case .item(let marker, let depth, let text):
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(marker).foregroundStyle(Color.brandInk)
+                Text(marker).foregroundStyle(.secondary)
                 Text(rich(text))
             }
             .padding(.leading, CGFloat(depth) * 24)
         case .quote(let text):
-            Text(rich(text)).foregroundStyle(Color.muted).padding(.leading, 14)
-                .overlay(alignment: .leading) { Rectangle().fill(Color.brand).frame(width: 2) }
+            Text(rich(text)).foregroundStyle(.secondary).padding(.leading, 14)
+                .overlay(alignment: .leading) { Capsule().fill(.quaternary).frame(width: 3) }
         case .table(let header, let rows):
             Grid(alignment: .topLeading, horizontalSpacing: 24, verticalSpacing: 8) {
-                GridRow { ForEach(header.indices, id: \.self) { Text(rich(header[$0])).foregroundStyle(Color.mutedSoft) } }
+                GridRow { ForEach(header.indices, id: \.self) { Text(rich(header[$0])).foregroundStyle(.secondary) } }
                 ForEach(rows.indices, id: \.self) { row in
-                    Rectangle().fill(Color.hairline).frame(height: 1).gridCellUnsizedAxes(.horizontal)
+                    Divider().gridCellUnsizedAxes(.horizontal)
                     GridRow { ForEach(rows[row].indices, id: \.self) { Text(rich(rows[row][$0])) } }
                 }
             }
         case .code(let text):
-            Text(text).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color.rowHover, in: RoundedRectangle(cornerRadius: 6))
-        case .line: Rectangle().fill(Color.hairline).frame(height: 1)
+            Text(text).font(.callout.monospaced()).padding(10).frame(maxWidth: .infinity, alignment: .leading).inset()
+        case .line: Divider()
         }
     }
 
@@ -294,31 +282,38 @@ private struct ProfileTransfer: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(work.problem ?? done).font(.mono(12)).foregroundStyle(work.problem == nil ? Color.muted : .danger).lineLimit(2)
-            Button("Import") { pick() }
-            Button("Export") { export() }.help("Save your experience, form answers and job preferences as one file")
+            Text(work.problem ?? done).font(.callout).foregroundStyle(work.problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red)).lineLimit(2)
+            Menu {
+                Button("Import Profile…") { pick() }
+                Button("Export Profile…") { export() }
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .menuIndicator(.hidden).fixedSize().help("Import or export your experience, form answers and job preferences as one file").accessibilityLabel("More")
         }
-        .buttonStyle(.small).disabled(work.isBusy)
+        .disabled(work.isBusy)
         .sheet(item: $picked) { confirmation($0.file) }
     }
 
     private func confirmation(_ file: ProfileFile) -> some View {
-        Question("Import profile") {
-            Text((file.exportedAt.map { "Exported on \(day($0)). " } ?? "") + "Choose what to take from it.")
-            ForEach(file.parts, id: \.self) { part in
-                VStack(alignment: .leading, spacing: 6) {
-                    Toggle(name(part), isOn: isWanted(part)).toggleStyle(.checkbox)
-                    Text(effect(part)).note()
+        Dialog("Import Profile", problem: work.problem) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text((file.exportedAt.map { "Exported on \(day($0)). " } ?? "") + "Choose what to take from it.")
+                ForEach(file.parts, id: \.self) { part in
+                    Toggle(isOn: isWanted(part)) {
+                        Text(name(part))
+                        Text(effect(part))
+                    }
+                    .toggleStyle(.checkbox)
                 }
+                Text("Your agent can bring back an earlier version of a document, but not the old settings. Export first if you may want them again.").note()
             }
-            Text("Your agent can bring back an earlier version of a document, but not the old settings. Export first if you may want them again.").note()
-            if let problem = work.problem { ProblemText(text: problem) }
-            HStack(spacing: 8) {
-                Button("Import") { load(file) }.buttonStyle(.scoutPrimary).disabled(parts.isEmpty)
-                Button("Cancel") { picked = nil }.buttonStyle(.scout).keyboardShortcut(.cancelAction)
-            }
-            .disabled(work.isBusy)
+        } buttons: {
+            Spacer()
+            Button("Cancel") { picked = nil }.keyboardShortcut(.cancelAction)
+            Button("Import") { load(file) }.keyboardShortcut(.defaultAction).disabled(parts.isEmpty)
         }
+        .disabled(work.isBusy)
     }
 
     private func isWanted(_ part: ProfileFile.Part) -> Binding<Bool> {

@@ -33,18 +33,13 @@ struct StatsPage: View {
             Tile("Offers", stats.outcomes[.offer] ?? 0)
         }
         .fixedSize(horizontal: false, vertical: true)
-        HStack(alignment: .top, spacing: 24) {
+        HStack(alignment: .top, spacing: 16) {
             Reached(stats: stats)
             FurthestRuns(applications: furthest)
         }
         .fixedSize(horizontal: false, vertical: true)
-        VStack(alignment: .leading, spacing: 20) {
-            Heading("Applications per day")
-            ActivityGrid(days: stats.perDay, today: stats.today)
-        }
-        .panel()
-        VStack(alignment: .leading, spacing: 20) {
-            Heading("Job finder")
+        Card("Applications per Day") { ActivityGrid(days: stats.perDay, today: stats.today) }
+        Card("Job Finder") {
             Facts([
                 ("Ready to apply to", stats.jobs.toApply.formatted()), ("Waiting for review", stats.jobs.toReview.formatted()),
                 ("Matches found in 7 days", stats.jobs.foundThisWeek.formatted()), ("Postings read in total", stats.jobs.read.formatted()),
@@ -52,7 +47,6 @@ struct StatsPage: View {
                 ("Sources with a problem", stats.sources.failing.formatted()),
             ])
         }
-        .panel()
     }
 
     private func share(_ n: Int, of total: Int) -> String? {
@@ -68,14 +62,14 @@ private struct Tile: View {
     init(_ label: String, _ value: Int, _ note: String? = nil) { (self.label, self.value, self.note) = (label, value, note) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(label).microLabel().lineLimit(1).minimumScaleFactor(0.7)
-            Text(value.formatted()).font(.dots(44)).foregroundStyle(Color.brand)
-            if let note { Text(note).note() }
-            Spacer(minLength: 0)
+        GroupBox {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label).font(.headline).foregroundStyle(.secondary).lineLimit(1)
+                Text(value.formatted()).font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
+                if let note { Text(note).note() }
+            }
+            .padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .panel()
         .accessibilityElement(children: .combine)
     }
 }
@@ -89,9 +83,9 @@ struct Facts: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 16) {
             ForEach(facts, id: \.name) { fact in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(fact.name).font(.mono(12)).foregroundStyle(Color.muted)
-                    Text(fact.value).font(.mono(18))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(fact.name).note()
+                    Text(fact.value).font(.title3).monospacedDigit()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -104,30 +98,26 @@ private struct Reached: View {
     let stats: Stats
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Heading("How far they got")
+        Card("How Far They Got") {
             VStack(spacing: 9) {
                 ForEach(Stage.allCases, id: \.self) { stage in
                     let count = stats.reached[stage] ?? 0
                     HStack(spacing: 12) {
-                        Text(stage.name).font(.mono(12)).frame(width: 110, alignment: .leading)
+                        Text(stage.name).frame(width: 90, alignment: .leading)
                         GeometryReader { lane in
-                            UnevenRoundedRectangle(bottomTrailingRadius: 4, topTrailingRadius: 4).fill(Color.brand)
+                            UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3).fill(.tint)
                                 .frame(width: stats.applications == 0 ? 0 : lane.size.width * Double(count) / Double(stats.applications))
                         }
                         .frame(height: 12)
-                        .overlay(alignment: .leading) { Rectangle().fill(Color.borderSoft).frame(width: 1) }
-                        Text(count.formatted()).frame(minWidth: 30, alignment: .trailing)
+                        .overlay(alignment: .leading) { Rectangle().fill(.separator).frame(width: 1) }
+                        Text(count.formatted()).monospacedDigit().frame(minWidth: 30, alignment: .trailing)
                     }
                     .help("\(count) of \(stats.applications) got to \(stage.name.lowercased()) or further")
                     .accessibilityElement(children: .combine)
                 }
             }
             Text("Each bar counts the applications that got at least that far.").note()
-            Spacer(minLength: 0)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .panel()
     }
 }
 
@@ -135,31 +125,27 @@ private struct FurthestRuns: View {
     let applications: [Application]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Heading("Furthest runs")
+        Card("Furthest Runs") {
             if applications.isEmpty { Text("The applications that get past the first step show up here.").note() }
             VStack(spacing: 14) {
                 ForEach(applications) { application in
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 12) {
-                            Text(application.company).fontWeight(.bold)
-                            Text(application.title).font(.mono(12)).foregroundStyle(Color.muted)
+                            Text(application.company).fontWeight(.semibold)
+                            Text(application.title).foregroundStyle(.secondary)
                             Spacer(minLength: 0)
                             StageTrack(stage: application.stage, outcome: application.outcome)
                         }
                         .lineLimit(1)
-                        Text("\(application.stage.name) · \(application.outcome.name)").microLabel()
+                        Text("\(application.stage.name) · \(application.outcome.name)").font(.callout).foregroundStyle(.secondary)
                     }
                 }
             }
-            Spacer(minLength: 0)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .panel()
     }
 }
 
-/// One cell per stage, filled up to the furthest one. Orange while it's alive or won, gray once it's over.
+/// One segment per stage, filled up to the furthest one. In color while it's alive or won, gray once it's over.
 struct StageTrack: View {
     let stage: Stage
     let outcome: Outcome
@@ -167,8 +153,11 @@ struct StageTrack: View {
     var body: some View {
         HStack(spacing: 3) {
             ForEach(Stage.allCases, id: \.self) { cell in
-                Octagon().fill(cell.step > stage.step ? Color.cellEmpty : outcome.isActive || outcome == .offer ? .brand : .cellOver)
-                    .frame(width: 14, height: 14)
+                let isReached = cell.step <= stage.step
+                let isAlive = outcome.isActive || outcome == .offer
+                Capsule()
+                    .fill(!isReached ? AnyShapeStyle(.quaternary) : isAlive ? AnyShapeStyle(RowColor(.accentColor)) : AnyShapeStyle(.secondary))
+                    .frame(width: 12, height: 6)
             }
         }
         .fixedSize()
@@ -238,7 +227,7 @@ private struct ActivityGrid: View {
                 Text("More")
             }
         }
-        .font(.mono(10)).foregroundStyle(Color.muted)
+        .font(.caption).foregroundStyle(.secondary)
         .accessibilityElement()
         .accessibilityLabel("Applications per day over the past year")
     }
@@ -246,7 +235,7 @@ private struct ActivityGrid: View {
     private func level(_ count: Int) -> Int { count == 0 ? 0 : Int((Double(count) / Double(most) * 4).rounded(.up)) }
 
     private func cell(_ level: Int) -> some View {
-        RoundedRectangle(cornerRadius: 2).fill(level == 0 ? Color(light: 0xE6E6E6, dark: 0x2A2A2A) : .brand.opacity([0, 0.35, 0.57, 0.8, 1][level]))
+        RoundedRectangle(cornerRadius: 2).fill(level == 0 ? AnyShapeStyle(.quaternary.opacity(0.6)) : AnyShapeStyle(.tint.opacity([0, 0.35, 0.57, 0.8, 1][level])))
             .aspectRatio(1, contentMode: .fit)
     }
 }

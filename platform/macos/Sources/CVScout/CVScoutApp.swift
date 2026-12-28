@@ -9,10 +9,12 @@ struct CVScoutApp: App {
         Window("CV Scout", id: "main") {
             MainWindow().environment(delegate.model)
         }
-        .windowStyle(.hiddenTitleBar)
-        .windowBackgroundDragBehavior(.enabled)
+        .windowToolbarStyle(.unified)
         .defaultSize(width: 1440, height: 900)
         .commands { MenuCommands(model: delegate.model) }
+        Settings {
+            SettingsWindow().environment(delegate.model)
+        }
     }
 }
 
@@ -22,7 +24,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         settleName()
-        Fonts.register()
         model.open()
     }
 
@@ -48,18 +49,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct MenuCommands: Commands {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @FocusedValue(\.pageCommands) private var pageCommands
 
     var body: some Commands {
-        // There is only one window, so nothing can be new.
-        CommandGroup(replacing: .newItem) {}
+        // There is only one window, so nothing can be new but what the page can add.
+        CommandGroup(replacing: .newItem) {
+            ForEach(pageCommands ?? []) { command in
+                Button(command.name, action: command.run).disabled(!command.isEnabled)
+                    .keyboardShortcut(command.key.map { KeyboardShortcut($0) })
+            }
+        }
         CommandGroup(after: .appInfo) {
             Button("Check for Updates…") { Task { await model.updates.lookNow() } }.disabled(model.updates.isInstalling)
         }
-        CommandGroup(replacing: .appSettings) {
-            Button("Settings…") { show(.settings) }.keyboardShortcut(",")
-        }
         CommandGroup(replacing: .sidebar) {
-            Button(model.isSidebarShown ? "Hide Sidebar" : "Show Sidebar") { model.isSidebarShown.toggle() }
+            Button(model.isSidebarShown ? "Hide Sidebar" : "Show Sidebar") { withAnimation { model.isSidebarShown.toggle() } }
                 .keyboardShortcut("s", modifiers: [.command, .control])
         }
         CommandMenu("Go") {

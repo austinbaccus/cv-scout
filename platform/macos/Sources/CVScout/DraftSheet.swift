@@ -17,31 +17,31 @@ struct DraftSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 14) {
-                Heading(draft.company)
-                Text(draft.title)
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(draft.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text(draft.company).font(.title3).foregroundStyle(.secondary)
+                }
                 HStack(spacing: 16) {
                     if let progress = draft.progress { ProgressLabel(progress: progress) }
                     JobFactsLine([draft.place, draft.pay])
                 }
                 HStack(spacing: 8) {
-                    if let file = draft.resume { ResumeButton(store: store, name: "Open resume", file: file) }
-                    OutsideButton("Open form", draft.formUrl)
-                    OutsideButton("View posting", draft.url)
+                    if let file = draft.resume { ResumeButton(store: store, name: "Open Resume", file: file) }
+                    OutsideButton("Open Form", draft.formUrl)
+                    OutsideButton("View Posting", draft.url)
                 }
-                .buttonStyle(.small)
             }
-            .padding(24)
-            Rectangle().fill(Color.hairline).frame(height: 1)
-            ScrollView { content.padding(24).frame(maxWidth: .infinity, alignment: .leading) }
-            Rectangle().fill(Color.hairline).frame(height: 1)
+            .padding(20)
+            Divider()
+            ScrollView { content.padding(20).frame(maxWidth: .infinity, alignment: .leading) }
+            Divider()
             VStack(alignment: .leading, spacing: 12) {
                 if let problem = work.problem { ProblemText(text: problem) }
                 buttons
             }
             .padding(16)
         }
-        .font(.mono()).foregroundStyle(Color.ink).background(Color.page)
         .frame(width: 720).frame(minHeight: 420, idealHeight: 680, maxHeight: 820)
     }
 
@@ -51,17 +51,20 @@ struct DraftSheet: View {
                 Banner("An agent may have sent this, but saw no confirmation. Look for a confirmation email first, then say what happened.")
             }
             if let blocker = draft.blocker {
-                Banner("\(blocker) You have to send this one yourself: open the form, copy the answers below, and press “I applied”.")
+                Banner("\(blocker) You have to send this one yourself: open the form, copy the answers below, and click “I Applied”.")
             }
             if let note = draft.note, note != draft.blocker { Text(note).note() }
             if draft.isEditable { ForEach(draft.missing, id: \.question, content: question) }
             ForEach(draft.answers, id: \.question) { item in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(item.question + (item.source == .written ? " · Written by the agent" : "")).note()
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(item.question).fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
+                        if item.source == .written { Text("Written by the agent").note() }
+                    }
                     if isEditing, draft.isEditable {
                         TextBox(label: item.question, text: answer(item.question, item.answer))
                     } else {
-                        Copyable(text: item.answer, label: "the answer to \(item.question)")
+                        Copyable(text: item.answer, label: "the answer to \(item.question)", isCode: false)
                     }
                 }
             }
@@ -70,11 +73,11 @@ struct DraftSheet: View {
 
     private func question(_ item: MissingAnswer) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(item.question + (item.required ? "" : " (optional)")).fixedSize(horizontal: false, vertical: true)
+            Text(item.question + (item.required ? "" : " (optional)")).fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
             if item.options.isEmpty {
                 TextBox(label: item.question, text: answer(item.question))
             } else {
-                ScoutPicker(item.question, answer(item.question), [("", "Choose")] + item.options.unique.map { ($0, $0) })
+                Choices(item.question, answer(item.question), [("", "Choose")] + item.options.unique.map { ($0, $0) }).labelsHidden().fixedSize()
             }
             if let why = item.why { Text(why).note() }
         }
@@ -84,37 +87,43 @@ struct DraftSheet: View {
         Binding { answers[question] ?? current } set: { answers[question] = $0 }
     }
 
+    /// What else can be done is on the left, and the next step is the last one on the right.
     private var buttons: some View {
-        FlowRow {
-            Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
-            if draft.isEditable, isEditing || !draft.missing.isEmpty {
-                Button("Save answers") { save() }.buttonStyle(.scoutPrimary)
-            }
+        HStack(spacing: 8) {
             if draft.isEditable {
+                Button("Not Interested") { act { _ = try $0.judge($1.jobId, accept: false, by: .user) } }
+                Button("Prepare Again") { act { try $0.discardDraft(job: $1.jobId) } }.help("An agent reads the form and fills it in from scratch")
                 if isEditing {
-                    Button("Cancel") { (isEditing, answers) = (false, [:]) }
+                    Button("Discard Edits") { (isEditing, answers) = (false, [:]) }
                 } else if !draft.answers.isEmpty {
-                    Button("Edit answers") { isEditing = true }
+                    Button("Edit Answers") { isEditing = true }
                 }
-                Button("Prepare again") { act { try $0.discardDraft(job: $1.jobId) } }.help("An agent reads the form and fills it in from scratch")
-                Button("Not interested") { act { _ = try $0.judge($1.jobId, accept: false, by: .user) } }
             }
+            Spacer()
+            Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+            let hasAnswersToSave = draft.isEditable && (isEditing || !draft.missing.isEmpty)
             switch draft.progress {
             case .needsYou:
-                Button("I applied") { act { _ = try $0.addApplication(job: $1.jobId) } }
-                    .buttonStyle(ScoutButtonStyle(kind: draft.blocker == nil ? .secondary : .primary))
+                let isNext = draft.blocker != nil || !hasAnswersToSave
+                if isNext, hasAnswersToSave { Button("Save Answers") { save() } }
+                let applied = Button("I Applied") { act { _ = try $0.addApplication(job: $1.jobId) } }
+                if isNext { applied.buttonStyle(.borderedProminent) } else { applied }
+                if !isNext { saveButton }
             case .toApprove where !isEditing:
-                Button("Approve") { act { try $0.approve([.init($1)]) } }.buttonStyle(.scoutPrimary)
+                Button("Approve") { act { try $0.approve([.init($1)]) } }.buttonStyle(.borderedProminent)
             case .approved:
-                Button("Don't send it yet") { act(stays: true) { _ = try $0.takeBackApproval(job: $1.jobId) } }
+                Button("Don’t Send Yet") { act(stays: true) { _ = try $0.takeBackApproval(job: $1.jobId) } }
+                if hasAnswersToSave { saveButton }
             case .checkSent:
-                Button("It wasn't sent") { act(stays: true) { try $0.settleSubmission(job: $1.jobId, sent: false) } }
-                Button("It was sent") { act { try $0.settleSubmission(job: $1.jobId, sent: true) } }.buttonStyle(.scoutPrimary)
-            default: EmptyView()
+                Button("It Wasn’t Sent") { act(stays: true) { try $0.settleSubmission(job: $1.jobId, sent: false) } }
+                Button("It Was Sent") { act { try $0.settleSubmission(job: $1.jobId, sent: true) } }.buttonStyle(.borderedProminent)
+            default: if hasAnswersToSave { saveButton }
             }
         }
-        .buttonStyle(.scout).disabled(work.isBusy)
+        .disabled(work.isBusy)
     }
+
+    private var saveButton: some View { Button("Save Answers") { save() }.buttonStyle(.borderedProminent) }
 
     private func save() {
         // Questions that were left empty are handed in too: optional ones are then skipped.
