@@ -122,21 +122,21 @@ public sealed class JobTests : IDisposable
     }
 
     [Fact]
-    public void OnlyTwoJobsPerCompanyAreInPlay()
+    public void OnlyFiveJobsPerCompanyAreInPlay()
     {
-        Store.SavePostings([.. Enumerable.Range(1, 5).Select(n => Posting(n, company: n == 1 ? "ACME" : "Acme", score: n)), Posting(9, company: "Zeta", score: 0)]);
-        Assert.Equal([5, 4, 9], app.Queue());
+        Store.SavePostings([.. Enumerable.Range(1, 8).Select(n => Posting(n, company: n == 1 ? "ACME" : "Acme", score: n)), Posting(9, company: "Zeta", score: 0)]);
+        Assert.Equal([8, 7, 6, 5, 4, 9], app.Queue());
         Assert.Equal([3, 2, 1], app.Queue(JobList.Held));
-        Assert.Equal(new JobStats(ToApply: 0, ToReview: 3, Held: 3, FoundThisWeek: 6, Read: 6), Store.Stats().Jobs);
+        Assert.Equal(new JobStats(ToApply: 0, ToReview: 6, Held: 3, FoundThisWeek: 9, Read: 9), Store.Stats().Jobs);
         // A rejected job makes room, and an accepted one keeps its place, also after applying.
-        Store.Judge(app.Id(5), false, Decider.Agent, "No");
-        Assert.Equal([4, 3, 9], app.Queue());
-        Store.Judge(app.Id(4), true, Decider.Agent, "Yes", 1);
-        Assert.Equal([3, 9], app.Queue());
-        var application = Store.AddApplication(app.Id(4));
-        Assert.Equal([3, 9], app.Queue());
+        Store.Judge(app.Id(8), false, Decider.Agent, "No");
+        Assert.Equal([7, 6, 5, 4, 3, 9], app.Queue());
+        Store.Judge(app.Id(7), true, Decider.Agent, "Yes", 1);
+        Assert.Equal([6, 5, 4, 3, 9], app.Queue());
+        var application = Store.AddApplication(app.Id(7));
+        Assert.Equal([6, 5, 4, 3, 9], app.Queue());
         Store.ChangeApplication(application.Id, appliedAt: Date("2026-01-01"));
-        Assert.Equal([3, 2, 9], app.Queue());
+        Assert.Equal([6, 5, 4, 3, 2, 9], app.Queue());
     }
 
     [Fact]

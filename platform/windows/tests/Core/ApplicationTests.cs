@@ -172,13 +172,13 @@ public sealed class ApplicationTests : IDisposable
     [Fact]
     public void ResumesAreMadeForTheBestFitFirst()
     {
-        Store.SavePostings([.. Enumerable.Range(1, 8).Select(n => Posting(n, company: $"Company {n}")), .. Enumerable.Range(11, 4).Select(n => Posting(n, company: "Big"))]);
+        Store.SavePostings([.. Enumerable.Range(1, 8).Select(n => Posting(n, company: $"Company {n}")), .. Enumerable.Range(11, 6).Select(n => Posting(n, company: "Big"))]);
         foreach (var (n, fit) in new[] { (1, 3), (2, 5), (3, 2), (4, 4), (5, 1), (6, 5), (7, 4) }) Store.Rate(app.Id(n), fit, Decider.Agent);
         Store.Judge(app.Id(5), true, Decider.User);
         Store.Judge(app.Id(2), true, Decider.Agent, rank: 4);
         Store.Judge(app.Id(6), false, Decider.User);
-        // The user's pick comes first, bad fits stay out, and of a company's unrated jobs only two are in play.
-        Assert.Equal(new[] { 5, 2, 7, 4, 1, 14, 13, 8 }.Select(app.Id), app.Needing(AgentStep.Resume));
+        // The user's pick comes first, bad fits stay out, and of a company's unrated jobs only five are in play.
+        Assert.Equal(new[] { 5, 2, 7, 4, 1, 16, 15, 14, 13, 12, 8 }.Select(app.Id), app.Needing(AgentStep.Resume));
         Expect.Refused("turned down", () => Store.SaveResume(app.Id(6), "{}"));
         // What was started goes before everything, and a bad fit can have a resume when the user asks for one.
         app.MakeResume(app.Id(3), Verdict.Improve);

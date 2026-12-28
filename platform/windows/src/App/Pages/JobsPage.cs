@@ -226,7 +226,7 @@ internal sealed partial class StageJobs : Grid
     {
         (true, _) => "No job matches that search and filter.",
         (_, JobList.New) => "Nothing to review here.",
-        (_, JobList.Held) => "Nothing is held back here. “To review” shows two jobs per company, and any others are held until it’s their turn.",
+        (_, JobList.Held) => "Nothing is held back here. “To review” shows five jobs per company, and any others are held until it’s their turn.",
         (_, JobList.Accepted) => "None of the jobs here have been picked yet.",
         _ => stage.WhenEmpty,
     };
