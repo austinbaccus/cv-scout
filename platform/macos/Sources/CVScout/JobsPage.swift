@@ -53,13 +53,13 @@ private struct StageJobs: View {
 
     var body: some View {
         HSplitView {
-            list.frame(minWidth: 420, idealWidth: 900, maxWidth: .infinity, maxHeight: .infinity)
+            list.frame(minWidth: 420, idealWidth: 900, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             GeometryReader { side in
                 if let job = browser.current {
                     JobView(store: store, id: job.id, isNarrow: side.size.width < 480) { browser.leave(job.id) }.id(job.id)
                 }
             }
-            .frame(minWidth: 300, idealWidth: 520, maxWidth: 900, maxHeight: .infinity)
+            .frame(minWidth: 300, idealWidth: 520, maxWidth: 900, minHeight: 0, maxHeight: .infinity)
         }
         .search($browser.search)
         .toolbar {

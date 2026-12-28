@@ -24,6 +24,25 @@ has_windows() { [ "$(count_windows)" = "$1" ]; }
 is_running() { pgrep -f "/CV Scout( Preview)?.app/Contents/MacOS" >/dev/null; }
 is_stopped() { ! is_running; }
 go() { ask "click menu item \"$1\" of menu 1 of menu bar item \"Go\" of menu bar 1" >/dev/null; sleep 2; }
+# A page that is taller than the window must not push the sidebar out of it.
+check_sidebar() { # <when>
+  down="$(osascript <<END
+tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
+  set {windowX, windowY} to position
+  repeat with part in (get entire contents)
+    try
+      if value of attribute "AXIdentifier" of part is "page-jobs" then
+        set {partX, partY} to position of part
+        return (partY - windowY) as integer
+      end if
+    end try
+  end repeat
+end tell
+END
+)"
+  echo "$1: the sidebar starts at ${down:-nowhere}"
+  [ "${down:-0}" -ge 30 ] && [ "$down" -le 150 ] || { echo "The sidebar isn't where it should be"; exit 1; }
+}
 settings() { ask "click menu item \"Settings…\" of menu 1 of menu bar item 2 of menu bar 1" >/dev/null; sleep 2; }
 picture() { screencapture -x "dist/pictures/$1.png"; }
 
@@ -58,6 +77,10 @@ wait_until "The window didn't close again" has_windows 0
 go Stats
 wait_until "The menu didn't bring the window back" has_windows 1
 picture stats-empty
+for page in Applications Sources "About Me" MCP; do
+  go "$page"
+  check_sidebar "$page without data"
+done
 settings
 wait_until "The settings didn't open" has_windows 2
 picture settings-empty
@@ -96,7 +119,14 @@ ask "click menu item \"Show Sidebar\" of menu 1 of menu bar item \"View\" of men
 for page in Jobs Stats Applications Sources "About Me" MCP; do
   go "$page"
   picture "$(echo "$page" | tr 'A-Z ' 'a-z-')"
+  check_sidebar "$page"
 done
+ask "set size of window 1 to {960, 480}" >/dev/null
+for page in Jobs Stats Applications Sources "About Me" MCP; do
+  go "$page"
+  check_sidebar "$page in a small window"
+done
+picture mcp-small-window
 
 press() { # <x> <y> <clicks>, from the top left of the screen
   osascript -l JavaScript >/dev/null <<END

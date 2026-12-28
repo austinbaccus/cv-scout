@@ -18,8 +18,8 @@ struct AboutMePage: View {
                     Preferences(store: store, saved: profile)
                 }
             }
-            .frame(minWidth: 340, idealWidth: 420, maxWidth: 560, maxHeight: .infinity)
-            Documents(store: store).frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 340, idealWidth: 420, maxWidth: 560, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+            Documents(store: store).frame(minWidth: 360, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
         }
         .task { await profile.follow(store) { db in try store.profile(db) } }
     }

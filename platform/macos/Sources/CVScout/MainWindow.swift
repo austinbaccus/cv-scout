@@ -15,19 +15,20 @@ struct MainWindow: View {
         case .ready(let store):
             NavigationSplitView(columnVisibility: sidebar) {
                 List(selection: page) {
-                    ForEach(Page.allCases) { Label($0.name, systemImage: $0.icon).tag($0) }
+                    ForEach(Page.allCases) { Label($0.name, systemImage: $0.icon).tag($0).accessibilityIdentifier("page-\($0.rawValue)") }
                 }
                 .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 260)
             } detail: {
                 PageView(page: model.page, store: store)
-                    // A page that doesn't fit is cut off on the right, and doesn't push the sidebar out of the window.
-                    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .safeAreaInset(edge: .top, spacing: 0) {
                         VStack(spacing: 0) {
                             UpdateBanner(updates: model.updates)
                             SetUpBanner(store: store)
                         }
                     }
+                    // Without a least size of 0, the split view gets as tall as the page says that it needs, also when that's taller than
+                    // the window. Text that wraps says so for the narrowest it can be, and the top of the sidebar then leaves the window.
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
                     .navigationTitle(model.page.name)
             }
         }
