@@ -53,7 +53,7 @@ public sealed class DocumentTests : IDisposable
         Expect.Refused("There are: ", () => Store.Document("../README"));
         Expect.Refused("versions", () => Store.Document("job-fit", 1));
         Assert.Empty(ExperienceLayout.Problems(Store.Document("experience-template")));
-        Assert.Equal(["set-up", "find-jobs", "rate-jobs", "make-resumes", "screen-resumes", "prepare-applications", "submit-applications"], Store.Instructions().Select(step => step.Name));
+        Assert.Equal(["set-up", "find-jobs", "rate-jobs", "make-resumes", "screen-resumes", "prepare-applications", "submit-applications", "check-email"], Store.Instructions().Select(step => step.Name));
         foreach (var name in new[] { "/rate-jobs", "/cv-rate-jobs" }) Assert.Contains("list_jobs_needing", Store.Instructions(name).Text);
         Assert.All(Store.Instructions(), step => Assert.NotEmpty(step.Description));
     }

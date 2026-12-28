@@ -125,6 +125,20 @@ public sealed class ApplicationTests : IDisposable
     }
 
     [Fact]
+    public void AgentsFindAnApplicationByItsCompanyTitleOrNotes()
+    {
+        var application = Store.AddApplication(app.Accepted(), notes: "Sent by an agent.");
+        var company = application.Company.ToUpperInvariant();
+        Assert.Single(Store.SearchApplications($"{application.Title.Split(' ')[0]} {company}"));
+        Assert.Single(Store.SearchApplications(""));
+        Assert.Empty(Store.SearchApplications($"{company} nothing"));
+        Assert.Empty(Store.SearchApplications("Email 20", ApplicationList.All));
+        Store.ChangeApplication(application.Id, outcome: Outcome.NoInterview, notes: $"{application.Notes}\nEmail 2026-03-14: Turned down.");
+        Assert.Single(Store.SearchApplications("Email 20", ApplicationList.All));
+        Assert.Empty(Store.SearchApplications(company));
+    }
+
+    [Fact]
     public async Task TheUserAnswersWhatIsMissing()
     {
         var job = app.Accepted();

@@ -100,7 +100,7 @@ struct Tools: Sendable {
             return record(draft).only("job_id", "company", "title", "state", "progress")
 
         // Applications
-        case .listApplications: return .array(try store.applications(given.get("state")).map(application))
+        case .listApplications: return .array(try store.searchApplications(given.get("query"), in: given.get("state")).map(application))
         case .recordApplication:
             return application(try store.addApplication(job: given.get("job_id"), resume: given.find("resume"), notes: given.get("notes")))
         case .updateApplication:

@@ -242,7 +242,7 @@ public sealed class ServerTests : AgentTests
         // Claude Desktop connects through mcp-remote, which calls itself this.
         Assert.Contains("cv-find-jobs", await Mcp(server, list, "node"));
         Assert.DoesNotContain("cv-find-jobs", await Mcp(server, list, claudeCode));
-        Assert.Equal(7, Directory.GetDirectories(Path.Combine(claude, "skills")).Length);
+        Assert.Equal(8, Directory.GetDirectories(Path.Combine(claude, "skills")).Length);
         Assert.Equal("My own", File.ReadAllText(own));
     }
 

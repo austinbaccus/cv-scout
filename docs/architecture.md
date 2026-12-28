@@ -24,6 +24,7 @@ The pipeline has three steps: find jobs, make a resume, apply. Each step is sepa
 | Screening agent | `instructions/screen-resumes.md` | Judge a resume as the employer's software would. Only in the native apps | The posting and the resume's text, nothing else | Whether it would get an interview, and why |
 | Applier, preparing | `instructions/prepare-applications.md` | Read each form and write its answers | Jobs with a resume, your answers | A prepared application |
 | Applier, sending | `instructions/submit-applications.md` | Send what you approved | Approved applications | What came of each one |
+| Email agent | `instructions/check-email.md` | Find employers' answers in the user's Gmail | Applications | How far each one got, and a note about the email |
 
 ## Rules
 

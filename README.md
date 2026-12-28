@@ -79,6 +79,7 @@ The programs are in [`platform/web/`](platform/web), and the instructions for ag
 | [`rate-jobs`](instructions/rate-jobs.md) | An AI agent rates [how good a fit each job is](docs/job-fit.md), from 1 (a long shot) to 5 (easy to get) |
 | [`prepare-applications`](instructions/prepare-applications.md) | Step 3. An AI agent reads the forms and writes the answers |
 | [`submit-applications`](instructions/submit-applications.md) | Also step 3. An AI agent sends what you approved |
+| [`check-email`](instructions/check-email.md) | After step 3. An AI agent reads your Gmail for answers from employers and updates those applications. It needs the Gmail connector, and only reads |
 
 A job starts under "To review", which shows at most five jobs per company, best first. The others wait under "Held" and move up when one of the five is rejected, or a month after an application. "Not interested" takes a job out. "Interested" is optional: it puts a job first in line for a resume. Pressing "I applied" makes it an application.
 
@@ -90,7 +91,7 @@ Agents make a resume for the jobs with the best fit first, 25 at a time unless y
 
 The finder needs no agent. While the app runs, it reads every site with a public feed every 6 hours. Change that with `FINDER_INTERVAL_HOURS` in `settings.env`.
 
-Everything else needs an AI agent, started by a scheduled task. There are six steps, in this order: `find-jobs`, `rate-jobs`, `make-resumes`, `screen-resumes`, `prepare-applications` and `submit-applications`. The portable version doesn't have `screen-resumes`. Give each its own task, a while apart. A step that finds nothing ready just ends. A step with work goes on until its list is empty, and never waits for an answer. If your AI plan's usage limit cuts it off, the next run carries on where it stopped.
+Everything else needs an AI agent, started by a scheduled task. There are seven steps, in this order: `find-jobs`, `rate-jobs`, `make-resumes`, `screen-resumes`, `prepare-applications`, `submit-applications` and `check-email`. The portable version doesn't have `screen-resumes`. Give each its own task, a while apart. A step that finds nothing ready just ends. A step with work goes on until its list is empty, and never waits for an answer. If your AI plan's usage limit cuts it off, the next run carries on where it stopped.
 
 The core hands out the instructions for each step, so any harness connected to its MCP server can run them, without a copy of this repo. The task's prompt is:
 
@@ -100,7 +101,7 @@ Call get_instructions("rate-jobs") on the cv-scout MCP server and follow what it
 
 The website's **MCP** page has the prompt for every step, and shows how to connect Claude Code, Codex, Claude Desktop, Antigravity and local harnesses, with the browser that finding and applying need. Any other MCP client can connect to `http://localhost:8080/mcp`.
 
-In Claude Code you can also type each step as a slash command: `/cv-set-up`, `/cv-find-jobs`, `/cv-rate-jobs`, `/cv-make-resumes`, `/cv-screen-resumes`, `/cv-prepare-applications` and `/cv-submit-applications`. CV Scout adds them to `~/.claude/skills` when an agent connects from the same Mac, if you have Claude Code there. For another computer, the MCP page has a command that does it. They only point to the instructions in the app, so they stay right after an update.
+In Claude Code you can also type each step as a slash command: `/cv-set-up`, `/cv-find-jobs`, `/cv-rate-jobs`, `/cv-make-resumes`, `/cv-screen-resumes`, `/cv-prepare-applications`, `/cv-submit-applications` and `/cv-check-email`. CV Scout adds them to `~/.claude/skills` when an agent connects from the same Mac, if you have Claude Code there. For another computer, the MCP page has a command that does it. They only point to the instructions in the app, so they stay right after an update.
 
 The task has to run on this Mac, because cloud agents can't reach the core. With `HOST=0.0.0.0` it can also run on another computer in your network. In the Claude desktop app, that is a local scheduled task. It asks for a folder, and any folder will do. It only fires while the app is open and the computer is awake. Press **Run now** once after creating it and choose "always allow" for the tools it asks about, or later runs will stall ([guide](https://code.claude.com/docs/en/desktop-scheduled-tasks)).
 

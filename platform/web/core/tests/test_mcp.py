@@ -10,6 +10,7 @@ NOT_TOOLS = {"resume_problems",
     "find_companies",
     "source_id", "last_read_at", "resume_feedback", "others_at_company", "page_fill", "apply_url", "form_url", "not_sent",
     "resume_download", "browser_navigate",
+    "phone_screen", "no_interview", "no_offer",
 }
 
 HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
@@ -76,11 +77,29 @@ def test_documents_are_readable(client):
     assert "What counts as a relevant job" in call(client, "read_document", name="relevant-jobs")[2]
 
 
+def test_agents_find_an_application_by_its_company_title_or_notes(client):
+    jobs = [{"url": f"https://x.com/{n}", "title": "Data Engineer", "company": c} for n, c in enumerate(["Acme Robotics", "100% Co"])]
+    call(client, "save_jobs", jobs=jobs)
+    ids = {j["company"]: j["id"] for j in call(client, "list_jobs")[0]["items"]}
+    for job in ids.values():
+        call(client, "record_application", job_id=job, notes="Sent by an agent.")
+
+    def found(query, state="all"):
+        return [a["company"] for a in call(client, "list_applications", state=state, query=query)[0]]
+
+    assert found("engineer ACME") == ["Acme Robotics"] and found("100%") == ["100% Co"]
+    assert found("Email 20") == [] and len(found("")) == 2
+    application = next(a for a in call(client, "list_applications", query="acme")[0])
+    notes = application["notes"] + "\nEmail 2026-03-14: Turned down."
+    call(client, "update_application", application_id=application["id"], outcome="no_interview", notes=notes)
+    assert found("Email 20") == ["Acme Robotics"] and found("acme", "active") == []
+
+
 def test_every_tool_is_listed(client):
     assert len(rpc(client, "tools/list")["tools"]) >= 17
 
 
-COMMANDS = ["set-up", "find-jobs", "rate-jobs", "make-resumes", "prepare-applications", "submit-applications"]
+COMMANDS = ["set-up", "find-jobs", "rate-jobs", "make-resumes", "prepare-applications", "submit-applications", "check-email"]
 
 
 def test_agents_get_every_command_from_the_server(client):

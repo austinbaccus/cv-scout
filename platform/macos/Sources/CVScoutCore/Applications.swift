@@ -12,6 +12,15 @@ extension Store {
         try database.read { try self.applications($0, list) }
     }
 
+    /// For agents. Every word has to be in the company, the title or the notes.
+    public func searchApplications(_ query: String, in list: ApplicationList = .active) throws -> [Application] {
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace)
+        return try applications(list).filter { application in
+            let text = "\(application.company) \(application.title) \(application.notes)".lowercased()
+            return words.allSatisfy { text.contains($0) }
+        }
+    }
+
     public func applications(_ db: Database, _ list: ApplicationList) throws -> [Application] {
         let filter =
             switch list {

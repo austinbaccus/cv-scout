@@ -368,6 +368,12 @@ for _column, (_up, _down) in _JOB_COLUMN_ORDERS.items():
     _JOB_ORDERS[f"-{_column}"] = f"{_down} DESC NULLS LAST, {_BEST_FIRST}"
 
 
+def _contains(word: str) -> str:
+    """A pattern for ILIKE that finds this word anywhere."""
+    escaped = re.sub(r"([\\%_])", r"\\\1", word)
+    return f"%{escaped}%"
+
+
 def list_jobs(
     status: str = "accepted",
     query: str = "",
@@ -399,8 +405,7 @@ def list_jobs(
         where += f" AND {_PROGRESS} = %(progress)s"
         params["progress"] = progress
     for i, word in enumerate(query.split()):
-        escaped = re.sub(r"([\\%_])", r"\\\1", word)
-        params[f"w{i}"] = f"%{escaped}%"
+        params[f"w{i}"] = _contains(word)
         where += f" AND concat_ws(' ', j.company, j.title, j.location) ILIKE %(w{i})s"
     with pool.connection() as conn:
         total = conn.execute(f"SELECT count(*) AS n {_JOB_FROM} WHERE {where}", params).fetchone()["n"]
@@ -605,13 +610,17 @@ FROM applications a JOIN jobs j ON j.id = a.job_id LEFT JOIN sources s ON s.id =
 """
 
 
-def list_applications(state: str = "active") -> list[dict]:
+def list_applications(state: str = "active", query: str = "") -> list[dict]:
     where = {"active": "a.outcome = ANY(%(a)s)", "decided": "NOT a.outcome = ANY(%(a)s)", "all": "true"}.get(state)
     if where is None:
         raise Invalid("state must be active, decided or all")
+    params: dict = {"a": ACTIVE}
+    for i, word in enumerate(query.split()):
+        params[f"w{i}"] = _contains(word)
+        where += f" AND concat_ws(' ', j.company, j.title, a.notes) ILIKE %(w{i})s"
     with pool.connection() as conn:
         return conn.execute(
-            f"{_APPLICATION} WHERE {where} ORDER BY a.applied_at DESC, a.id DESC", {"a": ACTIVE}
+            f"{_APPLICATION} WHERE {where} ORDER BY a.applied_at DESC, a.id DESC", params
         ).fetchall()
 
 

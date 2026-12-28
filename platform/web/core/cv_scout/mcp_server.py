@@ -19,7 +19,7 @@ AGENT_CHECK_HOURS = 24
 INSTRUCTIONS = """\
 CV Scout: one person's job search. They are "the user" here, and get_profile and the document "experience" say who they are. Jobs move from "new" (needs a decision) to "accepted" (the user should apply) or "rejected". A job doesn't have to be accepted or rated to get a resume.
 
-When you're asked to run set-up, find-jobs, rate-jobs, make-resumes, prepare-applications or submit-applications, call get_instructions
+When you're asked to run set-up, find-jobs, rate-jobs, make-resumes, prepare-applications, submit-applications or check-email, call get_instructions
 with that name first and follow it. When someone is new here or asks how to start, that is set-up.
 
 When the user asks to change their experience, form answers or the jobs they want, read that document and use edit_document. Pay, places,
@@ -124,7 +124,7 @@ class FoundJob(BaseModel):
 def get_instructions(command: str) -> str:
     """How to do one of the recurring jobs from start to finish. Call this first when you're asked to run one, and follow it.
 
-    `command` is set-up, find-jobs, rate-jobs, make-resumes, prepare-applications or submit-applications.
+    `command` is set-up, find-jobs, rate-jobs, make-resumes, prepare-applications, submit-applications or check-email.
     """
     return OLD_NAME + _call(store.read_instructions, command)
 
@@ -447,9 +447,9 @@ def finish_submission(
 
 
 @mcp.tool()
-def list_applications(state: Literal["active", "decided", "all"] = "active") -> list[dict[str, Any]]:
-    """Applications with their stage (how far it got), outcome and history."""
-    return _call(store.list_applications, state)
+def list_applications(state: Literal["active", "decided", "all"] = "active", query: str = "") -> list[dict[str, Any]]:
+    """Applications with their stage (how far it got), outcome and history. `query` matches company, title and notes."""
+    return _call(store.list_applications, state, query)
 
 
 @mcp.tool()
@@ -466,7 +466,10 @@ def update_application(
     notes: str | None = None,
     resume: str | None = None,
 ) -> dict[str, Any]:
-    """Change how far an application got, or what came of it. Leave `stage` alone when a rejection arrives."""
+    """Change how far an application got, or what came of it. Leave `stage` alone when a rejection arrives.
+
+    `notes` replaces the old ones, so include what should stay.
+    """
     return _call(store.update_application, application_id, stage, outcome, notes, resume)
 
 

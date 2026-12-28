@@ -92,6 +92,16 @@ struct ApplicationTests {
         #expect(try app.progress(job) == .toApprove)
     }
 
+    @Test func agentsFindAnApplicationByItsCompanyTitleOrNotes() throws {
+        try store.savePostings([posting(1)])
+        let application = try store.addApplication(job: app.id(1), notes: "Sent by an agent.")
+        let company = application.company.uppercased(), word = try #require(application.title.split(separator: " ").first)
+        #expect(try store.searchApplications("\(word) \(company)") == [application] && store.searchApplications("") == [application])
+        #expect(try store.searchApplications("Email 20", in: .all).isEmpty && store.searchApplications("\(company) nothing").isEmpty)
+        let changed = try store.changeApplication(application.id, outcome: .noInterview, notes: "\(application.notes)\nEmail 2026-03-14: Turned down.")
+        #expect(try store.searchApplications("Email 20", in: .all) == [changed] && store.searchApplications(company).isEmpty)
+    }
+
     @Test func aJobNeedsNoDecisionOrRatingToBeSent() async throws {
         try store.savePostings([posting(1)])
         let job = try app.id(1)

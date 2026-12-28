@@ -206,7 +206,7 @@ private func store(isScreened: Bool = true) throws -> (Store, job: Int64) {
         // Claude Desktop connects through mcp-remote, which calls itself this.
         #expect(try await ask(server, "/mcp", list, ["User-Agent": "node"]).text.contains("cv-find-jobs"))
         #expect(try await !ask(server, "/mcp", list, claudeCode).text.contains("cv-find-jobs"))
-        #expect(try FileManager.default.contentsOfDirectory(atPath: claude.appending(path: "skills").path).count == 7)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: claude.appending(path: "skills").path).count == 8)
         #expect(try String(contentsOf: own, encoding: .utf8) == "My own")
         let skill = try await ask(server, "/api/commands/cv-submit-applications.md")
         #expect(skill.status == 200 && skill.text.hasPrefix("---\nname: cv-submit-applications\ndescription: \"CV Scout: "))
