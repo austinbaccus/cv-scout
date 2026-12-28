@@ -40,6 +40,8 @@ extension JobStage {
         case .rated: ["Rated"]
         case .badFit: ["Bad fit"]
         case .resumeMade: ["Resume", "made"]
+        case .resumeNeedsWork: ["Resume", "needs work"]
+        case .screened: ["Screened"]
         case .needsAttention: ["Needs", "attention"]
         case .toApprove: ["Applications", "ready for", "approval"]
         case .approved: ["Approved"]
@@ -56,8 +58,9 @@ extension JobStage {
     var command: String? {
         switch self {
         case .found: "/cv-rate-jobs"
-        case .rated: "/cv-make-resumes"
-        case .resumeMade: "/cv-prepare-applications"
+        case .rated, .resumeNeedsWork: "/cv-make-resumes"
+        case .resumeMade: "/cv-screen-resumes"
+        case .screened: "/cv-prepare-applications"
         case .approved: "/cv-submit-applications"
         default: nil
         }
@@ -67,9 +70,11 @@ extension JobStage {
         switch self {
         case .found: "Not rated yet"
         case .notInterested: "Turned down by the filter, an agent or you, or taken down before you applied"
-        case .rated: "A fit of 3 or higher, and no finished resume yet"
-        case .badFit: "A fit of 1 or 2, and no finished resume"
-        case .resumeMade: "Has a resume, and no application yet"
+        case .rated: "A fit of 3 or higher, and no resume yet"
+        case .badFit: "A fit of 1 or 2, and no resume"
+        case .resumeMade: "Has a resume that isn’t screened yet"
+        case .resumeNeedsWork: "The resume wouldn’t get an interview, failed its checks, or was sent back by you"
+        case .screened: "The resume would get an interview, or you use it anyway, and there is no application yet"
         case .needsAttention: "The application waits for an answer or a check from you"
         case .toApprove: "The application waits for your approval"
         case .approved: "You approved the application, and it isn’t sent yet"
@@ -88,7 +93,9 @@ extension JobStage {
         case .notInterested: "No job has been turned down."
         case .rated: "No job with a fit of 3 or higher is waiting for a resume."
         case .badFit: "No job has a fit of 1 or 2."
-        case .resumeMade: "No job with a resume is waiting for its application to be prepared."
+        case .resumeMade: "No resume is waiting to be screened."
+        case .resumeNeedsWork: "No resume needs work."
+        case .screened: "No job with a screened resume is waiting for its application to be prepared."
         case .needsAttention: "No application needs anything from you."
         case .toApprove: "No application is waiting for your approval."
         case .approved: "No approved application is waiting to be sent."

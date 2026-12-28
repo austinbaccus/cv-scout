@@ -66,7 +66,13 @@ struct FileTests {
 
     @Test func everythingSurvivesGoingOutAndIn() throws {
         try store.importEverything(from: portable)
+        try app.sql(
+            """
+            INSERT INTO resume_screenings (resume_id, verdict, reasons, changes, requirements, overruled_at, created_at)
+              SELECT id, 'improve', '["No \\"Go\\", or {any}"]', '["Show it"]', '[{"requirement":"Go","required":true,"shown":"no"}]', 5, 4 FROM resumes
+            """)
         let before = try app.contents()
+        #expect(before["resume_screenings"]?.count == 1)
         let file = app.folder.appending(path: "out.cvscout")
         try store.exportEverything(to: file)
         // The portable version's tests import this one.

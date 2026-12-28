@@ -34,7 +34,7 @@ The text format of PostgreSQL's [`COPY`](https://www.postgresql.org/docs/17/sql-
 | Yes or no | `t` or `f` |
 | Time | `2026-12-25 04:52:00.123456+00`, exact to the microsecond. The offset can be another one |
 | List | `{remote,"Reno, NV"}`. An item in quotation marks has `\"` and `\\` for a quotation mark and a backslash |
-| Form answers, resume content | JSON |
+| Form answers, resume content, the requirements of a screening | JSON |
 
 ## What changed
 
@@ -42,6 +42,7 @@ The text format of PostgreSQL's [`COPY`](https://www.postgresql.org/docs/17/sql-
 |---|---|
 | `0012_answer_company.sql` | The first version that could export |
 | `0013_decided_by_user.sql` | What a person decided is marked `user`. Before, it was another word, which is any that isn't known: in `decided_by` and `fit_by` of `jobs`, the `source` of each answer in `drafts`, and the `state` of `drafts`, where the word is now `needs_user` |
+| `0014_resume_screenings.sql` | The table `resume_screenings`. A file from before doesn't have it, and no resume in it was screened |
 
 ## Importing
 

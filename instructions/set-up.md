@@ -105,7 +105,7 @@ looked for, where, and what will be turned down, and fix what is wrong.
 
 1. Call `start_finder`. The first jobs show up on the website under Jobs within an hour or so.
 2. Offer to set up the daily runs. If you can create scheduled tasks on their computer, make one for each of these on their yes, about an hour apart: `find-jobs`, `rate-jobs`, `make-resumes`,
-   `prepare-applications`, `submit-applications`. Each one's prompt is `Call get_instructions("<name>") on the cv-scout MCP server and follow what it returns.` If you can't, show
+   `screen-resumes`, `prepare-applications`, `submit-applications`. Leave out one that `get_instructions` doesn't know. Each one's prompt is `Call get_instructions("<name>") on the cv-scout MCP server and follow what it returns.` If you can't, show
    them the website's MCP page, which has the prompts to copy. Their computer has to be on and awake, with the app open, for these to run.
 3. Tell them the one thing that is left to them: open the website's Applications page now and then, read what is waiting under "To send", and approve it or not. Also say that they can change
    anything later by telling you, such as "I got a new certificate" or "no more night shifts".

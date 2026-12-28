@@ -1,0 +1,16 @@
+{
+ "about": "Where a job is after its resume was screened, each time a new version of it. A verdict of null is a version that isn't screened yet.",
+ "progress": [
+  {"verdicts": [null], "overruled": false, "progress": "to_screen", "stage": "resume_made"},
+  {"verdicts": ["interview"], "overruled": false, "progress": "resume_ready", "stage": "screened"},
+  {"verdicts": ["improve"], "overruled": false, "progress": "needs_rewrite", "stage": "resume_needs_work"},
+  {"verdicts": ["improve"], "overruled": true, "progress": "resume_ready", "stage": "screened"},
+  {"verdicts": ["improve", null], "overruled": false, "progress": "to_screen", "stage": "resume_made"},
+  {"verdicts": ["improve", "interview"], "overruled": false, "progress": "resume_ready", "stage": "screened"},
+  {"verdicts": ["improve", "improve"], "overruled": false, "progress": "needs_rewrite", "stage": "resume_needs_work"},
+  {"verdicts": ["improve", "improve", "improve"], "overruled": false, "progress": "decide_resume", "stage": "resume_needs_work"},
+  {"verdicts": ["improve", "improve", "improve"], "overruled": true, "progress": "resume_ready", "stage": "screened"},
+  {"verdicts": ["unqualified"], "overruled": false, "progress": "decide_resume", "stage": "resume_needs_work"},
+  {"verdicts": ["unqualified"], "overruled": true, "progress": "resume_ready", "stage": "screened"}
+ ]
+}

@@ -94,6 +94,10 @@ public enum JobStage: String, Codable, Sendable, CaseIterable {
     case rated
     case badFit = "bad_fit"
     case resumeMade = "resume_made"
+    /// Its resume didn't pass the checks or the screening, or the user sent it back.
+    case resumeNeedsWork = "resume_needs_work"
+    /// Its resume passed the screening, or the user wants to use it anyway.
+    case screened
     case toApprove = "to_approve"
     case needsAttention = "needs_attention"
     case approved
@@ -109,7 +113,7 @@ public enum JobStage: String, Codable, Sendable, CaseIterable {
     public var isBeforeResume: Bool { [.found, .rated, .badFit].contains(self) }
 
     /// Whether these jobs are still on their way to being sent.
-    public var isUnderway: Bool { isBeforeResume || [.resumeMade, .toApprove, .needsAttention, .approved].contains(self) }
+    public var isUnderway: Bool { isBeforeResume || [.resumeMade, .resumeNeedsWork, .screened, .toApprove, .needsAttention, .approved].contains(self) }
 }
 
 /// Where an interesting job stands on its way to being sent, in the order it happens.
@@ -117,6 +121,11 @@ public enum JobProgress: String, Codable, Sendable, CaseIterable {
     case needsResume = "needs_resume"
     case makingResume = "making_resume"
     case resumeProblem = "resume_problem"
+    case toScreen = "to_screen"
+    /// It didn't pass the screening, and an agent can improve it.
+    case needsRewrite = "needs_rewrite"
+    /// It didn't pass the screening, and another version wouldn't help.
+    case decideResume = "decide_resume"
     case resumeReady = "resume_ready"
     case needsYou = "needs_you"
     case toApprove = "to_approve"
@@ -126,7 +135,7 @@ public enum JobProgress: String, Codable, Sendable, CaseIterable {
     case applied
 
     /// Whether it waits for the user, not for an agent.
-    public var isYours: Bool { self == .needsYou || self == .toApprove || self == .checkSent }
+    public var isYours: Bool { [.decideResume, .needsYou, .toApprove, .checkSent].contains(self) }
 }
 
 public struct Job: StoredRow, Identifiable, Hashable {
@@ -202,7 +211,7 @@ public struct SaveCounts: Sendable, Equatable {
 }
 
 /// A step that an agent does.
-public enum AgentStep: String, Codable, Sendable, CaseIterable { case rate, resume, prepare, submit }
+public enum AgentStep: String, Codable, Sendable, CaseIterable { case rate, resume, screen, prepare, submit }
 
 /// A job that's ready for a step.
 public struct ReadyJob: StoredRow {
@@ -211,6 +220,8 @@ public struct ReadyJob: StoredRow {
     public let resumeFeedback: String?
     /// Employers cap how many applications they take from one person.
     public let othersAtCompany: Int
+    /// Why the last resume that was screened didn't pass. Only there when the job needs a new one.
+    public internal(set) var screening: Screening?
 
     private enum Keys: String, CodingKey { case resumeProblems, resumeFeedback, othersAtCompany }
 
@@ -237,6 +248,43 @@ public struct Resume: StoredRow, Identifiable, Equatable {
     public let file: String?
     public let pageFill: Int?
     public let feedback: String?
+    public let createdAt: Date
+}
+
+public enum Verdict: String, Codable, Sendable {
+    case interview
+    /// No interview, and a better resume could change that.
+    case improve
+    /// No interview, because the user doesn't have something that the job requires.
+    case unqualified
+}
+
+/// Something the posting asks for, and how well the resume shows it.
+public struct Requirement: Codable, Sendable, Equatable, Hashable {
+    public enum Shown: String, Codable, Sendable { case yes, weakly, no }
+
+    public var requirement: String
+    /// False for what is only nice to have.
+    public var required: Bool
+    public var shown: Shown
+    /// The words on the resume that show it.
+    public var line: String?
+
+    public init(_ requirement: String, required: Bool = true, shown: Shown, line: String? = nil) {
+        (self.requirement, self.required, self.shown, self.line) = (requirement, required, shown, line)
+    }
+}
+
+/// What an agent in the place of the employer's screening software said about one version of a resume.
+public struct Screening: StoredRow, Equatable {
+    public let resumeId: Int64
+    public let verdict: Verdict
+    public let reasons: [String]
+    /// What would change the verdict.
+    public let changes: [String]
+    public let requirements: [Requirement]
+    /// When the user chose to use the resume anyway.
+    public let overruledAt: Date?
     public let createdAt: Date
 }
 

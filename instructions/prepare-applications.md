@@ -1,6 +1,6 @@
 ---
-order: 4
-description: Read the application form of each job that has a resume, and write every answer for you to approve. Never sends anything.
+order: 5
+description: Read the application form of each job whose resume is ready, and write every answer for you to approve. Never sends anything.
 ---
 
 # Prepare applications
