@@ -57,7 +57,6 @@ internal sealed partial class McpPage : Grid
         Show(harnesses[0]);
         page.Children.Add(Part("Connect", new Tabs<Harness>("Which harness", harnesses[0], harnesses.Select(harness => (harness, harness.Name)), Show), steps));
 
-        page.Children.Add(new EmailPanel(app));
         page.Children.Add(Part("Set up", setUp, new Copyable(SetUpPrompt, "set-up prompt")));
 
         var run = Ui.Column(16);

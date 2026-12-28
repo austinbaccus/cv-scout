@@ -45,7 +45,7 @@ public sealed class AgentServer : IAsyncDisposable
     public static async Task<AgentServer> Start(
         Store store, string catalog, string version, ServerSettings settings, Action<string> report, string? claude = null)
     {
-        var tools = new Tools(store, new(catalog), claude is null ? null : new EmailGuard(store, claude));
+        var tools = new Tools(store, new(catalog));
         // Nothing around the app, such as a settings file or an environment variable, changes this server.
         var builder = WebApplication.CreateEmptyBuilder(new() { ApplicationName = "CV Scout", ContentRootPath = AppContext.BaseDirectory });
         builder.WebHost.UseKestrelCore().ConfigureKestrel(options =>
@@ -81,16 +81,14 @@ public sealed class AgentServer : IAsyncDisposable
     {
         static HttpContext Request(IServiceProvider? services) => services!.GetRequiredService<IHttpContextAccessor>().HttpContext!;
 
-        static bool IsHere(HttpContext request) => Equals(request.Connection.RemoteIpAddress, request.Connection.LocalIpAddress);
-
         // Agents ask for the tools and prompts when they connect, so that is when Claude Code on this computer gets its slash commands.
         // Claude Desktop connects through mcp-remote, which doesn't say who it's for, so they are added whichever agent asks.
         bool AddCommands(HttpContext request)
         {
-            if (claude is null || !IsHere(request)) return false;
+            if (claude is null || !Equals(request.Connection.RemoteIpAddress, request.Connection.LocalIpAddress)) return false;
             try
             {
-                return CommandSkill.Add(tools.Store.Instructions(), tools.Store.BlockedEmailTools(), claude);
+                return CommandSkill.Add(tools.Store.Instructions(), claude);
             }
             catch (Exception error)
             {
@@ -115,8 +113,7 @@ public sealed class AgentServer : IAsyncDisposable
                 static CallToolResult Failed(string problem) => new() { IsError = true, Content = [new TextContentBlock { Text = problem }] };
                 try
                 {
-                    var context = Request(request.Services);
-                    return await tools.Call(request.Params.Name, request.Params.Arguments, context.Request.Host.Value!, IsHere(context)).ConfigureAwait(false);
+                    return await tools.Call(request.Params.Name, request.Params.Arguments, Request(request.Services).Request.Host.Value!).ConfigureAwait(false);
                 }
                 catch (Problem problem)
                 {
@@ -146,7 +143,7 @@ public sealed class AgentServer : IAsyncDisposable
                 try
                 {
                     var command = tools.Store.Instructions(request.Params.Name);
-                    var message = new PromptMessage { Role = Role.User, Content = new TextContentBlock { Text = tools.Instructions(command.Name, IsHere(Request(request.Services))) } };
+                    var message = new PromptMessage { Role = Role.User, Content = new TextContentBlock { Text = tools.Instructions(command.Name) } };
                     return new(new GetPromptResult { Description = command.Description, Messages = [message] });
                 }
                 catch (Problem problem)

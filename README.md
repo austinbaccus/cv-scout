@@ -79,7 +79,7 @@ The programs are in [`platform/web/`](platform/web), and the instructions for ag
 | [`rate-jobs`](instructions/rate-jobs.md) | An AI agent rates [how good a fit each job is](docs/job-fit.md), from 1 (a long shot) to 5 (easy to get) |
 | [`prepare-applications`](instructions/prepare-applications.md) | Step 3. An AI agent reads the forms and writes the answers |
 | [`submit-applications`](instructions/submit-applications.md) | Also step 3. An AI agent sends what you approved |
-| [`check-email`](instructions/check-email.md) | After step 3. An AI agent reads your Gmail for answers from employers and updates those applications. It needs the Gmail connector, and only reads. [Keep it that way](#keep-agents-from-sending-email) |
+| [`check-email`](instructions/check-email.md) | After step 3. An AI agent reads your Gmail for answers from employers and updates those applications. It needs the Gmail connector, and only reads |
 
 A job starts under "To review", which shows at most five jobs per company, best first. The others wait under "Held" and move up when one of the five is rejected, or a month after an application. "Not interested" takes a job out. "Interested" is optional: it puts a job first in line for a resume. Pressing "I applied" makes it an application.
 
@@ -102,15 +102,6 @@ Call get_instructions("rate-jobs") on the cv-scout MCP server and follow what it
 The website's **MCP** page has the prompt for every step, and shows how to connect Claude Code, Codex, Claude Desktop, Antigravity and local harnesses, with the browser that finding and applying need. Any other MCP client can connect to `http://localhost:8080/mcp`.
 
 In Claude Code you can also type each step as a slash command: `/cv-set-up`, `/cv-find-jobs`, `/cv-rate-jobs`, `/cv-make-resumes`, `/cv-screen-resumes`, `/cv-prepare-applications`, `/cv-submit-applications` and `/cv-check-email`. CV Scout adds them to `~/.claude/skills` when an agent connects from the same Mac, if you have Claude Code there. For another computer, the MCP page has a command that does it. They only point to the instructions in the app, so they stay right after an update.
-
-#### Keep agents from sending email
-
-Claude's Gmail connector can read and send, and Claude Desktop only switches both on or off together. Two things in CV Scout let agents read without sending:
-
-- **While a `/cv-…` command runs**, Claude Code takes away the Gmail tools that send, reply, forward, write drafts, delete or sort email. This needs nothing from you.
-- **"Never let agents send email"**, a switch in the native apps under Settings and MCP, does it for everything in Claude Code, in the terminal and in the Code tab of Claude Desktop. It adds rules to `~/.claude/settings.json` and keeps the rest of that file. Turn it off to take them out. While it's off, `/cv-check-email` reminds you.
-
-Neither covers Cowork, chats in Claude Desktop, other harnesses, or a browser in which you are signed in to Gmail. An agent that you let change any file without asking could also take the rules out again.
 
 The task has to run on this Mac, because cloud agents can't reach the core. With `HOST=0.0.0.0` it can also run on another computer in your network. In the Claude desktop app, that is a local scheduled task. It asks for a folder, and any folder will do. It only fires while the app is open and the computer is awake. Press **Run now** once after creating it and choose "always allow" for the tools it asks about, or later runs will stall ([guide](https://code.claude.com/docs/en/desktop-scheduled-tasks)).
 

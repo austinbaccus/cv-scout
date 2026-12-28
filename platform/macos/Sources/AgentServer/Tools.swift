@@ -7,30 +7,25 @@ import MCP
 struct Tools: Sendable {
     let store: Store
     let catalog: Catalog
-    /// For Claude Code on this computer.
-    var emailGuard: EmailGuard?
     /// How the text of a PDF is read.
     var readPDF: @Sendable (Data) -> String? = ResumeText.ofOnlyPage
 
     /// How long an agent leaves a site alone after browsing it.
     private static let browseAgain: TimeInterval = 24 * 3600
 
-    /// - Parameters:
-    ///   - host: How the agent reached this server, for links that work from where it is.
-    ///   - isHere: Whether the agent runs on this computer.
-    func call(_ name: String, _ given: [String: Value]?, host: String, isHere: Bool = false) async throws -> CallTool.Result {
+    /// - Parameter host: How the agent reached this server, for links that work from where it is.
+    func call(_ name: String, _ given: [String: Value]?, host: String) async throws -> CallTool.Result {
         guard let tool = catalog.tools.first(where: { $0.name == name }), let name = ToolName(rawValue: name) else {
             throw MCPError.invalidParams("There is no tool with that name")
         }
         let arguments = try Arguments(given, for: tool)
         if name == .getResumeFile { return try resumeFile(job: arguments.get("job_id")) }
-        if name == .getInstructions { return try .answer(.string(instructions(arguments.get("command"), isHere: isHere))) }
         return try .answer(await answer(name, arguments, host: host))
     }
 
     private func answer(_ name: ToolName, _ given: Arguments, host: String) async throws -> Value {
         switch name {
-        case .getInstructions: return .string(try instructions(given.get("command"), isHere: false))
+        case .getInstructions: return .string(try instructions(given.get("command")))
 
         // Finding jobs
         case .listSources:
@@ -138,23 +133,7 @@ struct Tools: Sendable {
         }
     }
 
-    func instructions(_ command: String, isHere: Bool) throws -> String {
-        let command = try store.instructions(named: command)
-        return oldName + wording(command.text) + (command.name == "check-email" && isHere ? emailWarning : "")
-    }
-
-    /// Says so when nothing but the instructions keeps agents from sending email.
-    private var emailWarning: String {
-        guard let emailGuard, emailGuard.isPossible, (try? emailGuard.isOn()) != true else { return "" }
-        return """
-
-
-            ## The email guardrail is off
-
-            If you are Claude Code: its settings on this computer don't block sending email. End your report with that, also when there was no news, and say that the switch
-            "Never let agents send email" in CV Scout's settings blocks it. Don't change those settings yourself.
-            """
-    }
+    func instructions(_ command: String) throws -> String { oldName + wording(try store.instructions(named: command).text) }
 
     private func personal(_ given: Arguments) throws -> PersonalDocument {
         guard let document = PersonalDocument(rawValue: try given.get("name")) else {

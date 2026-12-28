@@ -87,7 +87,7 @@ internal static class WebPages
     {
         try
         {
-            return Results.Text(CommandSkill.Text(store.Instructions(name), store.BlockedEmailTools()), "text/markdown", Encoding.UTF8);
+            return Results.Text(CommandSkill.Text(store.Instructions(name)), "text/markdown", Encoding.UTF8);
         }
         catch (Problem)
         {

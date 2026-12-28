@@ -70,12 +70,13 @@ public sealed class Steps(Store store, AppFolders folders, string version, Log l
     private async Task Serve(ServerSettings settings, CancellationToken stop)
     {
         Server = new();
+        var claude = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
         while (!stop.IsCancellationRequested)
         {
             try
             {
                 await using var server = await AgentServer.AgentServer.Start(
-                    store, folders.Catalog, version, settings, text => log.Write(text), AppFolders.Claude).ConfigureAwait(false);
+                    store, folders.Catalog, version, settings, text => log.Write(text), claude).ConfigureAwait(false);
                 Server = new(server.Port);
                 log.Write($"The MCP server listens on port {server.Port}");
                 await Wait(Timeout.InfiniteTimeSpan, stop).ConfigureAwait(false);

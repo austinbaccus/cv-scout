@@ -12,7 +12,7 @@ import FoundationNetworking
 private let repository = URL(filePath: #filePath).appending(path: "../../../../..").standardizedFileURL
 
 /// A store with one accepted job, whose resume is ready.
-func newStore(isScreened: Bool = true) throws -> (Store, job: Int64) {
+private func store(isScreened: Bool = true) throws -> (Store, job: Int64) {
     let folder = FileManager.default.temporaryDirectory.appending(path: "cv-scout-agents-\(UUID().uuidString)")
     let store = try Store(
         .init(database: folder.appending(path: "data.sqlite"), resumes: folder.appending(path: "resumes"), shared: repository),
@@ -35,7 +35,7 @@ func newStore(isScreened: Bool = true) throws -> (Store, job: Int64) {
     private let tools: Tools
 
     init() throws {
-        (store, job) = try newStore()
+        (store, job) = try AgentServerTests.store()
         tools = Tools(store: store, catalog: try Catalog(repository.appending(path: "shared/mcp.json")))
     }
 
@@ -73,7 +73,7 @@ func newStore(isScreened: Bool = true) throws -> (Store, job: Int64) {
     }
 
     @Test func aResumeIsScreenedWithOnlyWhatAnEmployerHas() async throws {
-        let (store, job) = try newStore(isScreened: false)
+        let (store, job) = try AgentServerTests.store(isScreened: false)
         var tools = Tools(store: store, catalog: self.tools.catalog)
         tools.readPDF = { String(decoding: $0, as: UTF8.self) }
         try store.rate(job, fit: 2, by: .agent, reason: "Hard to get")
@@ -174,7 +174,7 @@ func newStore(isScreened: Bool = true) throws -> (Store, job: Int64) {
     }
 
     @Test func agentsWithAnyVersionOfTheProtocolCanConnect() async throws {
-        let (store, job) = try newStore()
+        let (store, job) = try AgentServerTests.store()
         let claude = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: claude) }
         let server = try await AgentServer(store: store, catalog: repository.appending(path: "shared/mcp.json"), version: "1", settings: .init(port: 0), claude: claude)
@@ -208,27 +208,6 @@ func newStore(isScreened: Bool = true) throws -> (Store, job: Int64) {
         #expect(try await !ask(server, "/mcp", list, claudeCode).text.contains("cv-find-jobs"))
         #expect(try FileManager.default.contentsOfDirectory(atPath: claude.appending(path: "skills").path).count == 8)
         #expect(try String(contentsOf: own, encoding: .utf8) == "My own")
-
-        // One from before email was blocked is brought up to date, unless the user changed it.
-        let updated = claude.appending(path: "skills/cv-find-jobs/SKILL.md"), changed = claude.appending(path: "skills/cv-make-resumes/SKILL.md")
-        let new = try String(contentsOf: updated, encoding: .utf8)
-        #expect(new.contains("\ndisallowed-tools: \"mcp__*mail*__*send*, "))
-        let old = new.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.hasPrefix("disallowed-tools") }.joined(separator: "\n")
-        let mine = try String(contentsOf: changed, encoding: .utf8).replacing("---\n\n", with: "model: haiku\n---\n\n")
-        try old.write(to: updated, atomically: true, encoding: .utf8)
-        try mine.write(to: changed, atomically: true, encoding: .utf8)
-        _ = try await ask(server, "/mcp", list)
-        #expect(try String(contentsOf: updated, encoding: .utf8) == new)
-        #expect(try String(contentsOf: changed, encoding: .utf8) == mine)
-
-        // Checking email says when nothing keeps agents from sending any.
-        func instructions(_ name: String) async throws -> String {
-            try await ask(server, "/mcp", #"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"get_instructions","arguments":{"command":"\#(name)"}}}"#).text
-        }
-        #expect(try await instructions("cv-check-email").contains("guardrail is off"))
-        #expect(try await !instructions("find-jobs").contains("guardrail is off"))
-        try EmailGuard(store: store, claude: claude).turn(on: true)
-        #expect(try await !instructions("check-email").contains("guardrail is off"))
         let skill = try await ask(server, "/api/commands/cv-submit-applications.md")
         #expect(skill.status == 200 && skill.text.hasPrefix("---\nname: cv-submit-applications\ndescription: \"CV Scout: "))
         #expect(skill.text.contains(#"get_instructions("submit-applications")"#) && !skill.text.contains("website"))

@@ -17,38 +17,27 @@ public static class CommandSkill
         $"curl -fsS --create-dirs -o \"$HOME/.claude/skills/{Instructions.Prefix}#1/SKILL.md\""
             + $" \"{server}{WebPages.CommandPath}{Instructions.Prefix}{{{string.Join(',', commands)}}}.md\"";
 
-    /// <summary>Saves every command in Claude Code's own folder, and says whether they are there now. Files that the user changed stay as they are.</summary>
-    internal static bool Add(IEnumerable<Instructions> commands, Items<string> blocked, string claude)
+    /// <summary>Saves every command in Claude Code's own folder, and says whether they are there now. Files that exist stay as they are.</summary>
+    internal static bool Add(IEnumerable<Instructions> commands, string claude)
     {
         if (!Directory.Exists(claude)) return false;
         foreach (var command in commands)
         {
             var folder = Path.Combine(claude, "skills", Instructions.Prefix + command.Name);
             var file = Path.Combine(folder, "SKILL.md");
-            var text = Text(command, blocked);
-            if (File.Exists(file))
-            {
-                var old = File.ReadAllText(file).ReplaceLineEndings("\n");
-                if (old == text || !Unchanging(old).SequenceEqual(Unchanging(text))) continue;
-            }
+            if (File.Exists(file)) continue;
             Directory.CreateDirectory(folder);
-            Store.WriteWhole(file, stream => stream.Write(System.Text.Encoding.UTF8.GetBytes(text)));
+            Store.WriteWhole(file, stream => stream.Write(System.Text.Encoding.UTF8.GetBytes(Text(command))));
         }
         return true;
     }
 
-    /// <summary>The lines that are the same in every version of CV Scout. A file where they differ is the user's own.</summary>
-    private static IEnumerable<string> Unchanging(string text) => text.Split('\n').Where(line =>
-        !line.StartsWith("description: \"CV Scout: ", StringComparison.Ordinal) && !line.StartsWith("disallowed-tools: \"mcp__", StringComparison.Ordinal));
-
     /// <summary>It only points to the instructions, so it stays right when they change.</summary>
-    /// <param name="blocked">Tools that Claude Code takes away while the command runs.</param>
-    internal static string Text(Instructions command, Items<string> blocked) =>
+    internal static string Text(Instructions command) =>
         $"""
         ---
         name: {Instructions.Prefix}{command.Name}
         description: "{Catalog.Wording($"CV Scout: {command.Description}").Replace(@"\", @"\\").Replace("\"", "\\\"")}"
-        disallowed-tools: "{string.Join(", ", blocked)}"
         ---
 
         Call `get_instructions("{command.Name}")` on the `cv-scout` MCP server and follow what it returns. The server may be connected under its old name, `career-blops`.

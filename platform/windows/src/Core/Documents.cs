@@ -172,10 +172,6 @@ public sealed partial class Store
             parts[2].Trim());
     }).OrderBy(step => step.Order).ThenBy(step => step.Name, StringComparer.Ordinal).ToItems();
 
-    /// <summary>Claude Code's names for the tools that send or change email, with * for any text.</summary>
-    public Items<string> BlockedEmailTools() =>
-        File.ReadAllLines(Path.Combine(Folders.Shared, "instructions", "blocked-email-tools.txt")).Where(line => line.Length > 0).ToItems();
-
     /// <summary>"/cv-rate-jobs" works like "rate-jobs".</summary>
     public Instructions Instructions(string name)
     {

@@ -37,9 +37,6 @@ enum Page: String, CaseIterable, Identifiable {
 
 /// Where the app keeps its files. It's not the portable version's folder, so both can be installed.
 enum DataFolder {
-    /// Claude Code's own folder, for its slash commands and settings.
-    static let claude = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude")
-
     static let url: URL = {
         if let path = ProcessInfo.processInfo.environment["CV_SCOUT_DATA"], !path.isEmpty { return URL(filePath: path) }
         return URL.applicationSupportDirectory.appending(path: "CV Scout for Mac")
@@ -170,7 +167,7 @@ final class AppModel {
             do {
                 let running = try await AgentServer(
                     store: store, catalog: DataFolder.catalog, version: AppVersion.current, settings: settings,
-                    claude: DataFolder.claude, report: { Log.write($0, $1) })
+                    claude: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude"), report: { Log.write($0, $1) })
                 server = .listening(port: running.port)
                 Log.write("The MCP server listens on port \(running.port)")
                 while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }

@@ -244,24 +244,6 @@ public sealed class ServerTests : AgentTests
         Assert.DoesNotContain("cv-find-jobs", await Mcp(server, list, claudeCode));
         Assert.Equal(8, Directory.GetDirectories(Path.Combine(claude, "skills")).Length);
         Assert.Equal("My own", File.ReadAllText(own));
-
-        // One from before email was blocked is brought up to date, unless the user changed it.
-        string Skill(string name) => Path.Combine(claude, "skills", name, "SKILL.md");
-        var text = File.ReadAllText(Skill("cv-find-jobs"));
-        Assert.Contains("\ndisallowed-tools: \"mcp__*mail*__*send*, ", text);
-        File.WriteAllLines(Skill("cv-find-jobs"), text.TrimEnd('\n').Split('\n').Where(line => !line.StartsWith("disallowed-tools", StringComparison.Ordinal)));
-        var mine = File.ReadAllText(Skill("cv-make-resumes")).Replace("---\n\n", "model: haiku\n---\n\n");
-        File.WriteAllText(Skill("cv-make-resumes"), mine);
-        await Mcp(server, list);
-        Assert.Equal(text, File.ReadAllText(Skill("cv-find-jobs")));
-        Assert.Equal(mine, File.ReadAllText(Skill("cv-make-resumes")));
-
-        // Checking email says when nothing keeps agents from sending any.
-        Task<string> Instructions(string command) => Mcp(server, Message("tools/call", new { name = "get_instructions", arguments = new { command } }));
-        Assert.Contains("guardrail is off", await Instructions("cv-check-email"));
-        Assert.DoesNotContain("guardrail is off", await Instructions("find-jobs"));
-        new EmailGuard(Store, claude).Turn(true);
-        Assert.DoesNotContain("guardrail is off", await Instructions("check-email"));
     }
 
     [Fact]
