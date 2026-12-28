@@ -4,19 +4,12 @@ import Foundation
 #if canImport(CoreText)
 import CoreGraphics
 import CoreText
-import PDFKit
 
 extension ResumeMaker {
     /// `fonts` is the folder with the resume's font.
     public convenience init(store: Store, fonts: URL, report: @escaping @Sendable (String) -> Void = { _ in }) throws {
         let printer = try Printer(fonts: fonts)
         self.init(store: store, typesetter: printer, draw: { try printer.pdf($0, $1) }, report: report)
-    }
-
-    /// The text of a PDF as other software reads it, or nil if it doesn't have exactly one page.
-    static func textOfOnlyPage(_ pdf: Data) throws -> String? {
-        guard let document = PDFDocument(data: pdf), document.pageCount == 1 else { return nil }
-        return document.page(at: 0)?.string
     }
 }
 
@@ -131,10 +124,5 @@ struct Printer: Typesetter, @unchecked Sendable {
         context.closePDF()
         return data as Data
     }
-}
-#else
-extension ResumeMaker {
-    /// PDFs are only made and read on a Mac. Elsewhere, tests hand in text in place of a PDF.
-    static func textOfOnlyPage(_ pdf: Data) throws -> String? { String(decoding: pdf, as: UTF8.self) }
 }
 #endif

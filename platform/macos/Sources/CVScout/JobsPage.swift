@@ -1,11 +1,40 @@
 import CVScoutCore
 import SwiftUI
 
+/// Where every job is, from being found to being applied to. The jobs of a circle show below it.
 struct JobsPage: View {
+    let store: Store
+    @State private var browser = JobBrowser()
+    @State private var counts = Live<[JobStage: Int]>()
+
+    var body: some View {
+        GeometryReader { page in
+            VStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    if let problem = counts.problem { ProblemText(text: problem).padding(20) }
+                    Pipeline(counts: counts.value, open: browser.stage) { stage in
+                        browser.open(stage == browser.stage ? nil : stage)
+                        stopTyping()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: browser.stage == nil ? .infinity : min(max(276, page.size.height * 0.36), 340))
+                if let stage = browser.stage {
+                    Rectangle().fill(Color.hairline).frame(height: 1)
+                    StageJobs(store: store, stage: stage, browser: $browser).frame(maxHeight: .infinity)
+                }
+            }
+        }
+        .task { await counts.follow(store) { db in try store.jobsPerStage(db) } }
+    }
+}
+
+/// The jobs of one circle, with the picked one next to them.
+private struct StageJobs: View {
     private static let rowHeight: CGFloat = 32
 
     let store: Store
-    @State private var browser = JobBrowser()
+    let stage: JobStage
+    @Binding var browser: JobBrowser
     @State private var live = Live<JobPage>()
     @State private var work = Action()
     @State private var isAdding = false
@@ -14,7 +43,7 @@ struct JobsPage: View {
         GeometryReader { page in
             let width = max(520, page.size.width * 0.62)
             HStack(spacing: 0) {
-                list.frame(width: width)
+                list(width).frame(width: width)
                 Rectangle().fill(Color.hairline).frame(width: 1)
                 Group {
                     if let job = browser.current { JobView(store: store, id: job.id, isNarrow: page.size.width - width < 480) { browser.leave(job.id) }.id(job.id) }
@@ -25,16 +54,16 @@ struct JobsPage: View {
         .task(id: browser.query) { [query = browser.query] in await live.follow(store) { db in try store.jobs(db, query) } }
         .onChange(of: live.value) { if let page = live.value { browser.show(page) } }
         .onPageKey(press)
-        .sheet(isPresented: $isAdding) { AddJob(store: store) { browser.open(.accepted) } }
+        .sheet(isPresented: $isAdding) { AddJob(store: store) { browser.open(.found) } }
     }
 
-    private var list: some View {
+    private func list(_ width: CGFloat) -> some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                toolbar
+                toolbar(width)
                 if let problem = work.problem ?? live.problem { ProblemText(text: problem) }
             }
-            .padding(20)
+            .padding(.horizontal, 20).padding(.vertical, 12)
             Rectangle().fill(Color.hairline).frame(height: 1)
             GeometryReader { area in
                 table(area.size.width)
@@ -46,25 +75,35 @@ struct JobsPage: View {
         }
     }
 
-    private var toolbar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Tabs(
-                    "Which jobs", Binding { browser.list } set: { browser.open($0); stopTyping() },
-                    [(.new, "To review"), (.held, "Held"), (.accepted, "Interested"), (.rejected, "Not interested")])
-                Spacer(minLength: 0)
+    private func toolbar(_ width: CGFloat) -> some View {
+        HStack(spacing: 8) {
+            SearchField(text: $browser.search).onSubmit { stopTyping() }
+            if stage.isBeforeResume {
+                ScoutPicker(
+                    "Which jobs", Binding { browser.list } set: { browser.narrow(to: $0) },
+                    [(.all, "All"), (.new, "To review"), (.held, "Held"), (.accepted, "Interested")])
             }
-            HStack(spacing: 8) {
-                SearchField(text: $browser.search).onSubmit { stopTyping() }
-                ScoutPicker("Remote", $browser.remote, [(nil, "Remote or not"), (true, "Remote: yes"), (false, "Remote: no")])
-                Button("Add a job") { isAdding = true }.buttonStyle(.scout).fixedSize()
+            ScoutPicker("Remote", $browser.remote, [(nil, "Remote or not"), (true, "Remote: yes"), (false, "Remote: no")])
+            // Nobody has rated a job that was just added, so that's where it shows up.
+            if stage == .found {
+                if width > 640 {
+                    Button("Add a job") { isAdding = true }.buttonStyle(.scout).fixedSize()
+                } else {
+                    IconButton("plus", "Add a job", "Add a job") { isAdding = true }
+                }
             }
+            IconButton("xmark", "Close the list", "Close the list") { close() }
         }
     }
 
     // MARK: - Keys
 
-    /// Q and E turn the page. W, A, S, D and the arrow keys move between jobs.
+    private func close() {
+        browser.open(nil)
+        stopTyping()
+    }
+
+    /// Q and E turn the page. W, A, S, D and the arrow keys move between jobs. Escape closes the list.
     private func press(_ event: NSEvent) -> Bool {
         switch event.specialKey {
         case .upArrow, .leftArrow: browser.step(-1)
@@ -75,6 +114,7 @@ struct JobsPage: View {
             case "e": browser.turnPage(1)
             case "w", "a": browser.step(-1)
             case "s", "d": browser.step(1)
+            case "\u{1B}": close()
             default: return false
             }
         }
@@ -92,15 +132,15 @@ struct JobsPage: View {
 
     /// Without room for everything, where and when matter least.
     private func columns(_ width: CGFloat) -> [Column] {
-        let isInterested = browser.list == .accepted
+        let hasProgress = stage.isUnderway
         var columns = [Column(id: .title, name: "Title", width: nil), Column(id: .company, name: "Company", width: width > 620 ? 120 : 108)]
         if width > 760 { columns.append(Column(id: .location, name: "Location", width: width * 0.16)) }
-        if width > (isInterested ? 1060 : 900) { columns.append(Column(id: .workplace, name: "Mode", width: 76)) }
+        if width > (hasProgress ? 1060 : 900) { columns.append(Column(id: .workplace, name: "Mode", width: 76)) }
         if width > 620 { columns.append(Column(id: .pay, name: "Pay", width: 104, isNumber: true)) }
-        if width > (isInterested ? 960 : 700) { columns.append(Column(id: .posted, name: "Posted", width: 96, isNumber: true)) }
+        if width > (hasProgress ? 960 : 700) { columns.append(Column(id: .posted, name: "Posted", width: 96, isNumber: true)) }
         // The job next to the list shows the fit too.
-        if width > 620 || !isInterested { columns.append(Column(id: .fit, name: "Fit", width: 84)) }
-        if isInterested { columns.append(Column(id: .progress, name: "Progress", width: 108)) }
+        if width > 620 || !hasProgress { columns.append(Column(id: .fit, name: "Fit", width: 84)) }
+        if hasProgress { columns.append(Column(id: .progress, name: "Progress", width: 108)) }
         return columns
     }
 
@@ -150,10 +190,10 @@ struct JobsPage: View {
     private var empty: String {
         if !browser.search.isEmpty || browser.remote != nil { return "No job matches that search and filter." }
         return switch browser.list {
-        case .new: "Every job found so far has been reviewed."
-        case .held: "Nothing is held back. “To review” shows two jobs per company, and any others wait here until it’s their turn."
-        case .accepted: "Nothing here yet. Jobs you or an agent pick under “To review” wait here until you apply."
-        case .rejected, .all: "No jobs here."
+        case .new: "Nothing to review here."
+        case .held: "Nothing is held back here. “To review” shows two jobs per company, and any others are held until it’s their turn."
+        case .accepted: "None of the jobs here have been picked yet."
+        case .rejected, .all: stage.whenEmpty
         }
     }
 
@@ -226,7 +266,7 @@ private struct JobRow: View {
         case .pay: Text(job.pay ?? "")
         case .posted: Text(job.postedAt.map(ago) ?? "")
         case .fit: FitTrack(fit: job.fit, reason: job.fitReason)
-        case .progress: if let progress = job.progress { ProgressLabel(progress: progress) }
+        case .progress: if let progress = job.progress { ProgressLabel(progress: progress) } else { Text("Undecided") }
         }
     }
 

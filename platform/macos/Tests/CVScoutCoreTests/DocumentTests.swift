@@ -43,7 +43,7 @@ struct DocumentTests {
         await expectRefused("There are: ") { _ = try store.document(named: "../README") }
         await expectRefused("versions") { _ = try store.document(named: "job-fit", version: 1) }
         #expect(ExperienceLayout.problems(try store.document(named: "experience-template")) == [])
-        #expect(try store.instructions().map(\.name) == ["set-up", "find-jobs", "rate-jobs", "make-resumes", "prepare-applications", "submit-applications"])
+        #expect(try store.instructions().map(\.name) == ["set-up", "find-jobs", "rate-jobs", "make-resumes", "screen-resumes", "prepare-applications", "submit-applications"])
         for name in ["/rate-jobs", "/cv-rate-jobs"] { #expect(try store.instructions(named: name).text.contains("list_jobs_needing")) }
         #expect(try store.instructions().allSatisfy { !$0.description.isEmpty })
     }

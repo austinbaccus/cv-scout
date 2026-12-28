@@ -10,7 +10,7 @@ from cv_scout import config, data_file, db, documents, store
 from cv_scout.db import pool
 
 TABLES = (
-    "sources, jobs, applications, application_events, resumes, drafts, saved_answers, candidates, candidate_searches,"
+    "sources, jobs, applications, application_events, resumes, resume_screenings, drafts, saved_answers, candidates, candidate_searches,"
     " document_versions, profile"
 ).split(", ")
 JOB = {"url": "https://example.com/jobs/1", "title": "Nurse\twith tab", "company": "Acme \\N Käse\nCo"}
@@ -59,6 +59,7 @@ def exported(client, resumes):
         conn.execute("INSERT INTO saved_answers (job_id, question, answer) VALUES (%s, 'Why?', 'Because')", (job,))
         conn.execute("INSERT INTO candidates (feed, board) VALUES ('lever', 'acme')")
         conn.execute("INSERT INTO resumes (job_id, content) VALUES (%s, '{\"a\": \"\\\\n\"}')", (other,))
+        conn.execute("INSERT INTO resume_screenings (resume_id, verdict, reasons) SELECT id, 'interview', '{Fits}' FROM resumes")
         conn.execute("INSERT INTO drafts (job_id, form_url, state) VALUES (%s, 'https://example.com', 'ready')", (other,))
     before = contents()
     answer = client.get("/api/data-file")
@@ -122,11 +123,12 @@ def test_an_approval_does_not_travel(client, exported):
 
 def test_a_file_from_an_older_version_gets_the_later_migrations(client, exported):
     data, before = exported
-    # As if it was made before 0012, which added a column to saved_answers.
+    # As if it was made before 0012, which added a column to saved_answers, and before 0014, which added resume_screenings.
     old = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("about.json"))
     names = [n for n in old["migrations"] if n < "0012"]
     tables = old["tables"] | {"saved_answers": [c for c in old["tables"]["saved_answers"] if c != "company"]}
     data = changed(data, "about.json", about(migrations=names, tables=tables))
+    before["resume_screenings"] = []
     data = changed(data, "tables/saved_answers", lambda text: b"\t".join(text.rstrip(b"\n").split(b"\t")[:-1]) + b"\n")
     assert load(client, data).status_code == 204
     assert contents() == before

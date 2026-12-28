@@ -16,7 +16,38 @@ enum JobSQL {
           WHEN d.state = 'approved' THEN 'approved'
           WHEN d.state = 'ready' THEN 'to_approve'
           WHEN d.state = 'needs_user' THEN 'needs_you'
-          ELSE 'resume_ready' END
+          WHEN c.id IS NULL THEN 'to_screen'
+          WHEN c.verdict = 'interview' OR c.overruled_at IS NOT NULL THEN 'resume_ready'
+          WHEN c.verdict = 'improve' AND \(timesToImprove) <= \(Store.rewrites) THEN 'needs_rewrite'
+          ELSE 'decide_resume' END
+        """
+
+    private static let timesToImprove = """
+        (SELECT count(*) FROM resume_screenings oc JOIN resumes o ON o.id = oc.resume_id WHERE o.job_id = j.id AND oc.verdict = 'improve')
+        """
+
+    /// The highest fit that still counts as bad: see docs/job-fit.md.
+    static let badFit = 2
+
+    /// The stage that a job is in. Until it has a resume, the job stays where its fit puts it.
+    static let stage = """
+        CASE
+          WHEN a.outcome IN ('offer', 'no_offer', 'no_interview', 'withdrawn') THEN a.outcome
+          WHEN a.outcome = 'interviewing' OR a.stage <> 'applied' THEN 'interview'
+          WHEN a.id IS NOT NULL THEN 'applied'
+          WHEN j.status = 'rejected' THEN 'not_interested'
+          WHEN \(progress) = 'check_sent' THEN 'needs_attention'
+          WHEN j.closed_at IS NOT NULL THEN 'not_interested'
+          WHEN \(progress) = 'needs_you' THEN 'needs_attention'
+          WHEN \(progress) = 'to_approve' THEN 'to_approve'
+          WHEN \(progress) IN ('approved', 'sending') THEN 'approved'
+          WHEN \(progress) = 'resume_ready' THEN 'screened'
+          WHEN \(progress) IN ('making_resume', 'to_screen') THEN 'resume_made'
+          WHEN \(progress) IN ('resume_problem', 'needs_rewrite', 'decide_resume') OR (j.status = 'accepted' AND r.state = 'sent_back')
+            THEN 'resume_needs_work'
+          WHEN j.fit = 0 THEN 'found'
+          WHEN j.fit <= \(badFit) THEN 'bad_fit'
+          ELSE 'rated' END
         """
 
     static let columns = """
@@ -29,6 +60,7 @@ enum JobSQL {
          FROM jobs j LEFT JOIN sources s ON s.id = j.source_id LEFT JOIN applications a ON a.job_id = j.id
          LEFT JOIN drafts d ON d.job_id = j.id
          LEFT JOIN resumes r ON r.id = (SELECT max(id) FROM resumes WHERE job_id = j.id)
+         LEFT JOIN resume_screenings c ON c.resume_id = r.id
         """
 
     /// The finder's score, and a bonus for a place the user prefers and for being new.
@@ -106,6 +138,10 @@ extension Store {
             filters.append("\(JobSQL.progress) = :progress")
             arguments += ["progress": progress.rawValue]
         }
+        if let stage = query.stage {
+            filters.append("\(JobSQL.stage) = :stage")
+            arguments += ["stage": stage.rawValue]
+        }
         for (i, word) in query.search.lowercased().split(whereSeparator: \.isWhitespace).enumerated() {
             filters.append("instr(fold(concat_ws(' ', j.company, j.title, j.location)), :word\(i)) > 0")
             arguments += ["word\(i)": String(word)]
@@ -120,6 +156,16 @@ extension Store {
                 LIMIT :limit OFFSET :offset
                 """, arguments: arguments)
         return JobPage(total: total, offset: max(0, query.offset), items: items)
+    }
+
+    /// How many jobs are in each circle of the Jobs page.
+    public func jobsPerStage() throws -> [JobStage: Int] { try database.read { try self.jobsPerStage($0) } }
+
+    public func jobsPerStage(_ db: Database) throws -> [JobStage: Int] {
+        struct Counted: StoredRow { let stage: JobStage, n: Int }
+        let counted = try Counted.fetchAll(
+            db, sql: "SELECT \(JobSQL.stage) AS stage, count(*) AS n \(JobSQL.from) GROUP BY 1", arguments: moments)
+        return Dictionary(uniqueKeysWithValues: counted.map { ($0.stage, $0.n) })
     }
 
     public func job(_ id: Int64) throws -> Job { try database.read { try self.job($0, id) } }

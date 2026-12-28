@@ -8,14 +8,14 @@ import SystemConfiguration
 
 /// The pages, in the order of the sidebar.
 enum Page: String, CaseIterable, Identifiable {
-    case stats, jobs, applications, sources, aboutMe, mcp, settings
+    case jobs, stats, applications, sources, aboutMe, mcp, settings
 
     var id: Self { self }
 
     var name: String {
         switch self {
-        case .stats: "Stats"
         case .jobs: "Jobs"
+        case .stats: "Stats"
         case .applications: "Applications"
         case .sources: "Sources"
         case .aboutMe: "About Me"
@@ -75,7 +75,7 @@ final class AppModel {
 
     private(set) var state = State.failed("Starting…")
     private(set) var server = ServerState.starting
-    var page = Page.stats
+    var page = Page.jobs
     let updates = Updates()
 
     /// Remembered, and shown the first time.

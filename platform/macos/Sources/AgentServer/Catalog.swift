@@ -4,7 +4,7 @@ import MCP
 
 /// What agents are told: the tools with their arguments, and what the server is for.
 ///
-/// It comes from `shared/mcp.json`, which is made from the portable version's server, so an agent finds the same in both.
+/// It comes from `shared/mcp.json`, which every native app reads. An agent finds the same tools in the portable version, except those for screening.
 struct Catalog: Decodable {
     let instructions: String
     let tools: [Tool]
@@ -45,6 +45,8 @@ enum ToolName: String, CaseIterable {
     case saveResume = "save_resume"
     case checkResume = "check_resume"
     case getResumeFile = "get_resume_file"
+    case getResumeToScreen = "get_resume_to_screen"
+    case saveScreening = "save_screening"
     case getSavedAnswers = "get_saved_answers"
     case savePreparedApplication = "save_prepared_application"
     case getPreparedApplication = "get_prepared_application"
