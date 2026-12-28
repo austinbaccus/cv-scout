@@ -20,7 +20,8 @@ struct JobsPage: View {
                 .frame(maxWidth: .infinity, maxHeight: browser.stage == nil ? .infinity : min(max(276, page.size.height * 0.36), 340))
                 if let stage = browser.stage {
                     Divider()
-                    StageJobs(store: store, stage: stage, browser: $browser).frame(maxHeight: .infinity)
+                    StageJobs(store: store, stage: stage, width: page.size.width, browser: $browser)
+                        .frame(maxHeight: .infinity).frame(width: page.size.width, alignment: .leading)
                 }
             }
         }
@@ -46,6 +47,8 @@ private struct StageJobs: View {
 
     let store: Store
     let stage: JobStage
+    /// Of the page. The two halves ask for exactly this much together, or the split view gets wider than the window.
+    let width: CGFloat
     @Binding var browser: JobBrowser
     @State private var live = Live<JobPage>()
     @State private var work = Action()
@@ -53,13 +56,13 @@ private struct StageJobs: View {
 
     var body: some View {
         HSplitView {
-            list.frame(minWidth: 420, idealWidth: 900, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            list.frame(minWidth: 420, idealWidth: max(420, width * 0.6), maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             GeometryReader { side in
                 if let job = browser.current {
                     JobView(store: store, id: job.id, isNarrow: side.size.width < 480) { browser.leave(job.id) }.id(job.id)
                 }
             }
-            .frame(minWidth: 300, idealWidth: 520, maxWidth: 900, minHeight: 0, maxHeight: .infinity)
+            .frame(minWidth: 300, idealWidth: max(300, width * 0.4), maxWidth: max(300, width - 420), minHeight: 0, maxHeight: .infinity)
         }
         .search($browser.search)
         .toolbar {

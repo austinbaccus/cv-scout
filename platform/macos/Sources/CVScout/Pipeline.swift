@@ -202,7 +202,7 @@ private struct Bubble: View {
         Button(action: pick) {
             Text(count.map(short) ?? "").font(numbers(size)).lineLimit(1).minimumScaleFactor(0.5)
                 .contentTransition(.numericText(value: Double(count ?? 0))).animation(.default, value: count)
-                .foregroundStyle(isOpen ? AnyShapeStyle(.white) : count == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                .foregroundStyle(count == 0 && !isOpen ? .secondary : .primary)
                 .frame(width: inside, height: inside)
         }
         .roundGlass(isOn: isOpen)

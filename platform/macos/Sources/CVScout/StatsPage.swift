@@ -180,6 +180,7 @@ private struct ActivityGrid: View {
         most = counts.values.max() ?? 0
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
+        calendar.locale = Locale(identifier: "en_US")
         let style = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
         let last = (try? style.parse(today)) ?? .now
         let start = calendar.date(byAdding: .day, value: -(calendar.component(.weekday, from: last) - 1 + (Self.weekCount - 1) * 7), to: last)!
@@ -188,8 +189,10 @@ private struct ActivityGrid: View {
             let dates = (0..<7).map { calendar.date(byAdding: .day, value: week * 7 + $0, to: start)! }
             let new = calendar.component(.month, from: dates[0])
             defer { month = new }
+            // The first weeks can be the end of a month, whose name would run into the next one.
+            let isShort = week == 0 && calendar.component(.month, from: calendar.date(byAdding: .day, value: 14, to: dates[0])!) != new
             return Week(
-                id: week, month: new != month && week < Self.weekCount - 2 ? calendar.shortMonthSymbols[new - 1] : nil,
+                id: week, month: new != month && week < Self.weekCount - 2 && !isShort ? calendar.shortMonthSymbols[new - 1] : nil,
                 days: dates.filter { $0 <= last }.map { date in
                     let name = date.formatted(style)
                     return Day(id: name, count: counts[name] ?? 0)
