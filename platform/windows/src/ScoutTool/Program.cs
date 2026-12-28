@@ -123,5 +123,23 @@ foreach (var (n, job) in jobs.TakeLast(8).Index())
     var draft = await store.SaveDraft(job.Id, $"{job.Url}/apply", answers, missing, n == 1 ? "The form has a captcha." : null, n == 1 ? Attention.AntiAi : null);
     if (n == 4) store.Approve([new(draft)]);
 }
+// Accounts on Workday sites: one that works, one that needs the user, and an application left to the user before agents could have one.
+store.LetAgentsUseAccounts(true);
+foreach (var (n, job) in jobs.SkipLast(12).TakeLast(3).Index())
+{
+    store.Judge(job.Id, accept: true, Decider.User);
+    var resume = store.SaveResume(job.Id, "{}");
+    store.FinishResume(resume.Id, "%PDF-1.7 made up"u8.ToArray(), pageFill: 95);
+    store.SaveScreening(job.Id, resume.Id, Verdict.Interview, ["It shows everything the posting asks for."], requirements: shown);
+    var draft = await store.SaveDraft(job.Id, $"https://example{n}.wd5.myworkdayjobs.com/jobs/{job.Id}/apply", answers, [],
+        n == 2 ? "Workday wants an account before the form opens." : null, n == 2 ? Attention.AccountNeeded : null);
+    if (n == 2) continue;
+    store.Approve([new(draft)]);
+    store.StartSubmission(job.Id);
+    store.AccountToUse(job.Id);
+    store.SaveAccount(job.Id, n == 0 ? AccountState.Working : AccountState.Locked, n == 0 ? null : "The site says that the account is locked after too many tries.");
+    store.FinishSubmission(job.Id, n == 0 ? SubmissionResult.Sent : SubmissionResult.NotSent, n == 0 ? "Thank you for applying." : "The account is locked.",
+        blocked: n == 1, blockerKind: n == 1 ? Attention.AccountNeeded : null);
+}
 Console.WriteLine($"Filled {folder}");
 return 0;

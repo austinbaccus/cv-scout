@@ -77,7 +77,7 @@ wait_until "The window didn't close again" has_windows 0
 go Stats
 wait_until "The menu didn't bring the window back" has_windows 1
 picture stats-empty
-for page in Applications Sources "About Me" MCP; do
+for page in Applications Sources "About Me" MCP Accounts; do
   go "$page"
   check_sidebar "$page without data"
 done
@@ -116,13 +116,13 @@ ask "click menu item \"Hide Sidebar\" of menu 1 of menu bar item \"View\" of men
 sleep 1
 picture no-sidebar
 ask "click menu item \"Show Sidebar\" of menu 1 of menu bar item \"View\" of menu bar 1" >/dev/null
-for page in Jobs Stats Applications Sources "About Me" MCP; do
+for page in Jobs Stats Applications Sources "About Me" MCP Accounts; do
   go "$page"
   picture "$(echo "$page" | tr 'A-Z ' 'a-z-')"
   check_sidebar "$page"
 done
 ask "set size of window 1 to {960, 480}" >/dev/null
-for page in Jobs Stats Applications Sources "About Me" MCP; do
+for page in Jobs Stats Applications Sources "About Me" MCP Accounts; do
   go "$page"
   check_sidebar "$page in a small window"
 done
@@ -293,7 +293,7 @@ print("The screen becomes", largest.width, "by", largest.height, CGCompleteDispl
   sleep 3
   ask "set size of window 1 to {2200, 1250}" >/dev/null
   sleep 2
-  for page in Stats Jobs Applications Sources "About Me" MCP; do
+  for page in Stats Jobs Applications Sources "About Me" MCP Accounts; do
     go "$page"
     window="$(osascript -l JavaScript <<END
 ObjC.import("CoreGraphics")

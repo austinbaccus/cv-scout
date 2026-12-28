@@ -42,7 +42,9 @@ internal sealed partial class DraftDialog : Dialog
             draft.Progress == JobProgress.CheckSent
                 ? Ui.Banner("An agent may have sent this, but saw no confirmation. Look for a confirmation email first, then say what happened.") : null,
             draft.Blocker is { } blocker
-                ? Ui.Banner($"{blocker} You have to send this one yourself: open the form, copy the answers below, and press “I applied”.") : null,
+                ? Ui.Banner(blocker + (Store.NeedsOnlyAnAccount(draft)
+                    ? " If you allowed it under Accounts, an agent can make the account and sign in. You still approve the application first. Or send it yourself, and press “I applied”."
+                    : " You have to send this one yourself: open the form, copy the answers below, and press “I applied”.")) : null,
             draft.Note is { } note && note != draft.Blocker ? Ui.Note(note) : null);
         if (draft.IsEditable)
         {
@@ -85,6 +87,12 @@ internal sealed partial class DraftDialog : Dialog
         switch (draft.Progress)
         {
             case JobProgress.NeedsYou:
+                if (Store.NeedsOnlyAnAccount(draft))
+                {
+                    var shown = new ShownDraft(draft);
+                    Add("Let an agent sign in", () => Stay(store => { store.LetAgentsSignIn([shown]); return store.Draft(job); }),
+                        help: "An agent makes the account when it sends this, or uses the one it has");
+                }
                 Add("I applied", () => Finish(store => store.AddApplication(job)), draft.Blocker is null ? Ui.Kind.Secondary : Ui.Kind.Primary);
                 break;
             case JobProgress.ToApprove when !isEditing:

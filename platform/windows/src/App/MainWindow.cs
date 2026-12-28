@@ -125,6 +125,7 @@ internal sealed partial class MainWindow : Window
                 PageName.Sources => new SourcesPage(app),
                 PageName.AboutMe => new AboutMePage(app),
                 PageName.Mcp => new McpPage(app),
+                PageName.Accounts => new AccountsPage(app),
                 _ => new SettingsPage(app),
             };
             StopTyping();

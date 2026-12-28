@@ -243,11 +243,12 @@ internal sealed partial class Copyable : Grid
         (Padding, Background, CornerRadius) = (new(10), Look.RowHover, new(6));
     }
 
-    public static void Copy(string text)
+    /// <param name="isSecret">Not kept in the clipboard's history or sent to other devices.</param>
+    public static void Copy(string text, bool isSecret = false)
     {
         var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
         data.SetText(text);
-        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContentWithOptions(data, new() { IsAllowedInHistory = !isSecret, IsRoamable = !isSecret });
         // It stays there when the app quits.
         Windows.ApplicationModel.DataTransfer.Clipboard.Flush();
     }

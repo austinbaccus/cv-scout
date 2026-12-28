@@ -4,7 +4,7 @@ using Microsoft.UI.Dispatching;
 namespace CVScout.Desktop;
 
 /// <summary>The pages, in the order of the sidebar.</summary>
-internal enum PageName { Jobs, Stats, Applications, Sources, AboutMe, Mcp, Settings }
+internal enum PageName { Jobs, Stats, Applications, Sources, AboutMe, Mcp, Accounts, Settings }
 
 /// <summary>What the whole window shares.</summary>
 internal sealed class AppModel

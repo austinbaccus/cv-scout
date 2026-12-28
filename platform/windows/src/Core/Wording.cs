@@ -205,6 +205,17 @@ public static class Wording
         };
     }
 
+    extension(AccountState state)
+    {
+        public string Label => state switch
+        {
+            AccountState.New => "Not made yet",
+            AccountState.Waiting => "Waiting for the email to confirm",
+            AccountState.Working => "Works",
+            _ => "Needs you",
+        };
+    }
+
     extension(Outcome outcome)
     {
         public string Label => outcome switch

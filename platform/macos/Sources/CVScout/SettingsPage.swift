@@ -129,7 +129,8 @@ private struct AllData: View {
                 Text(
                     """
                     One file with your jobs, applications, sources, documents, answers, preferences and resumes. Use it to bring everything \
-                    over from the portable version, to move to another Mac, or to keep a copy. It has personal details, so keep it to yourself.
+                    over from the portable version, to move to another Mac, or to keep a copy. It has personal details, so keep it to yourself. \
+                    Accounts on job sites and their passwords aren’t in it.
                     """
                 ).note()
                 HStack(spacing: 8) {

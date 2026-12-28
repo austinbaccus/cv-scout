@@ -137,4 +137,22 @@ for (n, job) in jobs.suffix(8).enumerated() {
         job: job.id, formURL: "\(job.url)/apply", answers: answers, missing: missing, blocker: n == 1 ? "The form has a captcha." : nil, blockerKind: n == 1 ? .antiAI : nil)
     if n == 4 { try store.approve([.init(draft)]) }
 }
+// Accounts on Workday sites: one that works, one that needs the user, and an application left to the user before agents could have one.
+try store.letAgentsUseAccounts(true)
+for (n, job) in jobs.dropLast(12).suffix(3).enumerated() {
+    try store.judge(job.id, accept: true, by: .user)
+    try store.saveResume(job: job.id, content: "{}")
+    guard let resume = try store.resume(forJob: job.id) else { continue }
+    try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 95))
+    try store.saveScreening(job: job.id, resume: resume.id, .interview, reasons: ["It shows everything the posting asks for."], requirements: shown)
+    let draft = try await store.saveDraft(
+        job: job.id, formURL: "https://example\(n).wd5.myworkdayjobs.com/jobs/\(job.id)/apply", answers: answers,
+        blocker: n == 2 ? "Workday wants an account before the form opens." : nil, blockerKind: n == 2 ? .accountNeeded : nil)
+    guard n < 2 else { continue }
+    try store.approve([.init(draft)])
+    try store.startSubmission(job: job.id)
+    _ = try store.accountToUse(job: job.id)
+    try store.saveAccount(job: job.id, n == 0 ? .working : .locked, note: n == 0 ? nil : "The site says that the account is locked after too many tries.")
+    try store.finishSubmission(job: job.id, n == 0 ? .sent : .notSent, note: n == 0 ? "Thank you for applying." : "The account is locked.", blocked: n == 1, blockerKind: n == 1 ? .accountNeeded : nil)
+}
 print("Filled \(arguments[0])")

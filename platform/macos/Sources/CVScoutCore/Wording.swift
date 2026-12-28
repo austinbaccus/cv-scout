@@ -84,6 +84,17 @@ extension Attention {
     }
 }
 
+extension AccountState {
+    public var name: String {
+        switch self {
+        case .new: "Not made yet"
+        case .waiting: "Waiting for the email to confirm"
+        case .working: "Works"
+        case .locked: "Needs you"
+        }
+    }
+}
+
 extension Stage {
     /// The results that make sense for how far an application got.
     public var outcomes: [Outcome] {

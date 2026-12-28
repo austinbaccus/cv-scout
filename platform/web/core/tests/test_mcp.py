@@ -12,6 +12,7 @@ NOT_TOOLS = {"resume_problems",
     "resume_download", "browser_navigate",
     "phone_screen", "no_interview", "no_offer",
     "browser_type", "browser_fill_form", "confirmation_links",
+    "blocker_kind", "security_code", "account_needed", "application_limit", "anti_ai",
     # Only in the native apps. The instructions use them if `sign_in_sites` isn't empty, and here it's never there.
     "sign_in_sites", "get_site_account", "save_site_account",
 }

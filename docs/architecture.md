@@ -98,6 +98,18 @@ The native apps say what an application that waits for you needs: a security cod
 
 The portable version has no screening: a finished resume is ready there. [`shared/cases/screenings.json`](../shared/cases/screenings.json) has the examples that the native apps must agree on.
 
+### Accounts on job sites
+
+Only the native apps have these, and only for Workday so far. `site_accounts` has one account per employer's site, and `site_account_rules` has the user's switch, which no MCP tool can change. [`shared/cases/sites.json`](../shared/cases/sites.json) says which addresses belong to which site.
+
+- `list_jobs_needing` gives the sites in `sign_in_sites`, which is empty while the switch is off. `get_site_account` then refuses too.
+- `get_site_account` only answers for an application that is being sent, so nobody signs up anywhere without an approval. The first time, it picks an unused password for the site.
+- An agent says what came of it with `save_site_account`. Only the user can unlock a `locked` account.
+- No MCP answer has a password, only its name. The passwords are in `site-passwords.env` in the data folder, which the Playwright MCP server gets with `--secrets`: it types the password where the agent typed the name, and puts the name in the place of the password in what it shows the agent. It reads the file only when it starts, so the file always has 200 unused passwords, and the oldest is used first.
+- The version of the Playwright MCP server is fixed on the MCP page, because all of this depends on it. Before raising it, check that `browser_type` and `browser_fill_form` still do that.
+
+The tables and the file aren't in Export everything, because an exported file is easily shared.
+
 There is no login, so a program on the network that calls the website's API directly could still approve something. The instructions forbid that.
 
 `GET /api/clean-up` counts old resumes and descriptions that nothing needs, and `POST` deletes them. Only the Settings page uses it. The jobs stay as records, or the finder would bring them back as new.

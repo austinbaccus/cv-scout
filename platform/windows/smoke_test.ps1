@@ -100,7 +100,7 @@ function Show-Bottom {
 }
 function Assert-Named([string]$Pattern) { if (-not (Find-Named $Pattern)) { throw "The window doesn't show `"$Pattern`"" } }
 function Assert-Well { if ((Read-Log) -match "went wrong|crashed|can't start|can't read") { throw 'Something went wrong in the app' } }
-$pages = 'jobs', 'stats', 'applications', 'sources', 'about-me', 'mcp', 'settings'
+$pages = 'jobs', 'stats', 'applications', 'sources', 'about-me', 'mcp', 'accounts', 'settings'
 
 try {
     Write-Host "The screen takes another size: $([Screen2]::Resize(1920, 1080))"
@@ -109,7 +109,7 @@ try {
     $first = Start-App
     Save-Picture first-start
     Assert-Named 'Welcome! Before jobs can be found*'
-    foreach ($n in 2..7) { Send-Keys "^$n"; Save-Picture "empty-$($pages[$n - 1])" }
+    foreach ($n in 2..8) { Send-Keys "^$n"; Save-Picture "empty-$($pages[$n - 1])" }
     Assert-Well
 
     Write-Host 'Agents can connect, and Claude Code gets the slash commands when it does'
@@ -130,7 +130,7 @@ try {
     if ($first.HasExited) { throw 'The first copy stopped' }
 
     Write-Host 'Quitting stops it'
-    Send-Keys '^7'
+    Send-Keys '^8'
     Press 'Quit'
     Wait-Until "It didn't quit" { $first.HasExited }
     if ((Read-Log) -notmatch 'CV Scout quits') { throw "It didn't quit as it should" }
@@ -144,7 +144,7 @@ try {
     Remove-Item "$data\logs" -Recurse
     $app1 = Start-App
     Save-Picture jobs
-    foreach ($n in 2..7) { Send-Keys "^$n"; Save-Picture $pages[$n - 1] }
+    foreach ($n in 2..8) { Send-Keys "^$n"; Save-Picture $pages[$n - 1] }
     Assert-Well
 
     Write-Host 'Keys move through the jobs'
@@ -164,7 +164,7 @@ try {
     Press 'Rated, *'; Assert-Named 'Page 1 of *'
     Send-Keys '{ESC}'
     if (Find-Named 'Page 1 of *') { throw "Escape didn't close the circle" }
-    foreach ($n in 2..7) { Send-Keys "^$n"; Save-Picture "small-$($pages[$n - 1])" }
+    foreach ($n in 2..8) { Send-Keys "^$n"; Save-Picture "small-$($pages[$n - 1])" }
     [Screen2]::SetWindowPos((Find-Window).Current.NativeWindowHandle, 0, 0, 0, 1440, 900, 4) | Out-Null
     Assert-Well
 
@@ -193,7 +193,7 @@ try {
     $isLight = (Get-ItemProperty $theme -Name AppsUseLightTheme -ErrorAction Ignore).AppsUseLightTheme -ne 0
     Set-ItemProperty $theme AppsUseLightTheme ([int](-not $isLight)) -Type DWord
     Start-Sleep 2
-    foreach ($n in 1..7) { Send-Keys "^$n"; Save-Picture "other-$($pages[$n - 1])" }
+    foreach ($n in 1..8) { Send-Keys "^$n"; Save-Picture "other-$($pages[$n - 1])" }
     Send-Keys '^1'; Press 'Rated, *'; Save-Picture other-jobs-rated
     Send-Keys '^4'; Press 'Edit'; Save-Picture other-dialog; Send-Keys '{ESC}'
     Assert-Well
