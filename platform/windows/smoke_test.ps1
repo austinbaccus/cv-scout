@@ -103,6 +103,12 @@ function Assert-Named([string]$Pattern) { if (-not (Find-Named $Pattern)) { thro
 function Assert-Well { if ((Read-Log) -match "went wrong|crashed|can't start|can't read") { throw 'Something went wrong in the app' } }
 $pages = 'stats', 'jobs', 'applications', 'sources', 'about-me', 'mcp', 'settings'
 
+# TEMPORARY
+$dumps = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\CV Scout.exe'
+New-Item C:\dumps -ItemType Directory -Force | Out-Null
+New-Item $dumps -Force | Out-Null
+New-ItemProperty $dumps DumpFolder -Value C:\dumps -PropertyType ExpandString -Force | Out-Null
+New-ItemProperty $dumps DumpType -Value 2 -PropertyType DWord -Force | Out-Null
 try {
     Write-Host "The screen takes another size: $([Screen2]::Resize(1920, 1080))"
 
@@ -218,6 +224,18 @@ try {
     Save-Picture problem
     $log = Read-Log
     Write-Host $log
+    # TEMPORARY: where the app stopped
+    Write-Host "Exited: $($first.HasExited) $($first.ExitCode)"
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction Ignore | Where-Object ProviderName -match 'Application Error|Windows Error|\.NET' | ForEach-Object { Write-Host $_.Message }
+    Start-Sleep 5
+    $dump = Get-ChildItem C:\dumps -ErrorAction Ignore | Select-Object -First 1
+    $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+    Write-Host "Dump: $dump, cdb: $(Test-Path $cdb)"
+    if ($dump -and (Test-Path $cdb)) {
+        $job = Start-Process $cdb "-z `"$($dump.FullName)`" -y srv*C:\symbols*https://msdl.microsoft.com/download/symbols -c `".lastevent;.ecxr;kc 60;!analyze -v;q`"" -RedirectStandardOutput C:\dumps\out.txt -PassThru
+        $job.WaitForExit(150000) | Out-Null
+        Get-Content C:\dumps\out.txt | Select-Object -First 400 | Write-Host
+    }
     # Next to the check on GitHub, so it can be read without the whole log.
     Write-Host "::error title=The app doesn't work::$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))%0A$(($log -split "`r?`n" | Select-Object -Last 40) -join '%0A')"
     exit 1
