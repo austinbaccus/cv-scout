@@ -17,9 +17,8 @@
   --btn-primary-fg: #ffffff;
   --btn-secondary-bg: #ffffff;
   --row-hover: #f5f5f5;
-  /* The one hue the app owns: the orange the mark is drawn in
-     (public/favicon.svg). It is the brand's, not the scheme's, so unlike every
-     token above it does not change between light and dark. */
+  /* The one hue the app owns. It is the brand's, not the scheme's, so unlike
+     every token above it does not change between light and dark. */
   --orange: rgb(255, 149, 31);
   --orange-ink: #a35400;
   /* For a field that failed validation. Picked to sit legibly on --bg in both

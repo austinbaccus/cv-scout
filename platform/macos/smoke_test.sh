@@ -263,6 +263,16 @@ picture jobs-keys
 
 # These are only for a person to look at, so they check nothing.
 look_closer() {
+  # The app's icon as macOS draws it.
+  swift -e 'import AppKit
+let icon = NSWorkspace.shared.icon(forFile: CommandLine.arguments[1])
+for size in [512, 64, 32, 16] {
+  let dots = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4,
+    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+  NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: dots)
+  icon.draw(in: NSRect(x: 0, y: 0, width: size, height: size))
+  try dots.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "dist/pictures/icon-\(size).png"))
+}' "$app" || echo "The icon has no picture"
   go Applications
   press 500 240 2; picture dialog-questions; escape
   press 500 335 2; picture dialog-approve; escape; picture applications-selected
