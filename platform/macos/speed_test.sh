@@ -134,6 +134,13 @@ screencapture -x dist/pictures/resizing.png
 resizing "Wider" 600 0
 resizing "Both" 600 150
 [ -z "${EXPERIMENT:-}" ] || {
+  if [ -n "${LOOP:-}" ]; then
+    for n in $(seq 24); do
+      resize 600 150
+      pgrep -f "CV Scout.app/Contents/MacOS" >/dev/null || { echo "The app is gone after $n more drags"; tail -5 "$log"; log show --last 1m --style compact --predicate 'process == "CVScout"' 2>/dev/null | grep -iE "exception|fatal|fault|terminat|crash|abort" | tail -40; exit 1; }
+    done
+    echo "Still open after 24 more drags"
+  fi
   [ -z "${PROFILE:-}" ] || {
     resize 600 150 &
     sleep 1; sample "$(pgrep -f "CV Scout.app/Contents/MacOS" | head -1)" 3 -mayDie -file dist/resizing.txt >/dev/null 2>&1; wait

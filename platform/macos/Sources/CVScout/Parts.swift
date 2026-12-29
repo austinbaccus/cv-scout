@@ -19,6 +19,40 @@ private struct PageSearch: ViewModifier {
     }
 }
 
+extension View {
+    /// While the user drags the window's edge, its width changes in steps of a few points, and it's exact again after that. For what
+    /// takes long to lay out, such as long text: most sizes that the window gets then need no new layout. speed_test.sh measures it.
+    func steppedWhileResizing() -> some View { modifier(Stepped()) }
+}
+
+private struct Stepped: ViewModifier {
+    @State private var isResizing = false
+
+    func body(content: Content) -> some View {
+        SteppedWidth(step: isResizing && !without.contains("stepping") ? 32 : 1) { content }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.willStartLiveResizeNotification)) { _ in isResizing = true }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification)) { _ in isResizing = false }
+    }
+}
+
+private struct SteppedWidth: Layout {
+    let step: CGFloat
+
+    private func stepped(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        guard let width = proposal.width, width.isFinite, width > step else { return proposal }
+        return ProposedViewSize(width: (width / step).rounded(.down) * step, height: proposal.height)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let size = subviews.first?.sizeThatFits(stepped(proposal)) else { return .zero }
+        return CGSize(width: max(size.width, proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 0), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: stepped(ProposedViewSize(width: bounds.width, height: proposal.height)))
+    }
+}
+
 /// A menu to choose one of a few things from.
 struct Choices<Choice: Hashable>: View {
     let label: String

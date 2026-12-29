@@ -124,7 +124,7 @@ private struct StageJobs: View {
         VStack(spacing: 0) {
             header
             if let problem = work.problem ?? live.problem { ProblemText(text: problem).padding(.horizontal, 16).padding(.bottom, 8) }
-            Color.clear.overlay { if !without.contains("table"), let room { table(room) } }
+            Color.clear.overlay { if !without.contains("table"), let room { if without.contains("exact") { table(room).steppedWhileResizing() } else { table(room) } } }
             .onGeometryChange(for: CGFloat.self) { area in Self.rooms.last { $0 < area.size.width } ?? 0 } action: { room = $0 }
             .onGeometryChange(for: Int.self) { Int(($0.size.height - Self.headerHeight) / Self.rowHeight) } action: { fittingRows = $0 }
         }

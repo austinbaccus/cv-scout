@@ -41,10 +41,11 @@ jobs:
           }
           "$(swift build --show-bin-path)/ScoutTool" many /tmp/ready
           export READY=/tmp/ready
-          run new nothing
-          for e in circles table job job,table job,table,circles head steps description chosen; do run new "$e"; done
-          PROFILE=yes run new nothing
-          for f in ~/Library/Logs/DiagnosticReports/*CVScout*; do [ -f "$f" ] || continue; echo "=== crash $f"; cp "$f" dist/; head -c 6000 "$f"; done
+          for e in nothing stepping exact nothing stepping exact job circles; do run new "$e"; done
+          # Drags until the app is gone, to see why.
+          LOOP=yes run new nothing
+          sleep 20
+          for f in ~/Library/Logs/DiagnosticReports/*.ips; do [ -f "$f" ] || continue; echo "=== crash $f"; cp "$f" dist/; head -c 30000 "$f"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -33,7 +33,7 @@ struct JobView: View {
                         .frame(maxWidth: 900, alignment: .leading) }
                 }
             }
-            .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20).frame(maxWidth: .infinity, alignment: .leading).steppedWhileResizing()
         }
         .task {
             await live.follow(store) { [id] db in
