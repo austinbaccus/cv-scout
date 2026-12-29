@@ -20,9 +20,38 @@ private struct PageSearch: ViewModifier {
 }
 
 extension View {
+    /// Says what a size means once, and again when it's done changing. During a resize it would be for each step, and making a table
+    /// again takes long.
+    func onSettledChange<Value: Equatable & Sendable>(
+        of value: @escaping @Sendable (GeometryProxy) -> Value, action: @escaping @MainActor (Value) -> Void
+    ) -> some View { modifier(Settled(value: value, action: action)) }
+
+    /// For a table that shows more columns from each of these widths. It's made anew when they change, because the app crashes now and
+    /// then when a table that is being laid out gets another column: AppKit then says "Invalid view geometry: width is NaN".
+    func anewForColumns(from widths: [CGFloat], at width: CGFloat) -> some View { id(widths.count { width > $0 }) }
+
     /// While the user drags the window's edge, its width changes in steps of a few points, and it's exact again after that. For what
     /// takes long to lay out, such as long text: most sizes that the window gets then need no new layout. speed_test.sh measures it.
     func steppedWhileResizing() -> some View { modifier(Stepped()) }
+}
+
+private struct Settled<Value: Equatable & Sendable>: ViewModifier {
+    let value: @Sendable (GeometryProxy) -> Value
+    let action: @MainActor (Value) -> Void
+    /// The last change, which waits for another one. nil before the first, which doesn't wait.
+    @State private var waiting: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: Value.self, of: value) { new in
+            let isFirst = waiting == nil
+            waiting?.cancel()
+            if isFirst { action(new) }
+            waiting = Task {
+                guard !isFirst, (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+                action(new)
+            }
+        }
+    }
 }
 
 private struct Stepped: ViewModifier {

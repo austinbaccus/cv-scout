@@ -133,6 +133,16 @@ mkdir -p dist/pictures
 screencapture -x dist/pictures/resizing.png
 resizing "Wider" 600 0
 resizing "Both" 600 150
+[ -z "${DRAGS:-}" ] || {
+  for n in $(seq "$DRAGS"); do
+    # Quick ones and slow ones, with pauses in which the columns change.
+    resize 600 150; [ $((n % 3)) != 0 ] || sleep 0.3
+    pgrep -f "CV Scout.app/Contents/MacOS" >/dev/null || { echo "The app is gone after $n drags"; exit 1; }
+  done
+  resizing "After $DRAGS drags" 600 150
+  echo "=== Still open after $DRAGS drags"
+  exit 0
+}
 
 go Applications
 # Looking for a part of the window takes long with many rows, and this list is short.

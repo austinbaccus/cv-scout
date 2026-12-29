@@ -31,7 +31,7 @@ struct AccountsPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onSettledChange(of: { $0.size.width }) { width = $0 }
         .navigationSubtitle(live.value.map { count($0.accounts.count, "account") } ?? "")
         .task {
             await live.follow(store) { db in
@@ -116,6 +116,7 @@ struct AccountsPage: View {
         .contextMenu(forSelectionType: SiteAccount.ID.self) { ids in
             if let account = accounts.first(where: { ids.contains($0.id) }) { menu(account) }
         }
+        .anewForColumns(from: [860], at: width)
     }
 
     /// The same menu as a right click on the row.
