@@ -1,18 +1,9 @@
-# Builds the portable version of the Mac app and publishes it as a release each time a change to it is merged into main.
-# A pull request that changes the app is built and tested the same way, but not published.
-name: Mac release
+# Builds and tests the portable version of the Mac app, for a pull request that changes it and for each release.
+# mac-native.yml publishes the releases, and its run number is the version then.
+name: Portable Mac app
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "platform/web/**"
-      - "!platform/web/*/tests/**"
-      - "!platform/web/desktop/smoke_*"
-      - "shared/companies.csv"
-      - "shared/icon.png"
-      - "docs/**"
-      - "instructions/**"
+  workflow_call:
   pull_request:
     paths: ["platform/web/**", "shared/companies.csv", "shared/icon.png", ".github/workflows/mac-release.yml"]
 
@@ -29,7 +20,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     env:
-      VERSION: 0.2.${{ github.run_number }}
+      VERSION: 0.4.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -49,7 +40,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: mac-app
+          name: portable-app
           path: |
             platform/web/desktop/dist/*.dmg
             platform/web/desktop/dist/screenshot.png
@@ -57,22 +48,4 @@ jobs:
             platform/web/desktop/dist/sidebar.png
             platform/web/desktop/dist/fullscreen.png
             platform/web/desktop/dist/problem.png
-          retention-days: 1
-
-  release:
-    if: github.event_name == 'push'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      VERSION: 0.2.${{ github.run_number }}
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: mac-app
-      - name: Publish
-        run: >
-          gh release create "v$VERSION" CV-Scout-Portable-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "CV Scout Portable $VERSION" --latest --generate-notes
+          retention-days: 7

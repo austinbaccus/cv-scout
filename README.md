@@ -12,7 +12,7 @@ Steps 2 and 3 are new and haven't been tried on many real job sites yet, so star
 
 You need an AI agent such as Claude Code, Claude Desktop or Codex, and a Mac with an Apple chip and macOS 15 or newer. There is also a version [for Windows](#on-windows).
 
-1. Download `CV-Scout-….dmg` from the newest [Mac release](https://github.com/austinbaccus/cv-scout/releases?q=mac-v&expanded=true), open it, and drag CV Scout to Applications.
+1. Download `CV-Scout-….dmg` from the [latest release](https://github.com/austinbaccus/cv-scout/releases/latest), open it, and drag CV Scout to Applications.
 2. Open it. The app isn't signed with an Apple developer account, so macOS blocks it the first time. Go to System Settings, Privacy & Security, and press **Open Anyway**.
 3. Set it up for yourself, as [below](#set-it-up).
 
@@ -28,7 +28,7 @@ Everything is saved in `~/Library/Application Support/CV Scout for Mac`, which *
 
 You need Windows 11, or Windows 10 version 2004 or newer, on a PC with an Intel or AMD chip.
 
-1. Download `CV-Scout-Setup.exe` from the newest [Windows release](https://github.com/austinbaccus/cv-scout/releases?q=windows-v&expanded=true) and open it. It isn't signed, so Windows may warn you. Press **More info** and **Run anyway**.
+1. Download `CV-Scout-Setup.exe` from the [latest release](https://github.com/austinbaccus/cv-scout/releases/latest) and open it. It isn't signed, so Windows may warn you. Press **More info** and **Run anyway**.
 2. Set it up for yourself, as [below](#set-it-up).
 
 Closing the window keeps the app running, with its icon in the corner of the taskbar. Right click that icon to quit. Updating works as on the Mac, and **Check for updates** is on the Settings page.
@@ -37,7 +37,7 @@ Everything is saved in `%LOCALAPPDATA%\CV Scout`, which **Show data folder** on 
 
 ### The portable version
 
-CV Scout Portable is the older version of the app, which shows a website in a window. It goes away once there are native apps for the Mac and Windows. It is the [latest release](https://github.com/austinbaccus/cv-scout/releases/latest) on GitHub, because that is where it looks for its updates.
+CV Scout Portable is the older version of the app, which shows a website in a window. It goes away once there are native apps for the Mac and Windows. It is `CV-Scout-Portable-….dmg` in the [latest release](https://github.com/austinbaccus/cv-scout/releases/latest).
 
 **To move to CV Scout**, update the portable version first. Up to version 0.2.24 it was also called CV Scout, and Applications can't hold two apps with one name. Then open CV Scout while the portable version is running, and click **Bring Over from the Portable Version…** in **CV Scout > Settings…**, under Data. That copies everything and changes nothing in the old app. Then quit the old one, because agents reach both at the same address.
 
@@ -191,24 +191,28 @@ npm run dev                                  # in website/: the website, with /a
 ./build.sh 0.2.0                             # in desktop/, on a Mac: makes the .dmg
 ```
 
-Every merge into `main` that changes the app builds it, opens it to check that it works, and publishes it as a [release](https://github.com/austinbaccus/cv-scout/releases), with [this workflow](.github/workflows/mac-release.yml).
+[This workflow](.github/workflows/mac-release.yml) builds and opens it for every pull request that changes it, and for every [release](#releases).
 
 ### The native Mac app
 
-[`platform/macos/`](platform/macos) is CV Scout in Swift and SwiftUI, without Python, PostgreSQL or a web page. It keeps its data apart from the portable version's. Its releases have tags that start with `mac-v`, and it updates itself from those only.
+[`platform/macos/`](platform/macos) is CV Scout in Swift and SwiftUI, without Python, PostgreSQL or a web page. It keeps its data apart from the portable version's.
 
 - `Sources/CVScoutCore` has the records and rules, `Sources/JobFinder` reads the job sites, `Sources/ResumeMaker` makes the PDFs, `Sources/AgentServer` is the MCP server, `Sources/Updater` installs new versions, and `Sources/CVScout` is the window. `swift test` tests all but the window, on a Mac or Linux.
 - What agents are told about each tool is in `shared/mcp.json`. The tests of the portable version's server check that it says the same about the tools that both have.
-- `platform/macos/build.sh 0.4.0` builds the app on a Mac with Xcode 26.2 or newer. [This workflow](.github/workflows/mac-native.yml) builds and opens it for every pull request that changes it, and publishes it when that is merged into `main`.
+- `platform/macos/build.sh 0.4.0` builds the app on a Mac with Xcode 26.2 or newer. [This workflow](.github/workflows/mac-native.yml) builds and opens it for every pull request that changes it, and for every [release](#releases).
 - [`shared/cases`](shared/cases) has examples that both apps must agree on, and [`shared/data-file.md`](shared/data-file.md) describes the file that moves everything between them.
 
 ### The native Windows app
 
-[`platform/windows/`](platform/windows) is CV Scout in C# and WinUI 3, also without Python, PostgreSQL or a web page. Its releases have tags that start with `windows-v`, and it updates itself from those only.
+[`platform/windows/`](platform/windows) is CV Scout in C# and WinUI 3, also without Python, PostgreSQL or a web page.
 
 - `src/Core` has the records and rules, `src/JobFinder` reads the job sites, `src/ResumeMaker` makes the PDFs, `src/AgentServer` is the MCP server, `src/Updater` installs new versions, `src/Background` runs all of that, and `src/App` is the window. `dotnet test --project tests` tests all but the window, on Windows, a Mac or Linux.
-- `platform/windows/build.ps1 0.3.0` builds the app on Windows with the .NET 10 SDK, and its installer if [Inno Setup 6](https://jrsoftware.org/isinfo.php) is there. [This workflow](.github/workflows/windows-native.yml) builds and opens it for every pull request that changes it, and publishes it when that is merged into `main`.
+- `platform/windows/build.ps1 0.4.0` builds the app on Windows with the .NET 10 SDK, and its installer if [Inno Setup 6](https://jrsoftware.org/isinfo.php) is there. [This workflow](.github/workflows/windows-native.yml) builds and opens it for every pull request that changes it, and for every [release](#releases).
 - The window has no XAML files. Its pages are written in C#, so `dotnet build src/App -t:Compile` finds mistakes in them on every system.
+
+### Releases
+
+Every merge into `main` that changes an app builds all of them, opens each one to check that it works, and publishes them together as one [release](https://github.com/austinbaccus/cv-scout/releases) with one version number. If one app fails, nothing is published. [This workflow](.github/workflows/mac-native.yml) does that.
 
 ## Rules
 

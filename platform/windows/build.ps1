@@ -1,5 +1,5 @@
 # Builds dist\app and, with Inno Setup 6, its installer dist\CV-Scout-Setup.exe. It needs Windows and the .NET 10 SDK.
-# Usage: ./build.ps1 0.3.0
+# Usage: ./build.ps1 0.4.0
 param([Parameter(Mandatory)][string]$Version)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true

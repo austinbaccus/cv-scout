@@ -8,8 +8,8 @@ public struct Release: Sendable, Equatable {
     public let file: URL
     public let sha256: String
 
-    /// Releases of this app. The others in the repository are the portable version's.
-    private static let tag = "mac-v"
+    /// Each release has the apps for all platforms. Up to 0.4.118 this app had its own, with tags that start with "mac-v".
+    private static let tag = "v"
 
     private struct Listed: Decodable {
         struct Asset: Decodable {
@@ -26,12 +26,13 @@ public struct Release: Sendable, Equatable {
     /// The newest release in GitHub's list, if it's newer than `version`.
     public static func newest(in list: Data, after version: String) throws -> Release? {
         return try JSONDecoder().decode([Listed].self, from: list).compactMap { release -> Release? in
-            guard release.draft != true, release.tag_name.hasPrefix(tag), let file = release.assets.first(where: { $0.name.hasSuffix(".dmg") }),
-                let digest = file.digest, digest.hasPrefix("sha256:")
+            let version = String(release.tag_name.dropFirst(tag.count))
+            // The portable version is a disk image too.
+            guard release.draft != true, release.tag_name.hasPrefix(tag),
+                let file = release.assets.first(where: { $0.name == "CV-Scout-\(version).dmg" }), let digest = file.digest, digest.hasPrefix("sha256:")
             else { return nil }
             return Release(
-                version: String(release.tag_name.dropFirst(tag.count)), page: release.html_url, file: file.browser_download_url,
-                sha256: String(digest.dropFirst("sha256:".count)))
+                version: version, page: release.html_url, file: file.browser_download_url, sha256: String(digest.dropFirst("sha256:".count)))
         }
         .filter { isNewer($0.version, than: version) }
         .max { isNewer($1.version, than: $0.version) }

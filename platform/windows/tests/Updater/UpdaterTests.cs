@@ -10,7 +10,7 @@ public sealed class UpdaterTests
     private static object Listed(string tag, string file = "CV-Scout-Setup.exe", string? digest = "sha256:ab", bool draft = false) => new
     {
         tag_name = tag, html_url = $"https://example.com/{tag}", draft,
-        assets = new[] { new { name = "notes.txt", browser_download_url = "https://example.com/a", digest }, new { name = file, browser_download_url = $"https://example.com/{tag}.exe", digest } },
+        assets = new[] { new { name = "CV-Scout.dmg", browser_download_url = "https://example.com/a", digest }, new { name = file, browser_download_url = $"https://example.com/{tag}.exe", digest } },
     };
 
     private static Release? Newest(params object[] releases) => Release.Newest(JsonSerializer.SerializeToUtf8Bytes(releases), "0.3.9");
@@ -19,10 +19,10 @@ public sealed class UpdaterTests
     public void OnlyNewerReleasesOfThisAppCount()
     {
         Assert.Equal(
-            new("0.3.11", new("https://example.com/windows-v0.3.11"), new("https://example.com/windows-v0.3.11.exe"), "ab"),
-            Newest(Listed("v0.4.1"), Listed("mac-v0.5.0"), Listed("windows-v0.3.10"), Listed("windows-v0.3.11"), Listed("windows-v0.3.2")));
-        Assert.Null(Newest(Listed("windows-v0.3.9"), Listed("mac-v9.0.0")));
-        Assert.Null(Newest(Listed("windows-v1.0.0", draft: true), Listed("windows-v1.0.1", digest: null), Listed("windows-v1.0.2", file: "a.zip"), Listed("windows-vNext")));
+            new("0.3.11", new("https://example.com/v0.3.11"), new("https://example.com/v0.3.11.exe"), "ab"),
+            Newest(Listed("windows-v0.4.1"), Listed("mac-v0.5.0"), Listed("v0.3.10"), Listed("v0.3.11"), Listed("v0.3.2")));
+        Assert.Null(Newest(Listed("v0.3.9"), Listed("mac-v9.0.0")));
+        Assert.Null(Newest(Listed("v1.0.0", draft: true), Listed("v1.0.1", digest: null), Listed("v1.0.2", file: "a.zip"), Listed("vNext")));
         Assert.Null(Newest());
         Assert.Throws<JsonException>(() => Release.Newest("{}"u8.ToArray(), "0.3.9"));
     }

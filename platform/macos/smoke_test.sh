@@ -328,11 +328,11 @@ installed="/Applications/CV Scout.app"
 preview="/Applications/CV Scout Preview.app"
 kept="$HOME/Library/Application Support/CV Scout for Mac"
 for place in "$installed" "$preview" "$kept"; do [ ! -e "$place" ] || { echo "Stopped: $place is there already"; exit 1; }; done
-# What GitHub would say about a release: serve_release <version> <disk image>
+# What GitHub would say about a release: serve_release <version> <disk image> <what its tag starts with>
 serve_release() {
   [ "$2" = dist/release/new.dmg ] || cp "$2" dist/release/new.dmg
   cat > dist/release/list <<END
-[{"tag_name": "mac-v$1", "html_url": "https://example.com", "draft": false, "assets": [{"name": "new.dmg",
+[{"tag_name": "$3$1", "html_url": "https://example.com", "draft": false, "assets": [{"name": "CV-Scout-$1.dmg",
   "browser_download_url": "http://127.0.0.1:8090/new.dmg", "digest": "sha256:$(shasum -a 256 dist/release/new.dmg | cut -d' ' -f1)"}]}]
 END
 }
@@ -347,7 +347,8 @@ server=$!
 
 echo "CV Scout Preview, the last version before the new name, updates to this one and keeps its data"
 version="$(version_of "$app")"
-serve_release "$version" "dist/CV-Scout-$version.dmg"
+# Up to 0.4.118 the app only looks at tags like this one.
+serve_release "$version" "dist/CV-Scout-$version.dmg" mac-v
 wait_until "The stand-in for GitHub didn't start" curl -fs http://127.0.0.1:8090/list -o /dev/null
 curl -fsL https://github.com/austinbaccus/cv-scout/releases/download/mac-v0.3.15/CV-Scout-Preview-0.3.15.dmg -o dist/release/old.dmg
 hdiutil attach dist/release/old.dmg -nobrowse -readonly -mountpoint dist/release/old
@@ -379,7 +380,7 @@ cp -R "$app" dist/release/image/
 plutil -replace CFBundleShortVersionString -string 99.0.0 "dist/release/image/CV Scout.app/Contents/Info.plist"
 codesign --force --sign - "dist/release/image/CV Scout.app"
 hdiutil create -volname "CV Scout" -srcfolder dist/release/image -format UDZO -ov dist/release/new.dmg
-serve_release 99.0.0 dist/release/new.dmg
+serve_release 99.0.0 dist/release/new.dmg v
 open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=http://127.0.0.1:8090/list "$installed"
 wait_until "The window didn't open for the update" has_windows 1
 sleep 3

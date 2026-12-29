@@ -1,11 +1,9 @@
-# Builds and tests the native Windows app in platform/windows/, and publishes it as a release each time a change to it is merged into main.
-# The portable version stays the latest release on GitHub, because that is where it looks for its updates.
+# Builds and tests the native Windows app in platform/windows/, for a pull request that changes it and for each release.
+# mac-native.yml publishes the releases, and its run number is the version then.
 name: Native Windows app
 
 on:
-  push:
-    branches: [main]
-    paths: ["platform/windows/**", "shared/mcp.json", "shared/companies.csv", "shared/icon.png", "shared/fonts/**", "docs/**", "instructions/**"]
+  workflow_call:
   pull_request:
     paths: ["platform/windows/**", "shared/**", "docs/**", "instructions/**", ".github/workflows/windows-native.yml"]
 
@@ -38,7 +36,7 @@ jobs:
         shell: pwsh
         working-directory: platform/windows
     env:
-      VERSION: 0.3.${{ github.run_number }}
+      VERSION: 0.4.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
@@ -61,21 +59,3 @@ jobs:
           name: windows-pictures
           path: platform/windows/dist/pictures/*
           retention-days: 7
-
-  release:
-    if: github.event_name == 'push'
-    needs: [test, build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      VERSION: 0.3.${{ github.run_number }}
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: native-windows-app
-      - name: Publish
-        run: >
-          gh release create "windows-v$VERSION" CV-Scout-Setup.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "CV Scout $VERSION for Windows" --latest=false --prerelease --generate-notes

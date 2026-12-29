@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <Version Condition="'$(Version)' == ''">0.3.0</Version>
+    <Version Condition="'$(Version)' == ''">0.4.0</Version>
     <!-- What isn't only for Windows. The app ships with all of it. -->
     <Repository>$(MSBuildThisFileDirectory)../../</Repository>
     <SharedFolder>$(Repository)shared/</SharedFolder>
