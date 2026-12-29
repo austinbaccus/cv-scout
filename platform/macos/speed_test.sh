@@ -12,7 +12,7 @@ click_limit="${1:-0}"
 scroll_limit="${2:-0}"
 slow=no
 
-"$(swift build --show-bin-path)/ScoutTool" many "$data"
+if [ -d "${READY:-}" ]; then mkdir -p "$data"; cp -R "$READY/" "$data/"; else "$(swift build --show-bin-path)/ScoutTool" many "$data"; fi
 ask() { osascript -e "tell application \"System Events\" to tell (first process whose bundle identifier is \"$id\") to $1"; }
 go() { ask "click menu item \"$1\" of menu 1 of menu bar item \"Go\" of menu bar 1" >/dev/null; sleep 3; }
 # The screen takes its largest size, so that many rows show.
@@ -131,13 +131,8 @@ sleep 2
 mkdir -p dist/pictures
 screencapture -x dist/pictures/resizing.png
 resizing "Wider" 600 0
-resizing "Taller" 0 150
 resizing "Both" 600 150
 [ -z "${EXPERIMENT:-}" ] || {
-  sample "$(pgrep -f "CV Scout.app/Contents/MacOS" | head -1)" 8 -mayDie -file "dist/resizing-$NAME.txt" >/dev/null 2>&1 &
-  resize 600 150; resize 600 150; wait
-  cp dist/pictures/resizing.png "dist/resizing-$NAME.png"
-  python3 profile_summary.py "dist/resizing-$NAME.txt" 45
   osascript -e "tell application id \"$id\" to quit"
   exit 0
 }

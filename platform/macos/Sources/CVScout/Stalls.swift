@@ -8,6 +8,9 @@ enum Stalls {
     private static var began: CFAbsoluteTime?
     /// When the window got each of its sizes while the user drags its edge.
     private static var sizes: [CFAbsoluteTime] = []
+    /// How long the main thread had worked by then, in nanoseconds. It leaves out waiting for the screen, which takes most of a step on
+    /// a build server.
+    private static var worked: UInt64 = 0
 
     static func watch() {
         guard ProcessInfo.processInfo.environment["CV_SCOUT_STALLS"] != nil else { return }
@@ -19,12 +22,13 @@ enum Stalls {
             let held = (CFAbsoluteTimeGetCurrent() - start) * 1000
             if held >= shortest { Log.write("The window was held up for \(Int(held)) ms") }
         }
-        follow(NSWindow.willStartLiveResizeNotification) { sizes = [] }
+        follow(NSWindow.willStartLiveResizeNotification) { (sizes, worked) = ([], clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) }
         follow(NSWindow.didResizeNotification) { sizes.append(CFAbsoluteTimeGetCurrent()) }
         follow(NSWindow.didEndLiveResizeNotification) {
             let steps = zip(sizes.dropFirst(), sizes).map { ($0 - $1) * 1000 }.sorted()
             guard let longest = steps.last else { return }
-            Log.write("The window resized in \(steps.count) steps: usually \(Int(steps[steps.count / 2])) ms, longest \(Int(longest)) ms")
+            let work = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - worked) / 1_000_000 / Double(sizes.count)
+            Log.write("The window resized in \(steps.count) steps: \(Int(work)) ms of work each, usually \(Int(steps[steps.count / 2])) ms, longest \(Int(longest)) ms")
         }
     }
 
