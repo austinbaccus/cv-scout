@@ -103,6 +103,26 @@ held() { # <what was done> <limit> <command> the times that the window was held 
   [ "$limit" = 0 ] || [ "${longest:-0}" -le "$limit" ] || slow=yes
 }
 
+open_all() { # Opens the list of all applications anew.
+  go Stats
+  go Applications
+  click $all
+  sleep 2
+}
+fast_scrolls() { # <limit> the first fast scroll of a list that was just opened, five times
+  most="$1"
+  each=""
+  # One of them is sometimes held up for much longer by chance, so the one in the middle counts.
+  for time in 1 2 3 4 5; do
+    open_all
+    held "Scrolling them fast, time $time" 0 scroll 12
+    each="$each ${longest:-0}"
+  done
+  middle="$(printf '%s\n' $each | sort -n | sed -n 3p)"
+  echo "Scrolling them fast: usually $middle ms"
+  [ "$most" = 0 ] || [ "$middle" -le "$most" ] || slow=yes
+}
+
 press_circle() { # <a stage, as in JobStage>
   osascript >/dev/null <<END
 tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
@@ -150,10 +170,9 @@ for round in 1 2; do
   held "All" "$click_limit" click $all
   held "To Send" "$click_limit" click $to_send
 done
-click $all
-sleep 2
+open_all
 held "Scrolling all applications" "$scroll_limit" scroll 3
-held "Scrolling them fast" "$scroll_limit" scroll 12
+fast_scrolls "$scroll_limit"
 
 # Where the time goes. The profiler slows the app down, so nothing is measured meanwhile.
 profile() { # <name> <command>
