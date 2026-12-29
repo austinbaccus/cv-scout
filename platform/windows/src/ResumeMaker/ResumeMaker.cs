@@ -23,6 +23,9 @@ public sealed class ResumeMaker(Store store, string fonts, Action<string> report
     /// <summary>Works until it's told to stop.</summary>
     public async Task Run(CancellationToken stop)
     {
+        try { await RedrawOnce(stop).ConfigureAwait(false); }
+        catch (Exception error) when (!stop.IsCancellationRequested) { report($"Finished resumes couldn't be drawn again: {error.GetType().Name}"); }
+        catch (OperationCanceledException) { }
         var isWell = true;
         while (!stop.IsCancellationRequested)
         {
@@ -69,17 +72,7 @@ public sealed class ResumeMaker(Store store, string fonts, Action<string> report
     {
         try
         {
-            var content = Content.Read(written);
-            var checks = new Checks(new(experience));
-            var (page, problems) = checks.Check(content);
-            var projects = new List<ResumePage.Entry>();
-            // An employer couldn't open a private project, so it's named without its link.
-            foreach (var project in page.Projects)
-                projects.Add(project.Link == "" || await store.IsPublic(project.Link).ConfigureAwait(false) ? project : project with { Link = "" });
-            page = page with { Projects = projects.ToItems() };
-            var layout = new Layout(page, typesetter);
-            var pdf = PdfFile.Write(layout, page, typesetter);
-            if (SizeProblem(layout.Fill, checks.HasMoreToTell(content)) is { } problem) problems.Add(problem);
+            var (page, layout, pdf, problems) = await Draw(written, experience).ConfigureAwait(false);
             if (layout.Fill <= 100 && UnreadablePart(ResumeText.OfOnlyPage(pdf) ?? "", page) is { } part)
                 problems.Add($"The PDF's text can't be read back at \"{part[..Math.Min(60, part.Length)]}\". Try plainer characters there");
             return problems.Count == 0 ? (pdf, layout.Fill, []) : (null, null, problems);
@@ -93,6 +86,56 @@ public sealed class ResumeMaker(Store store, string fonts, Action<string> report
             report($"A resume couldn't be made: {error.GetType().Name}");
             return (null, null, ["The resume maker failed on this one. CV Scout's log has the details"]);
         }
+    }
+
+    /// <summary>The page, its PDF, and what is wrong with what the agent wrote.</summary>
+    private async Task<(ResumePage Page, Layout Layout, byte[] Pdf, List<string> Problems)> Draw(string written, string experience)
+    {
+        var content = Content.Read(written);
+        var checks = new Checks(new(experience));
+        var (page, problems) = checks.Check(content);
+        var projects = new List<ResumePage.Entry>();
+        // An employer couldn't open a private project, so it's named without its link.
+        foreach (var project in page.Projects)
+            projects.Add(project.Link == "" || await store.IsPublic(project.Link).ConfigureAwait(false) ? project : project with { Link = "" });
+        page = page with { Projects = projects.ToItems() };
+        var layout = new Layout(page, typesetter);
+        if (SizeProblem(layout.Fill, checks.HasMoreToTell(content)) is { } problem) problems.Add(problem);
+        return (page, layout, PdfFile.Write(layout, page, typesetter), problems);
+    }
+
+    /// <summary>
+    /// Resumes made before 2026-12-29 have nothing between a title and its dates, so some software gives the dates in the wrong place.
+    /// This draws the ones that can still be sent again, once. The words and the look stay the same, so no approval or screening ends.
+    /// </summary>
+    internal async Task RedrawOnce(CancellationToken stop = default)
+    {
+        var mark = Path.Combine(store.Folders.Resumes, ".dates-next-to-titles");
+        if (File.Exists(mark)) return;
+        var work = store.FinishedResumes();
+        var experience = store.Document(PersonalDocument.Experience);
+        var redrawn = 0;
+        foreach (var resume in work.Items)
+        {
+            stop.ThrowIfCancellationRequested();
+            try
+            {
+                var old = ResumeText.OfOnlyPage(await File.ReadAllBytesAsync(store.ResumeFile(resume.File!), stop).ConfigureAwait(false));
+                var (page, layout, pdf, _) = await Draw(resume.Content, experience).ConfigureAwait(false);
+                // The experience document may have changed since. The user approved the old words.
+                if (old is null || layout.Fill > 100 || ResumeText.OfOnlyPage(pdf) is not { } text || UnreadablePart(text, page) is not null
+                    || !Letters(old).Order().SequenceEqual(Letters(text).Order())) continue;
+                store.RedrawResume(resume.Id, pdf, work.DataId);
+                redrawn++;
+            }
+            catch (Exception error) when (error is Problem or Unusable or IOException)
+            {
+                // This one stays as it is.
+            }
+        }
+        Directory.CreateDirectory(store.Folders.Resumes);
+        await File.WriteAllBytesAsync(mark, [], stop).ConfigureAwait(false);
+        if (work.Items.Count > 0) report($"The resume maker drew {redrawn} of {work.Items.Count} finished resumes again");
     }
 
     private static string? SizeProblem(int fill, bool hasMoreToTell)
@@ -114,15 +157,12 @@ public sealed class ResumeMaker(Store store, string fonts, Action<string> report
         {
             if (entries.Count == 0) continue;
             expected.Add(title);
-            foreach (var entry in entries) expected.AddRange([entry.Name, entry.Title, .. entry.Bullets]);
+            foreach (var entry in entries) expected.AddRange([Heading(entry), .. entry.Bullets]);
         }
         expected.AddRange(["Skills", .. page.Skills.Select(group => group.Items)]);
-        if (page.Education.Count > 0) expected.AddRange(["Education", page.Education[0].Name]);
+        if (page.Education.Count > 0) expected.AddRange(["Education", .. page.Education.Select(Heading)]);
         // Line breaks and spacing differ between readers, so compare letters and digits only.
         var all = Letters(text);
-        // Some readers take the dates on the right for a column of their own and give them last.
-        if (page.Experience.Concat(page.Projects).Select(entry => entry.Dates).FirstOrDefault(dates => !all.Contains(Letters(dates), StringComparison.Ordinal)) is { } missing)
-            return missing;
         var place = 0;
         foreach (var part in expected)
         {
@@ -133,6 +173,10 @@ public sealed class ResumeMaker(Store store, string fonts, Action<string> report
         }
         return null;
     }
+
+    /// <summary>Everything on an entry's first line. The dates have to come right after the title, or they could be taken for another job's.</summary>
+    private static string Heading(ResumePage.Entry entry) =>
+        string.Join(' ', new[] { entry.Name, entry.Title, Layout.Short(entry.Link), entry.Dates }.Where(part => part != ""));
 
     private static readonly Regex notALetter = Pattern.Exact(@"[\W_]+");
 

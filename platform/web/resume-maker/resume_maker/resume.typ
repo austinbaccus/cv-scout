@@ -20,7 +20,7 @@
   strong(e.name)
   if e.title != "" [, #e.title]
   if e.link != "" [ (#link(e.link, short(e.link)))]
-  if e.dates != "" { h(1fr); e.dates }
+  if e.dates != "" { box(width: 1fr, repeat(justify: false)[~]); e.dates }
 })
 
 #align(center, text(size: 9.5pt)[

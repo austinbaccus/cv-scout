@@ -145,13 +145,14 @@ public class ResumeTests
         var bullets = page.Experience[0].Bullets;
         const string dates = "May 2022 – January 2025";
         var text = $"Sam Doe Reno, NV | (555) 010-0000 | sam@example.com Summary {page.Summary} Experience Acme, Software Engineer {dates}"
-            + $"{string.Join('\n', bullets)} Projects Chess bot {page.Projects[0].Bullets[0]} Skills Go, C# Kubernetes (K3s)";
+            + $"{string.Join('\n', bullets)} Projects Chess bot (github.com/samdoe/chess) {page.Projects[0].Bullets[0]} Skills Go, C# Kubernetes (K3s)";
         Assert.Equal("Education", Maker.UnreadablePart(text, page));
-        text += " Education State University";
+        text += " Education State University, B.S. Computer Science 2018 – 2022";
         Assert.Null(Maker.UnreadablePart(text, page));
-        // The dates may come last, but not be missing.
-        Assert.Null(Maker.UnreadablePart($"{text.Replace(dates, "")} {dates}", page));
-        Assert.Equal(dates, Maker.UnreadablePart(text.Replace(dates, ""), page));
+        // The dates have to be next to the title. After the bullets, they could be taken for the next job's.
+        var undated = text.Replace(dates, "");
+        foreach (var wrong in new[] { undated, $"{undated} {dates}", undated.Replace("Projects", $"{dates} Projects") })
+            Assert.Equal($"Acme Software Engineer {dates}", Maker.UnreadablePart(wrong, page));
         Assert.Equal(bullets[0], Maker.UnreadablePart(text.Replace("three", "\ufffd"), page));
     }
 
@@ -168,6 +169,44 @@ public class ResumeTests
         Assert.Equal(0, await maker.MakeWaiting());
         var resume = installation.Store.ResumeFor(job)!;
         return (resume, resume.File is { } file ? ResumeText.OfOnlyPage(File.ReadAllBytes(installation.Store.ResumeFile(file)))! : "");
+    }
+
+    [Fact]
+    public async Task FinishedResumesAreDrawnAgainOnce()
+    {
+        using var installation = new Installation(links: new(_ => Task.FromResult(200)));
+        var store = installation.Store;
+        store.SaveDocument(PersonalDocument.Experience, cases.Experience);
+        var job = installation.Accepted();
+        store.SaveResume(job, Written(34));
+        var maker = new Maker(store, fonts, _ => { });
+        await maker.MakeWaiting();
+        var resume = store.ResumeFor(job)!;
+        var file = store.ResumeFile(resume.File!);
+        store.SaveScreening(job, resume.Id, Verdict.Interview, ["Fits"]);
+        var mark = Path.Combine(store.Folders.Resumes, ".dates-next-to-titles");
+        // The same words with a space more at the end, so that a new drawing can be told from it.
+        byte[] old = [.. File.ReadAllBytes(file), (byte)'\n'];
+        async Task<bool> IsDrawnAgain()
+        {
+            File.WriteAllBytes(file, old);
+            await maker.RedrawOnce();
+            return !File.ReadAllBytes(file).SequenceEqual(old);
+        }
+
+        Assert.True(await IsDrawnAgain());
+        Assert.Equal(resume, store.ResumeFor(job));
+        Assert.Equal([job], store.JobsNeeding(AgentStep.Prepare).Items.Select(item => item.Job.Id));
+        Assert.False(await IsDrawnAgain());
+        // The user approved other words than these.
+        File.Delete(mark);
+        store.SaveDocument(PersonalDocument.Experience, cases.Experience.Replace("(555) 010-0000", "(555) 010-9999"));
+        Assert.False(await IsDrawnAgain());
+        // This job won't get an application.
+        File.Delete(mark);
+        store.SaveDocument(PersonalDocument.Experience, cases.Experience);
+        store.Judge(job, false, Decider.User);
+        Assert.False(await IsDrawnAgain());
     }
 
     private static string Written(int lines, string group = "Languages")

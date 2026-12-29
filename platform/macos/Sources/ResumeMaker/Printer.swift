@@ -38,11 +38,12 @@ struct Printer: Typesetter, @unchecked Sendable {
     private func attributed(_ runs: [Run], _ size: Double) -> NSAttributedString {
         let text = NSMutableAttributedString()
         for run in runs {
-            let attributes: [NSAttributedString.Key: Any] = [
+            var attributes: [NSAttributedString.Key: Any] = [
                 NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithGraphicsFont(run.isBold ? bold : regular, size, nil, nil),
                 // Some software can't read letters that are drawn as one, such as "fi".
                 NSAttributedString.Key(kCTLigatureAttributeName as String): 0,
             ]
+            if run.spacing != 0 { attributes[NSAttributedString.Key(kCTKernAttributeName as String)] = run.spacing }
             text.append(NSAttributedString(string: run.text, attributes: attributes))
         }
         return text

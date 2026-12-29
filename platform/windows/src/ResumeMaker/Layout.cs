@@ -166,6 +166,7 @@ internal sealed class Layout
                 // The capitals of the bold font are a little lower.
                 end += Math.Max(0, Capital(dates, Size) - Capital(last.Runs, Size));
                 texts[^1] = last with { Baseline = end };
+                FillGap(last, x);
             }
             texts.Add(new(dates, Size, x, end));
             below = 0.5 * Size;
@@ -181,7 +182,18 @@ internal sealed class Layout
         if (entry.Bullets.Count > 0) below = 0.6 * Size;
     }
 
-    private static string Short(string address)
+    /// <summary>
+    /// Spaces between a title and its dates. Software that reads a page by where things are would otherwise take the dates on the right for a
+    /// column of their own, and give them after the bullets or the next job.
+    /// </summary>
+    private void FillGap(Text title, double until)
+    {
+        var start = title.X + typesetter.Width(title.Runs, title.Size);
+        var count = (int)((until - start) / typesetter.Width([new(" ")], title.Size));
+        if (count > 0) texts.Add(new([new(new string(' ', count))], title.Size, start, end));
+    }
+
+    public static string Short(string address)
     {
         foreach (var start in new[] { "https://", "http://", "www." })
             if (address.StartsWith(start, StringComparison.Ordinal)) address = address[start.Length..];
