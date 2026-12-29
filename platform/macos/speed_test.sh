@@ -133,6 +133,9 @@ mkdir -p dist/pictures
 screencapture -x dist/pictures/resizing.png
 resizing "Wider" 600 0
 resizing "Both" 600 150
+# The limits for the rest are for this size.
+ask "set size of window 1 to {1600, 1000}" >/dev/null
+sleep 1
 
 go Applications
 for tab in "To Send" Active Decided All; do
