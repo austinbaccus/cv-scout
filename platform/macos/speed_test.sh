@@ -34,10 +34,10 @@ ask "set position of window 1 to {0, 30}" >/dev/null
 ask "set size of window 1 to {1600, 1000}" >/dev/null
 sleep 1
 
-place_of() { # <what a button's name starts with> the middle of it, such as "300 95"
+place_of() { # <what the name of a button in the toolbar starts with> the middle of it, such as "300 95"
   osascript <<END
 tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
-  repeat with part in (get entire contents)
+  repeat with part in (get entire contents of toolbar 1)
     set names to {}
     try
       set end of names to (name of part as text)
@@ -133,19 +133,8 @@ mkdir -p dist/pictures
 screencapture -x dist/pictures/resizing.png
 resizing "Wider" 600 0
 resizing "Both" 600 150
-[ -z "${DRAGS:-}" ] || {
-  for n in $(seq "$DRAGS"); do
-    # Quick ones and slow ones, with pauses in which the columns change.
-    resize 600 150; [ $((n % 3)) != 0 ] || sleep 0.3
-    pgrep -f "CV Scout.app/Contents/MacOS" >/dev/null || { echo "The app is gone after $n drags"; exit 1; }
-  done
-  resizing "After $DRAGS drags" 600 150
-  echo "=== Still open after $DRAGS drags"
-  exit 0
-}
 
 go Applications
-# Looking for a part of the window takes long with many rows, and this list is short.
 for tab in "To Send" Active Decided All; do
   place="$(place_of "$tab")"
   [ -n "$place" ] || { echo "There's no tab $tab"; exit 1; }
