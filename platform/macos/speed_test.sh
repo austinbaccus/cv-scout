@@ -130,15 +130,14 @@ ask "set size of window 1 to {1100, 750}" >/dev/null
 sleep 2
 mkdir -p dist/pictures
 screencapture -x dist/pictures/resizing.png
-for round in 1 2; do
-  resizing "Wider" 600 0
-  resizing "Taller" 0 250
-  resizing "Both" 600 250
-done
+resizing "Wider" 600 0
+resizing "Taller" 0 150
+resizing "Both" 600 150
 [ -z "${EXPERIMENT:-}" ] || {
-  sample "$(pgrep -f "CV Scout.app/Contents/MacOS")" 8 -mayDie -file "dist/resizing.txt" >/dev/null 2>&1 &
-  resize 600 250; resize 600 250; wait
-  [ "$EXPERIMENT" = nothing ] && python3 profile_summary.py dist/resizing.txt 150
+  sample "$(pgrep -f "CV Scout.app/Contents/MacOS" | head -1)" 8 -mayDie -file "dist/resizing-$NAME.txt" >/dev/null 2>&1 &
+  resize 600 150; resize 600 150; wait
+  cp dist/pictures/resizing.png "dist/resizing-$NAME.png"
+  python3 profile_summary.py "dist/resizing-$NAME.txt" 45
   osascript -e "tell application id \"$id\" to quit"
   exit 0
 }
