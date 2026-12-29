@@ -199,6 +199,30 @@ extension Store {
         }
     }
 
+    // MARK: - Drawing finished resumes again
+
+    /// The finished resumes of jobs that the user can still apply to.
+    public func finishedResumes() throws -> Handout<Resume> {
+        Handout(dataID: dataID, items: try database.read {
+            try Resume.fetchAll($0, sql: "SELECT r.* \(Self.canStillBeSent) ORDER BY r.id", arguments: self.moments)
+        })
+    }
+
+    private static let canStillBeSent = """
+        \(JobSQL.from) WHERE r.state = 'ready' AND a.id IS NULL AND j.closed_at IS NULL AND j.status <> 'rejected'
+          AND \(JobSQL.progress) NOT IN ('sending', 'check_sent')
+        """
+
+    /// Puts a better drawing of the same resume in place of its file. The words are the same, so what was said about it still counts.
+    public func redrawResume(_ id: Int64, _ pdf: Data, from data: DataID) throws {
+        try database.write { db in
+            try self.check(data)
+            let resume = try Resume.fetchOne(db, sql: "SELECT r.* \(Self.canStillBeSent) AND r.id = :id", arguments: self.moments &+ ["id": id])
+            guard let file = resume?.file else { throw Problem.invalid("This resume can't be changed any more") }
+            try pdf.write(to: self.resumeFile(file), options: .atomic)
+        }
+    }
+
     // MARK: - Files
 
     public func resumeFiles() -> [ResumeFile] {

@@ -5,6 +5,8 @@ struct Run: Equatable, Sendable {
     var text: String
     var isBold = false
     var link: String?
+    /// How much further apart its letters are.
+    var spacing = 0.0
 }
 
 /// Measures text. On a Mac, Apple's CoreText does it.
@@ -159,12 +161,14 @@ struct Layout: Equatable {
             if last.x + typesetter.width(last.runs, size: Self.size) + Self.size > x {
                 below = Self.leading * Self.size
                 next(capital(dates, Self.size), above: 0)
+                texts.append(Text(runs: dates, size: Self.size, x: x, baseline: end))
             } else {
                 // The capitals of the bold font are a little lower.
                 end += max(0, capital(dates, Self.size) - capital(last.runs, Self.size))
                 texts[texts.count - 1].baseline = end
+                texts[texts.count - 1].runs.append(space(after: last, until: x))
+                texts[texts.count - 1].runs += dates
             }
-            texts.append(Text(runs: dates, size: Self.size, x: x, baseline: end))
             below = 0.5 * Self.size
         }
         for (number, bullet) in entry.bullets.enumerated() {
@@ -177,7 +181,16 @@ struct Layout: Equatable {
         if !entry.bullets.isEmpty { below = 0.6 * Self.size }
     }
 
-    private static func short(_ address: String) -> String {
+    /// Spaces between a title and its dates, which are one line of text with them. Software that reads a page by where things are would
+    /// otherwise take the dates on the right for a column of their own, and give them after the bullets or the next job.
+    private func space(after title: Text, until x: Double) -> Run {
+        let gap = x - title.x - typesetter.width(title.runs, size: title.size)
+        let width = typesetter.width([Run(text: " ")], size: title.size)
+        let count = max(1, (gap / width).rounded(.down))
+        return Run(text: String(repeating: " ", count: Int(count)), spacing: gap / count - width)
+    }
+
+    static func short(_ address: String) -> String {
         var short = address[...]
         for start in ["https://", "http://", "www."] where short.hasPrefix(start) { short = short.dropFirst(start.count) }
         while short.hasSuffix("/") { short = short.dropLast() }

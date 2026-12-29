@@ -185,6 +185,26 @@ public sealed partial class Store
         return Resume(db, resume.Id);
     });
 
+    // Drawing finished resumes again
+
+    private const string CanStillBeSent = $"""
+        {JobSql.From} WHERE r.state = 'ready' AND a.id IS NULL AND j.closed_at IS NULL AND j.status <> 'rejected'
+          AND {JobSql.Progress} NOT IN ('sending', 'check_sent')
+        """;
+
+    /// <summary>The finished resumes of jobs that the user can still apply to.</summary>
+    public Handout<Resume> FinishedResumes() => Database.Read(db =>
+        new Handout<Resume>(DataId, db.All($"SELECT r.* {CanStillBeSent} ORDER BY r.id", ReadResume, Moments)));
+
+    /// <summary>Puts a better drawing of the same resume in place of its file. The words are the same, so what was said about it still counts.</summary>
+    public void RedrawResume(long id, byte[] pdf, DataId from) => Database.Write(db =>
+    {
+        Check(from);
+        var file = db.First($"SELECT r.* {CanStillBeSent} AND r.id = $id", ReadResume, [.. Moments, ("id", id)])?.File
+            ?? throw new Problem("This resume can't be changed any more");
+        WriteWhole(ResumeFile(file), target => target.Write(pdf));
+    });
+
     // Files
 
     public Items<ResumeFile> ResumeFiles()
