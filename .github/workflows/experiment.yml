@@ -10,8 +10,13 @@ concurrency:
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 jobs:
-  build:
-    runs-on: macos-26
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Only the second one has Liquid Glass, and there are often none free.
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -20,57 +25,40 @@ jobs:
           path: platform/macos/.build
           key: swift-26.3-${{ runner.os }}-${{ hashFiles('platform/macos/Package.resolved') }}-${{ github.sha }}
           restore-keys: swift-26.3-${{ runner.os }}-${{ hashFiles('platform/macos/Package.resolved') }}-
-      # The old page, to compare on the same Mac.
-      - run: |
+      - name: Build the new page
+        run: |
+          platform/macos/build.sh 0.4.1
+          mv "platform/macos/dist/CV Scout.app" /tmp/new.app
+          cd platform/macos && swift build --product ScoutTool
+      - name: Build the old page
+        run: |
           git fetch -q --depth 1 origin 0f53b4cc21ea9aa4619cc00ba020721368c9d0af
-          mkdir /tmp/new && cp platform/macos/Sources/CVScout/JobsPage.swift platform/macos/Sources/CVScout/Pipeline.swift /tmp/new
           git checkout -q FETCH_HEAD -- platform/macos/Sources/CVScout/JobsPage.swift platform/macos/Sources/CVScout/Pipeline.swift
           platform/macos/build.sh 0.4.1
           mv "platform/macos/dist/CV Scout.app" /tmp/old.app
-          cp /tmp/new/*.swift platform/macos/Sources/CVScout/
-      - run: platform/macos/build.sh 0.4.1
-      - run: mv /tmp/old.app platform/macos/old.app
-      - run: cd platform/macos && swift build --product ScoutTool
-      - run: cd platform/macos && tar czf built.tgz old.app "dist/CV Scout.app" .build/arm64-apple-macosx/debug/ScoutTool $(ls -d .build/arm64-apple-macosx/debug/*.bundle)
-      - uses: actions/upload-artifact@v7
-        with:
-          name: built
-          path: platform/macos/built.tgz
-          retention-days: 1
-  measure:
-    needs: build
-    runs-on: macos-26
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        without: [circles, table, job, 'circles,table,job']
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: built
-          path: platform/macos
-      # Each Mac has another speed, so each also measures the whole page.
-      - run: |
-          cd platform/macos && tar xzf built.tgz
-          run() { # <name> <what to leave out>
+      - name: Compare
+        run: |
+          cd platform/macos
+          run() { # <old or new> <what to leave out>
             echo "=== $1, without $2"
+            rm -rf "dist/CV Scout.app"; cp -R "/tmp/$1.app" "dist/CV Scout.app"
             NAME="$1-$2" EXPERIMENT="$2" ./speed_test.sh || true
             pkill -f "CV Scout.app/Contents/MacOS" || true
-            sleep 3
+            sleep 2
           }
-          run new nothing
-          run new ${{ matrix.without }}
-          mv "dist/CV Scout.app" new.app
-          mv old.app "dist/CV Scout.app"
           run old nothing
-          sleep 5
+          run new nothing
+          run new circles
+          run new table
+          run new job
+          run new circles,table,job
+          run old nothing
+          run new nothing
           for f in ~/Library/Logs/DiagnosticReports/*CVScout*; do [ -f "$f" ] || continue; echo "=== crash $f"; cp "$f" dist/; head -c 6000 "$f"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: measured-${{ strategy.job-index }}
+          name: measured-${{ matrix.os }}
           path: |
             platform/macos/dist/*.png
             platform/macos/dist/*.txt
