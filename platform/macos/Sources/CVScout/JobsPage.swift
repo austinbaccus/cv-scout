@@ -9,13 +9,13 @@ struct JobsPage: View {
 
     var body: some View {
         PageHalves(isOpen: browser.stage != nil) {
-            if !without.contains("circles") { VStack(spacing: 0) {
+            VStack(spacing: 0) {
                 if let problem = counts.problem { ProblemText(text: problem).padding(20) }
                 Pipeline(counts: counts.value, open: browser.stage) { stage in
                     browser.open(stage == browser.stage ? nil : stage)
                     stopTyping()
                 }
-            } }
+            }
         } jobs: {
             if let stage = browser.stage { StageJobs(store: store, stage: stage, browser: $browser) }
         }
@@ -99,9 +99,9 @@ private struct StageJobs: View {
         ListHalves {
             list
         } side: {
-            ZStack {
-                Color.clear
-                if !without.contains("job"), let job = browser.current { JobView(store: store, id: job.id, isNarrow: isNarrow) { browser.leave(job.id) }.id(job.id) }
+            // An overlay, because the split view asks for the size, and measuring a long description for that takes long.
+            Color.clear.overlay {
+                if let job = browser.current { JobView(store: store, id: job.id, isNarrow: isNarrow) { browser.leave(job.id) }.id(job.id) }
             }
             .onGeometryChange(for: Bool.self) { $0.size.width < 480 } action: { isNarrow = $0 }
         }
@@ -124,10 +124,7 @@ private struct StageJobs: View {
         VStack(spacing: 0) {
             header
             if let problem = work.problem ?? live.problem { ProblemText(text: problem).padding(.horizontal, 16).padding(.bottom, 8) }
-            ZStack {
-                Color.clear
-                if let room { table(room) }
-            }
+            Color.clear.overlay { if let room { table(room) } }
             .onGeometryChange(for: CGFloat.self) { area in Self.rooms.last { $0 < area.size.width } ?? 0 } action: { room = $0 }
             .onGeometryChange(for: Int.self) { Int(($0.size.height - Self.headerHeight) / Self.rowHeight) } action: { fittingRows = $0 }
         }
@@ -214,7 +211,7 @@ private struct StageJobs: View {
     }
 
     @ViewBuilder private func table(_ room: CGFloat) -> some View {
-        if !without.contains("table"), let jobs = browser.jobs {
+        if let jobs = browser.jobs {
             if jobs.isEmpty {
                 let isFiltered = !browser.search.isEmpty || browser.remote != nil || browser.attention != nil
                 Nothing(isFiltered ? "No Results" : "No Jobs", isFiltered ? "magnifyingglass" : "briefcase", empty)

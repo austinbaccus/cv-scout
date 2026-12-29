@@ -284,21 +284,23 @@ extension View {
 struct FlowRow: Layout {
     var spacing: CGFloat = 8
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let places = places(subviews, width: proposal.width ?? .infinity)
+    /// Their sizes don't depend on the room, and asking a button for its size takes long.
+    func makeCache(subviews: Subviews) -> [CGSize] { subviews.map { $0.sizeThatFits(.unspecified) } }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGSize]) -> CGSize {
+        let places = places(cache, width: proposal.width ?? .infinity)
         return CGSize(width: places.map(\.maxX).max() ?? 0, height: places.map(\.maxY).max() ?? 0)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (view, place) in zip(subviews, places(subviews, width: bounds.width)) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGSize]) {
+        for (view, place) in zip(subviews, places(cache, width: bounds.width)) {
             view.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), proposal: ProposedViewSize(place.size))
         }
     }
 
-    private func places(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+    private func places(_ sizes: [CGSize], width: CGFloat) -> [CGRect] {
         var (x, y, height) = (CGFloat(0), CGFloat(0), CGFloat(0))
-        return subviews.map { view in
-            let size = view.sizeThatFits(.unspecified)
+        return sizes.map { size in
             if x > 0, x + size.width > width { (x, y, height) = (0, y + height + spacing, 0) }
             defer { (x, height) = (x + size.width + spacing, max(height, size.height)) }
             return CGRect(origin: CGPoint(x: x, y: y), size: size)

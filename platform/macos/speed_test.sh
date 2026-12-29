@@ -12,7 +12,7 @@ click_limit="${1:-0}"
 scroll_limit="${2:-0}"
 slow=no
 
-if [ -d "${READY:-}" ]; then mkdir -p "$data"; cp -R "$READY/" "$data/"; else "$(swift build --show-bin-path)/ScoutTool" many "$data"; fi
+"$(swift build --show-bin-path)/ScoutTool" many "$data"
 ask() { osascript -e "tell application \"System Events\" to tell (first process whose bundle identifier is \"$id\") to $1"; }
 go() { ask "click menu item \"$1\" of menu 1 of menu bar item \"Go\" of menu bar 1" >/dev/null; sleep 3; }
 # The screen takes its largest size, so that many rows show.
@@ -23,7 +23,7 @@ var change: CGDisplayConfigRef?
 CGBeginDisplayConfiguration(&change)
 CGConfigureDisplayWithDisplayMode(change, CGMainDisplayID(), largest, nil)
 CGCompleteDisplayConfiguration(change, .forSession)'
-open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off --env CV_SCOUT_STALLS=on --env "CV_SCOUT_WITHOUT=${EXPERIMENT:-}" "$app"
+open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off --env CV_SCOUT_STALLS=on "$app"
 tries=0
 until [ "$(ask "count windows" 2>/dev/null)" = 1 ]; do
   tries=$((tries + 1)); [ $tries -lt 30 ] || { echo "The window didn't open"; exit 1; }
@@ -125,6 +125,7 @@ resizing() { # <what is dragged> <right> <down>
 }
 go Jobs
 press_circle approved
+# Some of the edge has to be on the screen, or it can't be dragged there.
 ask "set position of window 1 to {0, 30}" >/dev/null
 ask "set size of window 1 to {1100, 750}" >/dev/null
 sleep 2
@@ -132,11 +133,6 @@ mkdir -p dist/pictures
 screencapture -x dist/pictures/resizing.png
 resizing "Wider" 600 0
 resizing "Both" 600 150
-[ -z "${EXPERIMENT:-}" ] || {
-  osascript -e "tell application id \"$id\" to quit"
-  exit 0
-}
-
 go Applications
 # Looking for a part of the window takes long with many rows, and this list is short.
 for tab in "To Send" Active Decided All; do

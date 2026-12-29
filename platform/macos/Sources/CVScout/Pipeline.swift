@@ -237,7 +237,7 @@ private struct Bubble: View, Equatable {
 extension View {
     /// The system's own round button of Liquid Glass. Before macOS 26 it's a bordered one.
     @ViewBuilder fileprivate func roundGlass(isOn: Bool) -> some View {
-        if without.contains("glass") { buttonStyle(.plain) } else if #available(macOS 26, *) {
+        if #available(macOS 26, *) {
             buttonStyle(.glass(isOn ? .regular.tint(.accentColor) : .regular)).buttonBorderShape(.circle)
         } else if isOn {
             buttonStyle(.borderedProminent).buttonBorderShape(.circle)
