@@ -8,24 +8,61 @@ struct JobsPage: View {
     @State private var counts = Live<[JobStage: Int]>()
 
     var body: some View {
+        PageHalves(isOpen: browser.stage != nil) {
+            if !without.contains("circles") { VStack(spacing: 0) {
+                if let problem = counts.problem { ProblemText(text: problem).padding(20) }
+                Pipeline(counts: counts.value, open: browser.stage) { stage in
+                    browser.open(stage == browser.stage ? nil : stage)
+                    stopTyping()
+                }
+            } }
+        } jobs: {
+            if let stage = browser.stage { StageJobs(store: store, stage: stage, browser: $browser) }
+        }
+        .task { await counts.follow(store) { db in try store.jobsPerStage(db) } }
+    }
+}
+
+/// The circles with the open list below them. Only this is made again for each size that the window gets while the user drags its
+/// edge. The views in it are made before, so SwiftUI sees that they are the same, and only lays them out. speed_test.sh measures it.
+private struct PageHalves<Circles: View, Jobs: View>: View {
+    let isOpen: Bool
+    let circles: Circles
+    let jobs: Jobs
+
+    init(isOpen: Bool, @ViewBuilder circles: () -> Circles, @ViewBuilder jobs: () -> Jobs) {
+        (self.isOpen, self.circles, self.jobs) = (isOpen, circles(), jobs())
+    }
+
+    var body: some View {
         GeometryReader { page in
             VStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    if let problem = counts.problem { ProblemText(text: problem).padding(20) }
-                    if without.contains("circles") { Color.clear } else { Pipeline(counts: counts.value, open: browser.stage) { stage in
-                        browser.open(stage == browser.stage ? nil : stage)
-                        stopTyping()
-                    } }
-                }
-                .frame(maxWidth: .infinity, maxHeight: browser.stage == nil ? .infinity : min(max(276, page.size.height * 0.36), 340))
-                if let stage = browser.stage {
+                circles.frame(maxWidth: .infinity, maxHeight: isOpen ? min(max(276, (page.size.height * 0.36).rounded()), 340) : .infinity)
+                if isOpen {
                     Divider()
-                    StageJobs(store: store, stage: stage, width: page.size.width, browser: $browser)
-                        .frame(maxHeight: .infinity).frame(width: page.size.width, alignment: .leading)
+                    jobs.frame(maxHeight: .infinity).frame(width: page.size.width, alignment: .leading)
                 }
             }
         }
-        .task { await counts.follow(store) { db in try store.jobsPerStage(db) } }
+    }
+}
+
+/// The list with the picked job next to it. Like PageHalves, only this is made again for each size.
+private struct ListHalves<List: View, Side: View>: View {
+    let list: List
+    let side: Side
+
+    init(@ViewBuilder list: () -> List, @ViewBuilder side: () -> Side) { (self.list, self.side) = (list(), side()) }
+
+    var body: some View {
+        GeometryReader { area in
+            // The two halves ask for exactly this much together, or the split view gets wider than the window.
+            let width = area.size.width
+            HSplitView {
+                list.frame(minWidth: 420, idealWidth: max(420, width * 0.6), maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                side.frame(minWidth: 300, idealWidth: max(300, width * 0.4), maxWidth: max(300, width - 420), minHeight: 0, maxHeight: .infinity)
+            }
+        }
     }
 }
 
@@ -44,25 +81,29 @@ private struct StageJobs: View {
     /// What the table makes of a row, and its header.
     private static let rowHeight: CGFloat = 28
     private static let headerHeight: CGFloat = 32
+    /// The widths of the list from which more columns fit.
+    private static let rooms: [CGFloat] = [600, 680, 740, 860, 900, 1000]
 
     let store: Store
     let stage: JobStage
-    /// Of the page. The two halves ask for exactly this much together, or the split view gets wider than the window.
-    let width: CGFloat
     @Binding var browser: JobBrowser
     @State private var live = Live<JobPage>()
     @State private var work = Action()
     @State private var isAdding = false
+    /// What the sizes of the two halves mean for what they show. A size itself would make the page again for each step of a resize.
+    @State private var isNarrow = false
+    @State private var room: CGFloat?
+    @State private var fittingRows: Int?
 
     var body: some View {
-        HSplitView {
-            list.frame(minWidth: 420, idealWidth: max(420, width * 0.6), maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-            GeometryReader { side in
-                if !without.contains("job"), let job = browser.current {
-                    JobView(store: store, id: job.id, isNarrow: side.size.width < 480) { browser.leave(job.id) }.id(job.id)
-                }
+        ListHalves {
+            list
+        } side: {
+            ZStack {
+                Color.clear
+                if !without.contains("job"), let job = browser.current { JobView(store: store, id: job.id, isNarrow: isNarrow) { browser.leave(job.id) }.id(job.id) }
             }
-            .frame(minWidth: 300, idealWidth: max(300, width * 0.4), maxWidth: max(300, width - 420), minHeight: 0, maxHeight: .infinity)
+            .onGeometryChange(for: Bool.self) { $0.size.width < 480 } action: { isNarrow = $0 }
         }
         .search($browser.search)
         .toolbar {
@@ -83,10 +124,18 @@ private struct StageJobs: View {
         VStack(spacing: 0) {
             header
             if let problem = work.problem ?? live.problem { ProblemText(text: problem).padding(.horizontal, 16).padding(.bottom, 8) }
-            GeometryReader { area in
-                table(area.size.width)
-                    .onChange(of: area.size.height, initial: true) { if !without.contains("rows") { browser.fit(rows: Int((area.size.height - Self.headerHeight) / Self.rowHeight)) } }
+            ZStack {
+                Color.clear
+                if let room { table(room) }
             }
+            .onGeometryChange(for: CGFloat.self) { area in Self.rooms.last { $0 < area.size.width } ?? 0 } action: { room = $0 }
+            .onGeometryChange(for: Int.self) { Int(($0.size.height - Self.headerHeight) / Self.rowHeight) } action: { fittingRows = $0 }
+        }
+        .task(id: fittingRows) {
+            guard let fittingRows else { return }
+            // Another number of rows reads the jobs again, so that waits until the user is done resizing.
+            if browser.jobs != nil { try? await Task.sleep(for: .milliseconds(150)) }
+            if !Task.isCancelled { browser.fit(rows: fittingRows) }
         }
     }
 
@@ -164,32 +213,32 @@ private struct StageJobs: View {
         Binding { browser.current?.id } set: { if let id = $0 { browser.pick(id) } }
     }
 
-    @ViewBuilder private func table(_ width: CGFloat) -> some View {
+    @ViewBuilder private func table(_ room: CGFloat) -> some View {
         if !without.contains("table"), let jobs = browser.jobs {
             if jobs.isEmpty {
                 let isFiltered = !browser.search.isEmpty || browser.remote != nil || browser.attention != nil
                 Nothing(isFiltered ? "No Results" : "No Jobs", isFiltered ? "magnifyingglass" : "briefcase", empty)
             } else {
-                rows(jobs, width)
+                rows(jobs, room)
             }
         } else {
             Color.clear
         }
     }
 
-    /// Without room for everything, where and when matter least.
-    private func rows(_ jobs: [Job], _ width: CGFloat) -> some View {
+    /// Without room for everything, where and when matter least. `room` is the last of `rooms` that the list is wider than.
+    private func rows(_ jobs: [Job], _ room: CGFloat) -> some View {
         let hasProgress = stage.isUnderway
         return Table(jobs, selection: selection, sortOrder: order) {
             TableColumn("Title", sortUsing: JobOrder(.title)) { job in Text(job.title).lineLimit(1).help(job.title).frame(height: 20) }
-                .width(min: 120, ideal: max(140, width * 0.3))
+                .width(min: 120, ideal: max(140, room * 0.3))
             TableColumn("Company", sortUsing: JobOrder(.company)) { quiet($0.company) }.width(min: 80, ideal: 110)
-            if width > 740 { TableColumn("Location", sortUsing: JobOrder(.location)) { quiet($0.location ?? "") }.width(min: 80, ideal: width * 0.14) }
-            if width > (hasProgress ? 1000 : 860) { TableColumn("Mode", sortUsing: JobOrder(.workplace)) { quiet($0.workMode ?? "") }.width(min: 60, ideal: 70) }
-            if width > 600 { TableColumn("Pay", sortUsing: JobOrder(.pay, .reverse)) { quiet($0.pay ?? "") }.width(min: 80, ideal: 96) }
-            if width > (hasProgress ? 900 : 680) { TableColumn("Posted", sortUsing: JobOrder(.posted, .reverse)) { quiet($0.postedAt.map(ago) ?? "") }.width(min: 66, ideal: 78) }
+            if room >= 740 { TableColumn("Location", sortUsing: JobOrder(.location)) { quiet($0.location ?? "") }.width(min: 80, ideal: room * 0.14) }
+            if room >= (hasProgress ? 1000 : 860) { TableColumn("Mode", sortUsing: JobOrder(.workplace)) { quiet($0.workMode ?? "") }.width(min: 60, ideal: 70) }
+            if room >= 600 { TableColumn("Pay", sortUsing: JobOrder(.pay, .reverse)) { quiet($0.pay ?? "") }.width(min: 80, ideal: 96) }
+            if room >= (hasProgress ? 900 : 680) { TableColumn("Posted", sortUsing: JobOrder(.posted, .reverse)) { quiet($0.postedAt.map(ago) ?? "") }.width(min: 66, ideal: 78) }
             // The job next to the list shows the fit too.
-            if width > 600 || !hasProgress { TableColumn("Fit", sortUsing: JobOrder(.fit, .reverse)) { FitTrack(fit: $0.fit, reason: $0.fitReason) }.width(min: 64, ideal: 68, max: 90) }
+            if room >= 600 || !hasProgress { TableColumn("Fit", sortUsing: JobOrder(.fit, .reverse)) { FitTrack(fit: $0.fit, reason: $0.fitReason) }.width(min: 64, ideal: 68, max: 90) }
             if hasProgress {
                 TableColumn("Progress", sortUsing: JobOrder(.progress)) { job in
                     if let progress = job.progress { ProgressLabel(progress: progress, attention: job.attention) }
