@@ -29,7 +29,7 @@ private struct Stepped: ViewModifier {
     @State private var isResizing = false
 
     func body(content: Content) -> some View {
-        SteppedWidth(step: isResizing && !without.contains("stepping") ? 32 : 1) { content }
+        SteppedWidth(step: isResizing ? 32 : 1) { content }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willStartLiveResizeNotification)) { _ in isResizing = true }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification)) { _ in isResizing = false }
     }

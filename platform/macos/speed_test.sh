@@ -12,7 +12,7 @@ click_limit="${1:-0}"
 scroll_limit="${2:-0}"
 slow=no
 
-if [ -d "${READY:-}" ]; then mkdir -p "$data"; cp -R "$READY/" "$data/"; else "$(swift build --show-bin-path)/ScoutTool" many "$data"; fi
+"$(swift build --show-bin-path)/ScoutTool" many "$data"
 ask() { osascript -e "tell application \"System Events\" to tell (first process whose bundle identifier is \"$id\") to $1"; }
 go() { ask "click menu item \"$1\" of menu 1 of menu bar item \"Go\" of menu bar 1" >/dev/null; sleep 3; }
 # The screen takes its largest size, so that many rows show.
@@ -23,7 +23,7 @@ var change: CGDisplayConfigRef?
 CGBeginDisplayConfiguration(&change)
 CGConfigureDisplayWithDisplayMode(change, CGMainDisplayID(), largest, nil)
 CGCompleteDisplayConfiguration(change, .forSession)'
-open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off --env CV_SCOUT_STALLS=on --env "CV_SCOUT_WITHOUT=${EXPERIMENT:-}" "$app"
+open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off --env CV_SCOUT_STALLS=on "$app"
 tries=0
 until [ "$(ask "count windows" 2>/dev/null)" = 1 ]; do
   tries=$((tries + 1)); [ $tries -lt 30 ] || { echo "The window didn't open"; exit 1; }
@@ -133,22 +133,7 @@ mkdir -p dist/pictures
 screencapture -x dist/pictures/resizing.png
 resizing "Wider" 600 0
 resizing "Both" 600 150
-[ -z "${EXPERIMENT:-}" ] || {
-  if [ -n "${LOOP:-}" ]; then
-    for n in $(seq 24); do
-      resize 600 150
-      pgrep -f "CV Scout.app/Contents/MacOS" >/dev/null || { echo "The app is gone after $n more drags"; tail -5 "$log"; log show --last 1m --style compact --predicate 'process == "CVScout"' 2>/dev/null | grep -iE "exception|fatal|fault|terminat|crash|abort" | tail -40; exit 1; }
-    done
-    echo "Still open after 24 more drags"
-  fi
-  [ -z "${PROFILE:-}" ] || {
-    resize 600 150 &
-    sleep 1; sample "$(pgrep -f "CV Scout.app/Contents/MacOS" | head -1)" 3 -mayDie -file dist/resizing.txt >/dev/null 2>&1; wait
-    python3 profile_summary.py dist/resizing.txt 260
-  }
-  osascript -e "tell application id \"$id\" to quit"
-  exit 0
-}
+
 go Applications
 # Looking for a part of the window takes long with many rows, and this list is short.
 for tab in "To Send" Active Decided All; do
