@@ -1,0 +1,56 @@
+name: Experiment
+on:
+  push:
+    branches: [claude/project-thread-i7hty8]
+permissions:
+  contents: read
+concurrency:
+  group: experiment
+  cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: platform/macos/.build
+          key: swift-26.3-${{ runner.os }}-${{ hashFiles('platform/macos/Package.resolved') }}-${{ github.sha }}
+          restore-keys: swift-26.3-${{ runner.os }}-${{ hashFiles('platform/macos/Package.resolved') }}-
+      - run: platform/macos/build.sh 0.4.1
+      - run: cd platform/macos && swift build --product ScoutTool
+      - run: cd platform/macos && tar czf built.tgz "dist/CV Scout.app" .build/arm64-apple-macosx/debug/ScoutTool $(ls -d .build/arm64-apple-macosx/debug/*.bundle)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: built
+          path: platform/macos/built.tgz
+          retention-days: 1
+  measure:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        without: [circles, glass, table, job, rows]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: built
+          path: platform/macos
+      # Each Mac has another speed, so each also measures the whole page.
+      - run: |
+          cd platform/macos && tar xzf built.tgz
+          for e in nothing ${{ matrix.without }}; do echo "=== without $e"; EXPERIMENT=$e ./speed_test.sh; sleep 3; done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: measured-${{ matrix.without }}
+          path: |
+            platform/macos/dist/pictures/*.png
+            platform/macos/dist/*.txt
+          retention-days: 3

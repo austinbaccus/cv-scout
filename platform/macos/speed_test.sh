@@ -23,7 +23,7 @@ var change: CGDisplayConfigRef?
 CGBeginDisplayConfiguration(&change)
 CGConfigureDisplayWithDisplayMode(change, CGMainDisplayID(), largest, nil)
 CGCompleteDisplayConfiguration(change, .forSession)'
-open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off --env CV_SCOUT_STALLS=on "$app"
+open --env "CV_SCOUT_DATA=$data" --env CV_SCOUT_FINDER=off --env CV_SCOUT_RELEASES=off --env CV_SCOUT_STALLS=on --env "CV_SCOUT_WITHOUT=${EXPERIMENT:-}" "$app"
 tries=0
 until [ "$(ask "count windows" 2>/dev/null)" = 1 ]; do
   tries=$((tries + 1)); [ $tries -lt 30 ] || { echo "The window didn't open"; exit 1; }
@@ -75,6 +75,20 @@ for (let step = 0; step < 120; step++) {
 }
 END
 }
+resize() { # <right> <down> drags the window's corner that far and back, a few times
+  osascript -l JavaScript >/dev/null <<END
+ObjC.import("CoreGraphics"); ObjC.import("Foundation")
+const mouse = (kind, x, y) => $.CGEventPost(0, $.CGEventCreateMouseEvent(null, kind, {x, y}, 0))
+const [x, y] = [1100 - 3, 30 + 750 - 3]
+mouse(5, x, y); $.NSThread.sleepForTimeInterval(0.3); mouse(1, x, y)
+for (let step = 0; step <= 240; step++) {
+  const far = (1 - Math.cos(step / 240 * 4 * Math.PI)) / 2
+  mouse(6, x + $1 * far, y + $2 * far)
+  $.NSThread.sleepForTimeInterval(0.016)
+}
+mouse(2, x, y)
+END
+}
 held() { # <what was done> <limit> <command> the times that the window was held up while the command ran, longest first
   what="$1"; limit="$2"; shift 2
   before="$(wc -l < "$log")"
@@ -87,6 +101,46 @@ held() { # <what was done> <limit> <command> the times that the window was held 
   longest="$(echo "$times" | head -1)"
   echo "$what: longest ${longest:-0} ms, $(echo "$times" | awk '{ sum += $1 } END { print sum + 0 }') ms in all ($(echo "$times" | head -8 | tr '\n' ' '))"
   [ "$limit" = 0 ] || [ "${longest:-0}" -le "$limit" ] || slow=yes
+}
+
+press_circle() { # <a stage, as in JobStage>
+  osascript >/dev/null <<END
+tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
+  repeat with part in (get entire contents)
+    try
+      if value of attribute "AXIdentifier" of part is "stage-$1" then
+        perform action "AXPress" of part
+        return
+      end if
+    end try
+  end repeat
+end tell
+END
+}
+resizing() { # <what is dragged> <right> <down>
+  resize "$2" "$3"
+  sleep 1
+  ask "count windows" >/dev/null
+  grep -o 'resized in .*' "$log" | tail -1 | sed "s/^/$1: /"
+}
+go Jobs
+press_circle approved
+ask "set position of window 1 to {0, 30}" >/dev/null
+ask "set size of window 1 to {1100, 750}" >/dev/null
+sleep 2
+mkdir -p dist/pictures
+screencapture -x dist/pictures/resizing.png
+for round in 1 2; do
+  resizing "Wider" 600 0
+  resizing "Taller" 0 250
+  resizing "Both" 600 250
+done
+[ -z "${EXPERIMENT:-}" ] || {
+  sample "$(pgrep -f "CV Scout.app/Contents/MacOS")" 8 -mayDie -file "dist/resizing.txt" >/dev/null 2>&1 &
+  resize 600 250; resize 600 250; wait
+  [ "$EXPERIMENT" = nothing ] && python3 profile_summary.py dist/resizing.txt 150
+  osascript -e "tell application id \"$id\" to quit"
+  exit 0
 }
 
 go Applications

@@ -12,10 +12,10 @@ struct JobsPage: View {
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
                     if let problem = counts.problem { ProblemText(text: problem).padding(20) }
-                    Pipeline(counts: counts.value, open: browser.stage) { stage in
+                    if without.contains("circles") { Color.clear } else { Pipeline(counts: counts.value, open: browser.stage) { stage in
                         browser.open(stage == browser.stage ? nil : stage)
                         stopTyping()
-                    }
+                    } }
                 }
                 .frame(maxWidth: .infinity, maxHeight: browser.stage == nil ? .infinity : min(max(276, page.size.height * 0.36), 340))
                 if let stage = browser.stage {
@@ -58,7 +58,7 @@ private struct StageJobs: View {
         HSplitView {
             list.frame(minWidth: 420, idealWidth: max(420, width * 0.6), maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
             GeometryReader { side in
-                if let job = browser.current {
+                if !without.contains("job"), let job = browser.current {
                     JobView(store: store, id: job.id, isNarrow: side.size.width < 480) { browser.leave(job.id) }.id(job.id)
                 }
             }
@@ -85,7 +85,7 @@ private struct StageJobs: View {
             if let problem = work.problem ?? live.problem { ProblemText(text: problem).padding(.horizontal, 16).padding(.bottom, 8) }
             GeometryReader { area in
                 table(area.size.width)
-                    .onChange(of: area.size.height, initial: true) { browser.fit(rows: Int((area.size.height - Self.headerHeight) / Self.rowHeight)) }
+                    .onChange(of: area.size.height, initial: true) { if !without.contains("rows") { browser.fit(rows: Int((area.size.height - Self.headerHeight) / Self.rowHeight)) } }
             }
         }
     }
@@ -165,7 +165,7 @@ private struct StageJobs: View {
     }
 
     @ViewBuilder private func table(_ width: CGFloat) -> some View {
-        if let jobs = browser.jobs {
+        if !without.contains("table"), let jobs = browser.jobs {
             if jobs.isEmpty {
                 let isFiltered = !browser.search.isEmpty || browser.remote != nil || browser.attention != nil
                 Nothing(isFiltered ? "No Results" : "No Jobs", isFiltered ? "magnifyingglass" : "briefcase", empty)

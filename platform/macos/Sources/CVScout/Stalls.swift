@@ -1,11 +1,13 @@
 import AppKit
 
-/// Writes down each time the window can't answer for a moment, for speed_test.sh. It's off unless CV_SCOUT_STALLS is set.
+/// Writes down each time the window can't answer for a moment, and how smoothly it resizes, for speed_test.sh. It's off unless CV_SCOUT_STALLS is set.
 @MainActor
 enum Stalls {
     /// Two frames of a 60 Hz screen, in milliseconds.
     private static let shortest = 33.0
     private static var began: CFAbsoluteTime?
+    /// When the window got each of its sizes while the user drags its edge.
+    private static var sizes: [CFAbsoluteTime] = []
 
     static func watch() {
         guard ProcessInfo.processInfo.environment["CV_SCOUT_STALLS"] != nil else { return }
@@ -17,6 +19,17 @@ enum Stalls {
             let held = (CFAbsoluteTimeGetCurrent() - start) * 1000
             if held >= shortest { Log.write("The window was held up for \(Int(held)) ms") }
         }
+        follow(NSWindow.willStartLiveResizeNotification) { sizes = [] }
+        follow(NSWindow.didResizeNotification) { sizes.append(CFAbsoluteTimeGetCurrent()) }
+        follow(NSWindow.didEndLiveResizeNotification) {
+            let steps = zip(sizes.dropFirst(), sizes).map { ($0 - $1) * 1000 }.sorted()
+            guard let longest = steps.last else { return }
+            Log.write("The window resized in \(steps.count) steps: usually \(Int(steps[steps.count / 2])) ms, longest \(Int(longest)) ms")
+        }
+    }
+
+    private static func follow(_ name: Notification.Name, _ act: @escaping @MainActor () -> Void) {
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in MainActor.assumeIsolated { act() } }
     }
 
     private static func observe(_ moment: CFRunLoopActivity, order: CFIndex, _ act: @escaping @MainActor () -> Void) {
@@ -24,3 +37,5 @@ enum Stalls {
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
 }
+
+let without = ProcessInfo.processInfo.environment["CV_SCOUT_WITHOUT"] ?? ""
