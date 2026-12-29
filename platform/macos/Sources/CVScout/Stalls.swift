@@ -41,3 +41,5 @@ enum Stalls {
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
 }
+
+let without = ProcessInfo.processInfo.environment["CV_SCOUT_WITHOUT"] ?? ""

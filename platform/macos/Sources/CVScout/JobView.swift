@@ -24,13 +24,13 @@ struct JobView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let problem = live.problem { ProblemText(text: problem) }
                 if let shown = live.value {
-                    head(shown.job)
+                    if !without.contains("head") { head(shown.job) }
                     if let problem = work.problem { ProblemText(text: problem) }
                     notes(shown.job)
-                    Steps(store: store, job: shown.job, resume: shown.resume, screening: shown.screening, isNarrow: isNarrow)
+                    if !without.contains("steps") { Steps(store: store, job: shown.job, resume: shown.resume, screening: shown.screening, isNarrow: isNarrow) }
                     Divider()
-                    Text(shown.job.description ?? missing(shown.job)).lineSpacing(3).textSelection(.enabled)
-                        .frame(maxWidth: 900, alignment: .leading)
+                    if without.contains("chosen") { Text(shown.job.description ?? "").lineSpacing(3).frame(maxWidth: 900, alignment: .leading) } else if !without.contains("description") { Text(shown.job.description ?? missing(shown.job)).lineSpacing(3).textSelection(.enabled)
+                        .frame(maxWidth: 900, alignment: .leading) }
                 }
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading)

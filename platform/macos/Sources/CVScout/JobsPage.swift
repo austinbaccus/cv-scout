@@ -11,10 +11,10 @@ struct JobsPage: View {
         PageHalves(isOpen: browser.stage != nil) {
             VStack(spacing: 0) {
                 if let problem = counts.problem { ProblemText(text: problem).padding(20) }
-                Pipeline(counts: counts.value, open: browser.stage) { stage in
+                if browser.stage != nil, without.contains("circles") { Color.clear } else { Pipeline(counts: counts.value, open: browser.stage) { stage in
                     browser.open(stage == browser.stage ? nil : stage)
                     stopTyping()
-                }
+                } }
             }
         } jobs: {
             if let stage = browser.stage { StageJobs(store: store, stage: stage, browser: $browser) }
@@ -101,7 +101,7 @@ private struct StageJobs: View {
         } side: {
             // An overlay, because the split view asks for the size, and measuring a long description for that takes long.
             Color.clear.overlay {
-                if let job = browser.current { JobView(store: store, id: job.id, isNarrow: isNarrow) { browser.leave(job.id) }.id(job.id) }
+                if !without.contains("job"), let job = browser.current { JobView(store: store, id: job.id, isNarrow: isNarrow) { browser.leave(job.id) }.id(job.id) }
             }
             .onGeometryChange(for: Bool.self) { $0.size.width < 480 } action: { isNarrow = $0 }
         }
@@ -124,7 +124,7 @@ private struct StageJobs: View {
         VStack(spacing: 0) {
             header
             if let problem = work.problem ?? live.problem { ProblemText(text: problem).padding(.horizontal, 16).padding(.bottom, 8) }
-            Color.clear.overlay { if let room { table(room) } }
+            Color.clear.overlay { if !without.contains("table"), let room { table(room) } }
             .onGeometryChange(for: CGFloat.self) { area in Self.rooms.last { $0 < area.size.width } ?? 0 } action: { room = $0 }
             .onGeometryChange(for: Int.self) { Int(($0.size.height - Self.headerHeight) / Self.rowHeight) } action: { fittingRows = $0 }
         }
