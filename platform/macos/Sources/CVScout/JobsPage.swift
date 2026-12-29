@@ -8,24 +8,61 @@ struct JobsPage: View {
     @State private var counts = Live<[JobStage: Int]>()
 
     var body: some View {
+        PageHalves(isOpen: browser.stage != nil) {
+            VStack(spacing: 0) {
+                if let problem = counts.problem { ProblemText(text: problem).padding(20) }
+                Pipeline(counts: counts.value, open: browser.stage) { stage in
+                    browser.open(stage == browser.stage ? nil : stage)
+                    stopTyping()
+                }
+            }
+        } jobs: {
+            if let stage = browser.stage { StageJobs(store: store, stage: stage, browser: $browser) }
+        }
+        .task { await counts.follow(store) { db in try store.jobsPerStage(db) } }
+    }
+}
+
+/// The circles with the open list below them. Only this is made again for each size that the window gets while the user drags its
+/// edge. The views in it are made before, so SwiftUI sees that they are the same, and only lays them out. speed_test.sh measures it.
+private struct PageHalves<Circles: View, Jobs: View>: View {
+    let isOpen: Bool
+    let circles: Circles
+    let jobs: Jobs
+
+    init(isOpen: Bool, @ViewBuilder circles: () -> Circles, @ViewBuilder jobs: () -> Jobs) {
+        (self.isOpen, self.circles, self.jobs) = (isOpen, circles(), jobs())
+    }
+
+    var body: some View {
         GeometryReader { page in
             VStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    if let problem = counts.problem { ProblemText(text: problem).padding(20) }
-                    Pipeline(counts: counts.value, open: browser.stage) { stage in
-                        browser.open(stage == browser.stage ? nil : stage)
-                        stopTyping()
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: browser.stage == nil ? .infinity : min(max(276, page.size.height * 0.36), 340))
-                if let stage = browser.stage {
+                circles.frame(maxWidth: .infinity, maxHeight: isOpen ? min(max(276, (page.size.height * 0.36).rounded()), 340) : .infinity)
+                if isOpen {
                     Divider()
-                    StageJobs(store: store, stage: stage, width: page.size.width, browser: $browser)
-                        .frame(maxHeight: .infinity).frame(width: page.size.width, alignment: .leading)
+                    jobs.frame(maxHeight: .infinity).frame(width: page.size.width, alignment: .leading)
                 }
             }
         }
-        .task { await counts.follow(store) { db in try store.jobsPerStage(db) } }
+    }
+}
+
+/// The list with the picked job next to it. Like PageHalves, only this is made again for each size.
+private struct ListHalves<List: View, Side: View>: View {
+    let list: List
+    let side: Side
+
+    init(@ViewBuilder list: () -> List, @ViewBuilder side: () -> Side) { (self.list, self.side) = (list(), side()) }
+
+    var body: some View {
+        GeometryReader { area in
+            // The two halves ask for exactly this much together, or the split view gets wider than the window.
+            let width = area.size.width
+            HSplitView {
+                list.frame(minWidth: 420, idealWidth: max(420, width * 0.6), maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                side.frame(minWidth: 300, idealWidth: max(300, width * 0.4), maxWidth: max(300, width - 420), minHeight: 0, maxHeight: .infinity)
+            }
+        }
     }
 }
 
@@ -47,22 +84,24 @@ private struct StageJobs: View {
 
     let store: Store
     let stage: JobStage
-    /// Of the page. The two halves ask for exactly this much together, or the split view gets wider than the window.
-    let width: CGFloat
     @Binding var browser: JobBrowser
     @State private var live = Live<JobPage>()
     @State private var work = Action()
     @State private var isAdding = false
+    /// If the job has little room. The width itself would make the page again for each step of a resize.
+    @State private var isNarrow = false
+    /// Of the list.
+    @State private var width: CGFloat?
 
     var body: some View {
-        HSplitView {
-            list.frame(minWidth: 420, idealWidth: max(420, width * 0.6), maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-            GeometryReader { side in
-                if let job = browser.current {
-                    JobView(store: store, id: job.id, isNarrow: side.size.width < 480) { browser.leave(job.id) }.id(job.id)
-                }
+        ListHalves {
+            list
+        } side: {
+            // An overlay, because the split view asks for the size, and measuring a long description for that takes long.
+            Color.clear.overlay {
+                if let job = browser.current { JobView(store: store, id: job.id, isNarrow: isNarrow) { browser.leave(job.id) }.id(job.id) }
             }
-            .frame(minWidth: 300, idealWidth: max(300, width * 0.4), maxWidth: max(300, width - 420), minHeight: 0, maxHeight: .infinity)
+            .onGeometryChange(for: Bool.self) { $0.size.width < 480 } action: { isNarrow = $0 }
         }
         .search($browser.search)
         .toolbar {
@@ -83,10 +122,10 @@ private struct StageJobs: View {
         VStack(spacing: 0) {
             header
             if let problem = work.problem ?? live.problem { ProblemText(text: problem).padding(.horizontal, 16).padding(.bottom, 8) }
-            GeometryReader { area in
-                table(area.size.width)
-                    .onChange(of: area.size.height, initial: true) { browser.fit(rows: Int((area.size.height - Self.headerHeight) / Self.rowHeight)) }
-            }
+            Color.clear.overlay { if let width { table(width) } }
+                .onSettledChange(of: { $0.size.width }) { width = $0 }
+                // Another number of rows reads the jobs again.
+                .onSettledChange(of: { Int(($0.size.height - Self.headerHeight) / Self.rowHeight) }) { browser.fit(rows: $0) }
         }
     }
 
@@ -201,6 +240,9 @@ private struct StageJobs: View {
         .contextMenu(forSelectionType: Job.ID.self) { ids in
             if let job = jobs.first(where: { ids.contains($0.id) }) { menu(job) }
         }
+        .anewForColumns(from: hasProgress ? [600, 740, 900, 1000] : [600, 680, 740, 860], at: width)
+        // Another circle can have other columns too.
+        .id(hasProgress)
     }
 
     private func quiet(_ text: String) -> some View { Text(text).foregroundStyle(.secondary).lineLimit(1).help(text) }

@@ -34,10 +34,10 @@ ask "set position of window 1 to {0, 30}" >/dev/null
 ask "set size of window 1 to {1600, 1000}" >/dev/null
 sleep 1
 
-place_of() { # <what a button's name starts with> the middle of it, such as "300 95"
+place_of() { # <what the name of a button in the toolbar starts with> the middle of it, such as "300 95"
   osascript <<END
 tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
-  repeat with part in (get entire contents)
+  repeat with part in (get entire contents of toolbar 1)
     set names to {}
     try
       set end of names to (name of part as text)
@@ -75,6 +75,20 @@ for (let step = 0; step < 120; step++) {
 }
 END
 }
+resize() { # <right> <down> drags the window's corner that far and back, a few times
+  osascript -l JavaScript >/dev/null <<END
+ObjC.import("CoreGraphics"); ObjC.import("Foundation")
+const mouse = (kind, x, y) => $.CGEventPost(0, $.CGEventCreateMouseEvent(null, kind, {x, y}, 0))
+const [x, y] = [1100 - 3, 30 + 750 - 3]
+mouse(5, x, y); $.NSThread.sleepForTimeInterval(0.3); mouse(1, x, y)
+for (let step = 0; step <= 240; step++) {
+  const far = (1 - Math.cos(step / 240 * 4 * Math.PI)) / 2
+  mouse(6, x + $1 * far, y + $2 * far)
+  $.NSThread.sleepForTimeInterval(0.016)
+}
+mouse(2, x, y)
+END
+}
 held() { # <what was done> <limit> <command> the times that the window was held up while the command ran, longest first
   what="$1"; limit="$2"; shift 2
   before="$(wc -l < "$log")"
@@ -89,8 +103,41 @@ held() { # <what was done> <limit> <command> the times that the window was held 
   [ "$limit" = 0 ] || [ "${longest:-0}" -le "$limit" ] || slow=yes
 }
 
+press_circle() { # <a stage, as in JobStage>
+  osascript >/dev/null <<END
+tell application "System Events" to tell window 1 of (first process whose bundle identifier is "$id")
+  repeat with part in (get entire contents)
+    try
+      if value of attribute "AXIdentifier" of part is "stage-$1" then
+        perform action "AXPress" of part
+        return
+      end if
+    end try
+  end repeat
+end tell
+END
+}
+resizing() { # <what is dragged> <right> <down>
+  resize "$2" "$3"
+  sleep 1
+  ask "count windows" >/dev/null
+  grep -o 'resized in .*' "$log" | tail -1 | sed "s/^/$1: /"
+}
+go Jobs
+press_circle approved
+# Some of the edge has to be on the screen, or it can't be dragged there.
+ask "set position of window 1 to {0, 30}" >/dev/null
+ask "set size of window 1 to {1100, 750}" >/dev/null
+sleep 2
+mkdir -p dist/pictures
+screencapture -x dist/pictures/resizing.png
+resizing "Wider" 600 0
+resizing "Both" 600 150
+# The limits for the rest are for this size.
+ask "set size of window 1 to {1600, 1000}" >/dev/null
+sleep 1
+
 go Applications
-# Looking for a part of the window takes long with many rows, and this list is short.
 for tab in "To Send" Active Decided All; do
   place="$(place_of "$tab")"
   [ -n "$place" ] || { echo "There's no tab $tab"; exit 1; }

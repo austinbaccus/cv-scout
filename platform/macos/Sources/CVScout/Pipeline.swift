@@ -46,7 +46,7 @@ struct Pipeline: View {
     /// What fits between two circles: a name on three lines, or one on a line with a command on two. The names that are longer than
     /// that with their command have no circle below them.
     private static let nameHeight: CGFloat = 45
-    private static let longestLabel: CGFloat = 58
+    fileprivate static let longestLabel: CGFloat = 58
     private static let gap: CGFloat = 5
     /// What a command leaves free next to it for a line that goes up or down.
     private static let lane: CGFloat = 40
@@ -88,12 +88,12 @@ struct Pipeline: View {
                         .overlay(Circle().strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])))
                         .contentShape(Circle()).help("Jobs that are out there, and not found yet").accessibilityLabel("Jobs not found yet")
                         .position(unfound)
-                    label(["Jobs not", "found"], command: "/cv-find-jobs", isOpen: false, width: column - Self.lane)
+                    StageLabel(lines: ["Jobs not", "found"], command: "/cv-find-jobs", isOpen: false, isWide: isWide("/cv-find-jobs", column: column)).equatable()
                         .position(labelPlace(under: unfound, circle: circle))
                 }
                 ForEach(JobStage.allCases, id: \.self) { stage in
                     if let middle = middles[stage] {
-                        label(stage.lines, command: stage.command, isOpen: stage == open, width: column - Self.lane)
+                        StageLabel(lines: stage.lines, command: stage.command, isOpen: stage == open, isWide: isWide(stage.command, column: column)).equatable()
                             .position(labelPlace(under: middle, circle: circle))
                     }
                 }
@@ -107,7 +107,7 @@ struct Pipeline: View {
                 GlassGroup {
                     ForEach(JobStage.allCases, id: \.self) { stage in
                         if let middle = middles[stage] {
-                            Bubble(stage: stage, count: counts.map { $0[stage] ?? 0 }, size: circle, isOpen: stage == open) { pick(stage) }
+                            Bubble(stage: stage, count: counts.map { $0[stage] ?? 0 }, size: circle, isOpen: stage == open) { pick(stage) }.equatable()
                                 .position(middle)
                         }
                     }
@@ -135,40 +135,21 @@ struct Pipeline: View {
         .accessibilityElement(children: .contain).accessibilityLabel("Jobs by stage")
     }
 
-    private func label(_ lines: [String], command: String?, isOpen: Bool, width: CGFloat) -> some View {
-        VStack(spacing: 3) {
-            Text(lines.joined(separator: "\n")).font(.system(size: 11, weight: isOpen ? .semibold : .regular)).foregroundStyle(isOpen ? .primary : .secondary)
-                .accessibilityHidden(true)
-            if let command {
-                // On two lines where one would run into the next column.
-                ViewThatFits(in: .horizontal) {
-                    Text(command).fixedSize()
-                    Text(broken(command)).fixedSize()
-                }
-                .font(.system(size: 10, design: .monospaced)).frame(width: width).foregroundStyle(.tint)
-                .help("Type \(command) in Claude to move these jobs on")
-            }
-        }
-        // In a small window a line can pass right behind it.
-        .multilineTextAlignment(.center).fixedSize().background(.background)
-        .frame(height: Self.longestLabel, alignment: .top)
+    /// If a command fits on one line without running into the next column.
+    private func isWide(_ command: String?, column: CGFloat) -> Bool {
+        CGFloat(command?.count ?? 0) * StageLabel.letterWidth <= column - Self.lane
     }
 
     private func labelPlace(under middle: CGPoint, circle: CGFloat) -> CGPoint {
         CGPoint(x: middle.x, y: middle.y + circle / 2 + Self.gap + Self.longestLabel / 2)
     }
 
-    /// The last word of a command on a line of its own.
-    private func broken(_ command: String) -> String {
-        guard let dash = command.lastIndex(of: "-") else { return command }
-        return "\(command[...dash])\n\(command[command.index(after: dash)...])"
-    }
-
     /// The largest that leaves room for the name between two circles of a column, and for a line between two columns.
     private func circle(room: CGFloat, height: CGFloat) -> CGFloat {
         let name = Self.gap + Self.nameHeight
         let between = Self.apart * (height - Self.gap - Self.longestLabel - 2 * Self.margin) - name - 2
-        return min(max(30, between / (1 + Self.apart)), 96, 0.62 * room / (lastColumn + 0.62))
+        // A whole number, so the numbers in the circles aren't drawn again for each step of a resize.
+        return min(max(30, between / (1 + Self.apart)), 96, 0.62 * room / (lastColumn + 0.62)).rounded(.down)
     }
 
     /// In a very large window the circles stay close enough to be seen as one picture.
@@ -188,7 +169,39 @@ struct Pipeline: View {
 /// The numbers in the circles.
 private func numbers(_ circle: CGFloat) -> Font { .system(size: circle * 0.32, weight: .semibold, design: .rounded).monospacedDigit() }
 
-private struct Bubble: View {
+/// What's below a circle. It's the same for most steps of a resize, and SwiftUI skips it then.
+private struct StageLabel: View, Equatable {
+    /// Of a command, where every letter is as wide.
+    static let letterWidth = NSFont.monospacedSystemFont(ofSize: 10, weight: .regular).maximumAdvancement.width
+
+    let lines: [String]
+    let command: String?
+    let isOpen: Bool
+    /// The command has room for all of it on one line.
+    let isWide: Bool
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Text(lines.joined(separator: "\n")).font(.system(size: 11, weight: isOpen ? .semibold : .regular)).foregroundStyle(isOpen ? .primary : .secondary)
+                .accessibilityHidden(true)
+            if let command {
+                Text(isWide ? command : broken(command)).font(.system(size: 10, design: .monospaced)).foregroundStyle(.tint)
+                    .help("Type \(command) in Claude to move these jobs on")
+            }
+        }
+        // In a small window a line can pass right behind it.
+        .multilineTextAlignment(.center).fixedSize().background(.background)
+        .frame(height: Pipeline.longestLabel, alignment: .top)
+    }
+
+    /// The last word of a command on a line of its own.
+    private func broken(_ command: String) -> String {
+        guard let dash = command.lastIndex(of: "-") else { return command }
+        return "\(command[...dash])\n\(command[command.index(after: dash)...])"
+    }
+}
+
+private struct Bubble: View, Equatable {
     let stage: JobStage
     let count: Int?
     let size: CGFloat
@@ -196,6 +209,9 @@ private struct Bubble: View {
     let pick: () -> Void
     /// What the button style puts around the number, so that the whole button gets the size that was asked for.
     @State private var padding: CGFloat = 12
+
+    /// What it does stays the same, so a resize only moves it.
+    nonisolated static func == (a: Self, b: Self) -> Bool { (a.stage, a.count, a.size, a.isOpen) == (b.stage, b.count, b.size, b.isOpen) }
 
     var body: some View {
         let inside = max(1, size - padding)

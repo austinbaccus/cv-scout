@@ -29,7 +29,7 @@ struct SourcesPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onSettledChange(of: { $0.size.width }) { width = $0 }
         .navigationSubtitle(sources.value.map(subtitle) ?? "")
         .search($filter.search)
         .toolbar {
@@ -120,6 +120,7 @@ struct SourcesPage: View {
         } primaryAction: { ids in
             editing = rows.first { ids.contains($0.id) }
         }
+        .anewForColumns(from: [860, 1000, 1100], at: width)
     }
 
     private func cell(_ text: String, _ source: Source) -> some View {

@@ -32,7 +32,7 @@ struct ApplicationsPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onSettledChange(of: { $0.size.width }) { width = $0 }
         .search($search)
         .toolbar { if let all = live.value { ToolbarItem(placement: .principal) { lists(all) } } }
         .task {
@@ -107,6 +107,7 @@ struct ApplicationsPage: View {
         } primaryAction: { ids in
             opened = rows.first { ids.contains($0.id) }
         }
+        .anewForColumns(from: [860, 940, 1080], at: width)
     }
 
     private func stage(_ application: Application) -> Binding<Stage> {
@@ -225,6 +226,7 @@ private struct ToSend: View {
         } primaryAction: { ids in
             opened = drafts.first { ids.contains($0.id) }
         }
+        .anewForColumns(from: [860], at: width)
     }
 
     private func isIncluded(_ draft: Draft) -> Binding<Bool> {

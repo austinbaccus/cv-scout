@@ -44,6 +44,8 @@ let companies = ["Acme", "Globex", "Initech", "Hooli", "Stark Fab", "Wonka Labs"
 let titles = ["Software Engineer", "Platform Engineer", "AI Engineer", "Embedded Software Engineer", "Backend Engineer"]
 let places = ["Remote, US", "Denver, CO", "Austin, TX", "Reno, NV"]
 let hour: TimeInterval = 3600
+// As long as a real one, because long text takes time to lay out.
+let details = isLarge ? "\n\n" + Array(repeating: "You design, build and look after services that many teams depend on, and you talk with the people who use them to find out what to make next. You write clear code with tests, review the work of others, and help to decide which tools we use.", count: 16).joined(separator: "\n\n") : ""
 
 for (n, company) in companies.enumerated() {
     let source = try store.addSource(url: "https://jobs.lever.co/\(company.lowercased().replacing(" ", with: "-"))", name: company)
@@ -52,7 +54,7 @@ for (n, company) in companies.enumerated() {
         return Posting(
             url: "\(source.url)/\(id)", title: "\(titles[id % titles.count]) \(id)", location: places[id % places.count],
             payMin: id % 3 == 0 ? nil : 90_000 + id * 500, payMax: id % 3 == 0 ? nil : 140_000 + id * 500,
-            description: "We build things at \(company).\n\nYou'll work on them with us.", postedAt: .now.addingTimeInterval(-Double(id % 120) * 7 * hour),
+            description: "We build things at \(company).\n\nYou'll work on them with us.\(details)", postedAt: .now.addingTimeInterval(-Double(id % 120) * 7 * hour),
             preferred: id % 4 == 0, score: id % 4)
     }
     try store.savePostings(postings, source: source.id, complete: true, listed: postings.count)
@@ -136,6 +138,19 @@ for (n, job) in jobs.suffix(8).enumerated() {
     let draft = try await store.saveDraft(
         job: job.id, formURL: "\(job.url)/apply", answers: answers, missing: missing, blocker: n == 1 ? "The form has a captcha." : nil, blockerKind: n == 1 ? .antiAI : nil)
     if n == 4 { try store.approve([.init(draft)]) }
+}
+// A list of approved applications that fills the window.
+for job in isLarge ? Array(jobs.dropFirst(400).prefix(60)) : [] {
+    try store.judge(job.id, accept: true, by: .agent, reason: "Machine learning features in products, Python, remote", rank: 1)
+    try store.rate(job.id, fit: 5, by: .agent, reason: "Meets the minimums and most of what is preferred, and is light on statistics")
+    try store.saveResume(job: job.id, content: "{}")
+    guard let resume = try store.resume(forJob: job.id) else { continue }
+    try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 95))
+    try store.saveScreening(
+        job: job.id, resume: resume.id, .interview,
+        reasons: ["The pipeline of agents and the search that it does match what the posting asks for.", "Python, SQL and experience in production are all shown."],
+        requirements: shown)
+    try store.approve([.init(try await store.saveDraft(job: job.id, formURL: "\(job.url)/apply", answers: answers))])
 }
 // Accounts on job sites: one that works, one that needs the user, and an application left to the user before agents could have one.
 try store.letAgentsUseAccounts(true)
