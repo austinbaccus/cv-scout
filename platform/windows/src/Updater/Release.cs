@@ -8,8 +8,8 @@ namespace CVScout.Updater;
 /// <param name="Sha256">The installer's checksum, as GitHub worked it out.</param>
 public sealed record Release(string Version, Uri Page, Uri Installer, string Sha256)
 {
-    /// <summary>Releases of this app. The others in the repository are for other platforms.</summary>
-    private const string Tag = "windows-v";
+    /// <summary>Each release has the apps for all platforms. Up to 0.3.53 this app had its own, with tags that start with "windows-v".</summary>
+    private const string Tag = "v";
     private const string Checksum = "sha256:";
     private static readonly JsonSerializerOptions options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 

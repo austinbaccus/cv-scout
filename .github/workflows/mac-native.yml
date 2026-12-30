@@ -1,11 +1,22 @@
-# Builds and tests the native Mac app in platform/macos/, and publishes it as a release each time a change to it is merged into main.
-# The portable version stays the latest release on GitHub, because that is where it looks for its updates.
-name: Native Mac app
+# Each time a change to an app is merged into main, this builds and tests all of them, and publishes them together as one release.
+# For a pull request it only builds and tests the native Mac app. The other two workflows do that for their own apps.
+# Don't rename this file. The version is the number of the run, which starts again at 1 in a file with another name.
+name: Native Mac app and releases
 
 on:
   push:
     branches: [main]
-    paths: ["platform/macos/**", "shared/mcp.json", "shared/companies.csv", "shared/icon.icon/**", "shared/fonts/**", "docs/**", "instructions/**"]
+    paths:
+      - "platform/**"
+      - "!platform/web/*/tests/**"
+      - "!platform/web/desktop/smoke_*"
+      - "shared/mcp.json"
+      - "shared/companies.csv"
+      - "shared/icon.icon/**"
+      - "shared/icon.png"
+      - "shared/fonts/**"
+      - "docs/**"
+      - "instructions/**"
   pull_request:
     paths: ["platform/macos/**", "shared/**", "docs/**", "instructions/**", ".github/workflows/mac-native.yml"]
 
@@ -60,20 +71,46 @@ jobs:
             ${{ runner.temp }}/resume-*.pdf
           retention-days: 7
 
+  portable:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/mac-release.yml
+
+  windows:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/windows-native.yml
+
   release:
     if: github.event_name == 'push'
-    needs: build
+    needs: [build, portable, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       VERSION: 0.4.${{ github.run_number }}
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: native-mac-app
+          pattern: "*-app"
+          merge-multiple: true
       - name: Publish
-        run: >
-          gh release create "mac-v$VERSION" CV-Scout-*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "CV Scout $VERSION" --latest=false --generate-notes
+        run: |
+          cat > notes.md <<END
+          - **Mac:** \`CV-Scout-$VERSION.dmg\`
+          - **Windows:** \`CV-Scout-Setup.exe\`
+          - **The older portable version, for the Mac:** \`CV-Scout-Portable-$VERSION-arm64.dmg\`
+          END
+          gh release create "v$VERSION" "CV-Scout-$VERSION.dmg" CV-Scout-Setup.exe "CV-Scout-Portable-$VERSION-arm64.dmg" \
+            --target "$GITHUB_SHA" --title "CV Scout $VERSION" --latest --notes-file notes.md --generate-notes
+      # Up to 0.4.118 on the Mac and 0.3.53 on Windows, the native apps only look for releases with tags of their own.
+      # They get one last release there, and then find the shared ones. Windows never had a 0.4 before, so that shows whether it's done.
+      - name: Move the older native apps over, once
+        run: |
+          tags="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')"
+          if echo "$tags" | grep -q '^windows-v0\.4\.'; then exit 0; fi
+          notes="Only for older versions of the app, which look for their updates here. Everything is in [CV Scout $VERSION](https://github.com/$GH_REPO/releases/tag/v$VERSION)."
+          gh release create "mac-v$VERSION" "CV-Scout-$VERSION.dmg" \
+            --target "$GITHUB_SHA" --title "CV Scout $VERSION, for updates from older Mac versions" --latest=false --notes "$notes"
+          gh release create "windows-v$VERSION" CV-Scout-Setup.exe \
+            --target "$GITHUB_SHA" --title "CV Scout $VERSION, for updates from older Windows versions" --latest=false --notes "$notes"

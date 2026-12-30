@@ -3,10 +3,13 @@ import Testing
 
 @testable import Updater
 
-private func listed(_ tag: String, file: String = "CV-Scout.dmg", digest: String? = "sha256:ab", draft: Bool = false) -> [String: Any] {
-    [
+/// A release as GitHub lists it, with the apps for all platforms.
+private func listed(_ tag: String, file: String? = nil, digest: String? = "sha256:ab", draft: Bool = false) -> [String: Any] {
+    let version = tag.drop { !$0.isNumber }
+    let names = ["CV-Scout-Portable-\(version)-arm64.dmg", "CV-Scout-Setup.exe", file ?? "CV-Scout-\(version).dmg"]
+    return [
         "tag_name": tag, "html_url": "https://example.com/\(tag)", "draft": draft,
-        "assets": [["name": file, "browser_download_url": "https://example.com/\(tag).dmg", "digest": digest as Any? ?? NSNull()]],
+        "assets": names.map { ["name": $0, "browser_download_url": "https://example.com/\($0)", "digest": digest as Any? ?? NSNull()] },
     ]
 }
 
@@ -16,11 +19,16 @@ private func listed(_ tag: String, file: String = "CV-Scout.dmg", digest: String
     }
 
     @Test func onlyNewerReleasesOfThisAppCount() throws {
-        #expect(try newest([listed("v0.4.1"), listed("mac-v0.3.10"), listed("mac-v0.3.11"), listed("mac-v0.3.2")]) == "0.3.11")
-        #expect(try newest([listed("mac-v0.3.9"), listed("v9.0.0")]) == nil)
-        #expect(try newest([listed("mac-v1.0.0", draft: true), listed("mac-v1.0.1", digest: nil), listed("mac-v1.0.2", file: "a.zip")]) == nil)
+        #expect(try newest([listed("mac-v0.4.1"), listed("v0.3.10"), listed("v0.3.11"), listed("v0.3.2")]) == "0.3.11")
+        #expect(try newest([listed("v0.3.9"), listed("mac-v9.0.0"), listed("windows-v9.0.0")]) == nil)
+        #expect(try newest([listed("v1.0.0", draft: true), listed("v1.0.1", digest: nil), listed("v1.0.2", file: "a.zip")]) == nil)
         #expect(try newest([]) == nil)
         #expect(throws: (any Error).self) { try Release.newest(in: Data("{}".utf8), after: "0.3.9") }
+    }
+
+    @Test func thePortableVersionIsNotTaken() throws {
+        let release = try Release.newest(in: JSONSerialization.data(withJSONObject: [listed("v0.4.1")]), after: "0.3.9")
+        #expect(release?.file.lastPathComponent == "CV-Scout-0.4.1.dmg")
     }
 
     @Test func aDamagedDownloadIsRefused() throws {
