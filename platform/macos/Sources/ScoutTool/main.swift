@@ -67,6 +67,11 @@ let jobs = try stride(from: 0, to: isLarge ? 600 : 200, by: 200).flatMap { offse
 }
 for (n, job) in jobs.prefix(applied).enumerated() {
     let days = Double((n * n * 7) % 300)
+    // Some were applied to without a resume from CV Scout.
+    if n % 3 != 2 {
+        let resume = try store.saveResume(job: job.id, content: "{}")
+        try store.finishResume(resume.id, .pdf(Data("%PDF-1.7 made up".utf8), pageFill: 94))
+    }
     let application = try store.addApplication(job: job.id, appliedAt: .now.addingTimeInterval(-days * 24 * hour))
     if n % 4 == 0 { try store.changeApplication(application.id, stage: Stage.allCases[1 + (n / 4) % 7]) }
     if n % 8 == 0 { try store.changeApplication(application.id, outcome: n == 24 ? .offer : .noOffer) }

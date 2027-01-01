@@ -132,6 +132,9 @@ public sealed record Job : IJobFacts
     public string? FitReason { get; init; }
     public Decider? FitBy { get; init; }
     public long? ApplicationId { get; init; }
+
+    /// <summary>The file that went out with its application. Not there when the user applied with one that CV Scout doesn't have.</summary>
+    public string? SentResume { get; init; }
     public JobProgress? Progress { get; init; }
 
     /// <summary>Only there while its application waits for the user.</summary>
@@ -149,7 +152,7 @@ public sealed record Job : IJobFacts
         Rank = row.NumberOrNull("rank"), Reason = row.TextOrNull("reason"), PostedAt = row.TimeOrNull("posted_at"),
         FoundAt = row.Time("found_at"), ClosedAt = row.TimeOrNull("closed_at"), Fit = row.Number("fit"), FitReason = row.TextOrNull("fit_reason"),
         FitBy = row.ChoiceOrNull<Decider>("fit_by"), ApplicationId = row.IdOrNull("application_id"),
-        Progress = row.ChoiceOrNull<JobProgress>("progress"), Attention = row.ChoiceOrNull<Attention>("attention"),
+        SentResume = row.TextOrNull("sent_resume"), Progress = row.ChoiceOrNull<JobProgress>("progress"), Attention = row.ChoiceOrNull<Attention>("attention"),
     };
 }
 

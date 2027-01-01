@@ -51,6 +51,8 @@ foreach (var (n, company) in companies.Index())
 var jobs = store.Jobs(new(JobList.All) { Limit = 400 }).Items;
 foreach (var (n, job) in jobs.Take(46).Index())
 {
+    // Some were applied to without a resume from CV Scout.
+    if (n % 3 != 2) store.FinishResume(store.SaveResume(job.Id, "{}").Id, "%PDF-1.7 made up"u8.ToArray(), pageFill: 94);
     var application = store.AddApplication(job.Id, appliedAt: store.Now.AddDays(-(n * n * 7 % 300)));
     if (n % 4 == 0) store.ChangeApplication(application.Id, stage: (Stage)(1 + n / 4 % 7));
     if (n % 8 == 0) store.ChangeApplication(application.Id, outcome: n == 24 ? Outcome.Offer : Outcome.NoOffer);

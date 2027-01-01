@@ -234,8 +234,12 @@ struct ResumeButton: View {
     let file: String
 
     var body: some View {
-        Button(name) { if let url = try? store.resumeFile(file) { NSWorkspace.shared.open(url) } else { NSSound.beep() } }
+        Button(name) { openResume(file, in: store) }
     }
+}
+
+@MainActor func openResume(_ file: String, in store: Store) {
+    if let url = try? store.resumeFile(file) { NSWorkspace.shared.open(url) } else { NSSound.beep() }
 }
 
 /// Something the user should know before going on.

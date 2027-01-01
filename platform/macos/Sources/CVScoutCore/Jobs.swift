@@ -59,7 +59,7 @@ enum JobSQL {
     static let columns = """
         j.id, j.source_id, s.name AS source_name, j.url, j.apply_url, j.company, j.title, j.location, j.workplace,
         j.pay_min, j.pay_max, j.preferred, j.status, j.decided_by, j.rank, j.reason, j.posted_at, j.found_at, j.closed_at,
-        j.fit, j.fit_reason, j.fit_by, a.id AS application_id, \(progress) AS progress,
+        j.fit, j.fit_reason, j.fit_by, a.id AS application_id, a.resume AS sent_resume, \(progress) AS progress,
         \(attention) AS attention
         """
 

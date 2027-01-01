@@ -171,6 +171,7 @@ try {
     Write-Host 'Lists, menus and dialogs open'
     Send-Keys '^1'
     Press 'Applications ready for approval, *'; Save-Picture jobs-to-approve
+    Press 'Applied, *'; Save-Picture jobs-applied
     Press 'Needs attention, *'; Press 'What it needs: *'; Save-Picture jobs-needs-attention; Send-Keys '{ESC}'
     Press 'Resume needs work, *'; Save-Picture jobs-resume-needs-work
     Press 'Show the details'; Show-Bottom; Save-Picture jobs-screening-details

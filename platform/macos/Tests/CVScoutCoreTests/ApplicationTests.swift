@@ -55,6 +55,23 @@ struct ApplicationTests {
         await expectRefused("No resume called") { try store.addApplication(job: job, resume: "none.pdf") }
     }
 
+    @Test func aJobSaysWhichResumeWasSent() throws {
+        let job = try app.accepted(1)
+        try app.makeResume(job)
+        #expect(try store.job(job).sentResume == nil)
+        let application = try store.addApplication(job: job)
+        let file = try #require(try store.resume(forJob: job)?.file)
+        var applied = JobQuery(.all)
+        applied.stage = .applied
+        #expect(try store.job(job).sentResume == file && store.jobs(applied).items.map(\.sentResume) == [file])
+        // It stays when there is an answer.
+        for outcome in [Outcome.noInterview, .withdrawn, .offer] {
+            try store.changeApplication(application.id, outcome: outcome)
+            #expect(try store.job(job).sentResume == file)
+        }
+        #expect(try store.job(apply(2).jobId).sentResume == nil)
+    }
+
     // MARK: From accepted to sent
 
     @Test func aJobGoesFromAcceptedToSent() async throws {

@@ -95,7 +95,7 @@ struct JobView: View {
     }
 }
 
-/// A job's fit and, unless it was turned down, how far its resume and application are.
+/// A job's fit and, unless it was turned down, how far its resume and application are. Once it was applied to, the resume that was sent.
 private struct Steps: View {
     let store: Store
     let job: Job
@@ -120,7 +120,16 @@ private struct Steps: View {
                     let reason = job.fitBy == .user ? "Rated by you" : job.fitReason
                     if let reason { Text(reason).note() }
                 }
-                if job.status != .rejected, job.applicationId == nil {
+                if job.applicationId != nil {
+                    Divider()
+                    step("Resume") {
+                        if let file = job.sentResume {
+                            ResumeButton(store: store, name: "View Resume", file: file)
+                        } else {
+                            Text("None was recorded. You can pick the one you sent on the Applications page, under Details.").note()
+                        }
+                    }
+                } else if job.status != .rejected {
                     Divider()
                     step("Resume") {
                         resumeState

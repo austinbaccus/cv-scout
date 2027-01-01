@@ -260,6 +260,12 @@ internal sealed partial class StageJobs : Grid
             if (job.Status != JobStatus.Rejected)
                 buttons.Children.Add(Ui.Icon("\uE8E0", "Not interested", $"Not interested in {job.Title}", () => Decide(job, false)));
         }
+        else
+        {
+            buttons.Children.Add(JobView.OpenResume(app, $"View the resume sent for {job.Title}", job.SentResume ?? "", (name, view) =>
+                Ui.Icon("\uE8A5", job.SentResume is null ? "No resume was recorded for this application" : "View the resume you sent", name, view))
+                .Enabled(job.SentResume is not null));
+        }
         buttons.Children.Add(Ui.Icon("\uE8A7", "Open the posting", $"Open the posting for {job.Title}", () => Ui.OpenPage(job.Url)));
         return buttons;
     }
