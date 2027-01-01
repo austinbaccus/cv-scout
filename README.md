@@ -79,7 +79,7 @@ The programs are in [`platform/web/`](platform/web), and the instructions for ag
 | [`rate-jobs`](instructions/rate-jobs.md) | An AI agent rates [how good a fit each job is](docs/job-fit.md), from 1 (a long shot) to 5 (easy to get) |
 | [`prepare-applications`](instructions/prepare-applications.md) | Step 3. An AI agent reads the forms and writes the answers |
 | [`submit-applications`](instructions/submit-applications.md) | Also step 3. An AI agent sends what you approved |
-| [`check-email`](instructions/check-email.md) | After step 3. An AI agent reads your Gmail for answers from employers and updates those applications. It needs the Gmail connector, and only reads |
+| [`check-email`](instructions/check-email.md) | After step 3. An AI agent reads your Gmail for answers from employers and updates those applications. It needs the Gmail connector, and only reads. The one thing it changes: if you have a Gmail label called "interviews", it adds that to emails about interviews and how they went |
 
 A job starts under "To review", which shows at most twelve jobs per company, best first. The others wait under "Held" and move up when one of the twelve is rejected, or a month after an application. "Not interested" takes a job out. "Interested" is optional: it puts a job first in line for a resume. Pressing "I applied" makes it an application.
 
