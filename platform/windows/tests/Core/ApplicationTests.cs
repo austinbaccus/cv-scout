@@ -53,6 +53,25 @@ public sealed class ApplicationTests : IDisposable
     }
 
     [Fact]
+    public void AJobSaysWhichResumeWasSent()
+    {
+        var job = app.Accepted();
+        app.MakeResume(job);
+        Assert.Null(Store.Job(job).SentResume);
+        var application = Store.AddApplication(job);
+        var file = Store.ResumeFor(job)!.File;
+        Assert.NotNull(file);
+        Assert.Equal([file], Store.Jobs(new(JobList.All) { Stage = JobStage.Applied }).Items.Select(applied => applied.SentResume));
+        // It stays when there is an answer.
+        foreach (var outcome in new[] { Outcome.NoInterview, Outcome.Withdrawn, Outcome.Offer })
+        {
+            Store.ChangeApplication(application.Id, outcome: outcome);
+            Assert.Equal(file, Store.Job(job).SentResume);
+        }
+        Assert.Null(Store.Job(Apply(2).JobId).SentResume);
+    }
+
+    [Fact]
     public void ResumesStayInsideTheirFolder()
     {
         Directory.CreateDirectory(Path.Combine(Store.Folders.Resumes, "old"));

@@ -267,6 +267,13 @@ private struct StageJobs: View {
                     IconButton("hand.thumbsdown", "Not interested", "Not interested in \(job.title)") { decide(job, accept: false) }
                 }
             }
+            if job.applicationId != nil {
+                IconButton(
+                    "doc.text", job.sentResume == nil ? "No resume was recorded for this application" : "View the resume you sent",
+                    "View the resume sent for \(job.title)"
+                ) { viewResume(job) }
+                .disabled(job.sentResume == nil)
+            }
             IconButton("safari", "Open the posting", "Open the posting for \(job.title)") { visit(job) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -274,6 +281,7 @@ private struct StageJobs: View {
 
     @ViewBuilder private func menu(_ job: Job) -> some View {
         Button("Open Posting") { visit(job) }
+        if job.applicationId != nil { Button("View Resume") { viewResume(job) }.disabled(job.sentResume == nil) }
         if job.applicationId == nil {
             Divider()
             if job.status != .accepted {
@@ -286,6 +294,8 @@ private struct StageJobs: View {
     }
 
     private func visit(_ job: Job) { if let url = webLink(job.url) { NSWorkspace.shared.open(url) } }
+
+    private func viewResume(_ job: Job) { if let file = job.sentResume { openResume(file, in: store) } }
 
     private func approvalHelp(_ job: Job) -> String {
         if job.progress == .approved { return "Approved. Click to undo" }

@@ -175,6 +175,8 @@ public struct Job: StoredRow, Identifiable, Hashable {
     public let fitReason: String?
     public let fitBy: Decider?
     public let applicationId: Int64?
+    /// The file that went out with its application. Not there when the user applied with one that CV Scout doesn't have.
+    public let sentResume: String?
     public let progress: JobProgress?
     /// Only there while its application waits for the user.
     public let attention: Attention?

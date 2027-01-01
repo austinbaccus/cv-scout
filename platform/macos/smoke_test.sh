@@ -280,6 +280,7 @@ for size in [512, 64, 32, 16] {
   press 320 240 2; picture dialog-application; escape
   go Jobs
   circle to_approve; picture jobs-to-approve
+  circle applied; picture jobs-applied
   circle needs_attention; picture jobs-needs-attention
   # A window can't be larger than the screen, so the screen takes its largest size first.
   swift -e 'import CoreGraphics
